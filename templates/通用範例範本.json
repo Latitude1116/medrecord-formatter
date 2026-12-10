@@ -1,0 +1,56 @@
+{
+  "name": "通用範例範本",
+  "header": "",
+  "footer": "",
+  "sectionFormat": "【{title}】\n{content}",
+  "separator": "\n\n",
+  "skipEmpty": true,
+  "emptyText": "（無）",
+  "sections": [
+    {
+      "id": "basic",
+      "title": "基本資料",
+      "placeholder": "性別、年齡、床號、入院日期…"
+    },
+    {
+      "id": "cc",
+      "title": "主訴 Chief Complaint",
+      "placeholder": ""
+    },
+    {
+      "id": "pi",
+      "title": "現病史 Present Illness",
+      "placeholder": ""
+    },
+    {
+      "id": "pmh",
+      "title": "過去病史 Past History",
+      "placeholder": ""
+    },
+    {
+      "id": "med",
+      "title": "用藥 Medication",
+      "placeholder": ""
+    },
+    {
+      "id": "pe",
+      "title": "理學檢查 Physical Exam",
+      "placeholder": ""
+    },
+    {
+      "id": "lab",
+      "title": "檢驗與影像 Lab / Imaging",
+      "placeholder": ""
+    },
+    {
+      "id": "dx",
+      "title": "診斷 Diagnosis",
+      "placeholder": ""
+    },
+    {
+      "id": "plan",
+      "title": "處置與計畫 Plan",
+      "placeholder": ""
+    }
+  ]
+}

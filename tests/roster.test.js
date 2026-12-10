@@ -1,0 +1,98 @@
+'use strict';
+// 病人資料皆為虛構
+const test = require('node:test');
+const assert = require('node:assert');
+const Xlsx = require('../src/main/xlsx.js');
+const RtCodes = require('../src/shared/codes.js');
+const Roster = require('../src/shared/roster.js');
+const Defaults = require('../src/shared/defaults.js');
+
+const p = (o) => ({ date: '2026-05-06', mrn: '1001', name: '王小明', vs: 'VS', icd9: '185', icd10: 'C61', age: '70', prm: 'P', summary: '<RT initial note>\nA & B <1cm\u0007\nDx: \nx', dx: 'Dx:\nx', plan: '60Gy', intent: 'C', by: 'T1', ...o });
+const view = async (buf) => {
+  const b = await Xlsx.open(buf);
+  return [...b.rows.values()].filter((r) => r.n >= 3).map((r) => b.value(r.cells.get('A')).trim() || b.value(r.cells.get(b.cols.mrn)));
+};
+
+test('匯出：根治在上、緩和在 Palliation 分隔列下方；可再接著加', async () => {
+  const a = await Xlsx.addPatients(null, [p(), p({ mrn: '1002', intent: 'P' }), p({ mrn: '0003' })]);
+  assert.deepStrictEqual(await view(a.buffer), ['1001', '0003', 'Palliation', '1002']);
+  const b = await Xlsx.addPatients(a.buffer, [p({ mrn: '1005', intent: 'Pm' }), p({ mrn: '1004' })]);
+  assert.deepStrictEqual(await view(b.buffer), ['1001', '0003', '1004', 'Palliation', '1002', '1005']);
+  assert.deepStrictEqual(await Xlsx.existingMrns(b.buffer), ['1001', '0003', '1004', '1002', '1005']);
+});
+
+test('匯出：只有緩和或只有根治也正確；日期為 Excel 序號、公式列號正確、特殊字元安全', async () => {
+  assert.deepStrictEqual(await view((await Xlsx.addPatients(null, [p({ intent: 'P' })])).buffer), ['Palliation', '1001']);
+  assert.deepStrictEqual(await view((await Xlsx.addPatients(null, [p()])).buffer), ['1001', 'Palliation']);
+  const b = await Xlsx.open((await Xlsx.addPatients(null, [p(), p({ mrn: '1002' }), p({ mrn: '1003', intent: 'P' })])).buffer);
+  const r = b.rows.get(6);
+  assert.strictEqual(b.value(r.cells.get(b.cols.date)), '46148'); // 2026-05-06
+  assert.match(r.cells.get('T').body, /LEFT\(J6,FIND\(&quot;Dx:&quot;, J6\)-1\)&amp;&quot;&quot;&amp;K6/);
+  assert.strictEqual(b.value(r.cells.get(b.cols.summary)), '<RT initial note>\nA & B <1cm\nDx: \nx');
+  await assert.rejects(Xlsx.addPatients(null, [p({ summary: 'x'.repeat(32768) })]), /上限/);
+  await assert.rejects(Xlsx.addPatients(Buffer.from('not excel, just some text here'), [p()]), /xlsx/);
+});
+
+test('內建範本不含任何病人', async () => {
+  assert.deepStrictEqual(await Xlsx.existingMrns(require('node:fs').readFileSync(Xlsx.TEMPLATE)), []);
+});
+
+test('分期讀取', () => {
+  const s = (t) => RtCodes.parseStage(t);
+  assert.deepStrictEqual([s('cT3bN1M0').c.t, s('cT3bN1M0').c.n, s('cT3bN1M0').c.m], [3, 1, 0]);
+  assert.strictEqual(s('cT3(vocal palsy)N0M0').c.t, 3);
+  assert.strictEqual(s('pT1c(16mm) N0(i-, 0/13) Mb').p.n, 0);
+  assert.strictEqual(s('cT2N2bM0 s/p PM, ypT1c(1.6cm)N0(0/1)Mb').c.n, 2);
+  assert.ok(s('cT2N0M0 s/p lobectomy').op);
+  assert.ok(!s('unresectable lung cancer, cT4N3M0').op);
+  assert.strictEqual(s('cT1N0M0\nPHx\n- pTisN0').p, null);
+});
+
+const top = (dx, o) => RtCodes.suggest(dx, RtCodes.DEFAULT_CODES, o).items.filter((x) => x.stageOk !== false && x.timingOk !== false).map((x) => x.code.code);
+test('代碼候選：癌別、期別、時機', () => {
+  assert.strictEqual(top('Glottic SCC, cT1N0M0')[0], 'larn0');
+  assert.strictEqual(top('Glottic SCC, cT3N0M0')[0], 'lar');
+  assert.strictEqual(top('NPC, cT3N1M0')[0], 'npc');
+  assert.strictEqual(top('Prostate adenocarcinoma, cT3bN0M0', { timing: 'd' })[0], 'prodef');
+  assert.ok(!top('Prostate adenocarcinoma, cT3bN1M0', { timing: 'd' }).includes('prodef')); // 內容是 localized、不含骨盆淋巴結
+  assert.strictEqual(top('Prostate adenocarcinoma s/p RARP, pT3aN0')[0], 'proop');
+  assert.ok(!top('Nasopharyngeal carcinoma, cT1N0M0').some((c) => c.startsWith('lar') || c.startsWith('opc')));
+  assert.ok(!top('Non-small cell lung cancer, cT3N2M0').includes('sclc'));
+  assert.ok(top('Lung cancer, cT4N3M1').includes('pal30'));
+  assert.deepStrictEqual(top(''), []);
+});
+
+test('ICD 與 Dx 不符時提醒，同一類不誤報', () => {
+  const w = (dx, icd) => RtCodes.icdWarning(dx, icd, RtCodes.DEFAULT_CODES);
+  assert.match(w('Rt glottic SCC cT3N0M0', 'C369'), /C329/);
+  for (const [dx, icd] of [['Left tonsil SCC', 'C099'], ['Left breast DCIS', 'D0512'], ['Prostate cancer', 'C61'], ['Hepatoma', 'C220'], ['Prostate cancer', '']]) assert.strictEqual(w(dx, icd), '', dx);
+});
+
+test('NCCN 只允許官網；預設連結都合法', () => {
+  for (const c of RtCodes.DEFAULT_CODES) assert.ok(!c.link || RtCodes.isNccnUrl(c.link), c.code);
+  for (const u of ['http://www.nccn.org/', 'https://www.nccn.org.evil.com/', 'file:///etc/passwd', 'https://evil.com/?www.nccn.org']) assert.ok(!RtCodes.isNccnUrl(u), u);
+  for (const c of RtCodes.DEFAULT_CODES) for (const a of c.stage ? c.stage.split('|') : []) assert.match(a, /^\s*[TNM]\d(?:-\d|\+)?(?:\s+[TNM]\d(?:-\d|\+)?)*\s*$/);
+});
+
+test('名單：表頭辨識、遮蔽字串、檔名、設定升級', () => {
+  assert.deepStrictEqual(Roster.identities(['=【1001  王小明】=', '【1001 王小明】', '【2002 李大同】']), [{ mrn: '1001', name: '王小明' }, { mrn: '2002', name: '李大同' }]);
+  assert.deepStrictEqual(Roster.identityTerms({ mrn: '1001', name: '王小明' }).map((x) => x.text), ['1001', '王小明', '小明']);
+  assert.strictEqual(Roster.fileName([p({ date: '2026-11-27' }), p({ date: '2026-11-23' })]), '新治療病人名單_1151123_1151127.xlsx');
+  const old = Defaults.defaultConfig();
+  old.version = 7;
+  delete old.codes;
+  delete old.settings.roster;
+  assert.deepStrictEqual(Defaults.mergeConfig(old), Defaults.defaultConfig());
+});
+
+test('網頁版：用瀏覽器內建壓縮也能產生相同內容的 Excel', async () => {
+  const Core = require('../src/shared/xlsx.js');
+  const tpl = require('node:fs').readFileSync(Xlsx.TEMPLATE);
+  const rows = [p(), p({ mrn: '1002', intent: 'P' })];
+  const web = await Core.addPatients(new Uint8Array(tpl), rows, Core.streamCodec, true);
+  const desk = await Xlsx.addPatients(null, rows);
+  assert.deepStrictEqual(await view(Buffer.from(web.buffer)), await view(desk.buffer));
+  assert.deepStrictEqual(await Core.existingMrns(web.buffer, Core.streamCodec), ['1001', '1002']);
+  // 網頁版產生的檔，桌面版也能接著加
+  assert.deepStrictEqual(await view((await Xlsx.addPatients(Buffer.from(web.buffer), [p({ mrn: '1003' })])).buffer), ['1001', '1003', 'Palliation', '1002']);
+});

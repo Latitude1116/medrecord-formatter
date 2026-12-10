@@ -1,0 +1,14 @@
+node_modules/
+dist/
+web/
+.DS_Store
+
+# 含真實病人資料或個人筆記，絕不上傳
+templates/Pca_case/
+*.xlsx
+!src/assets/patient_list_template.xlsx
+*.docx
+*.doc
+*.xls
+CLAUDE.md
+.claude/

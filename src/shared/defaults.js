@@ -1,0 +1,472 @@
+/*
+ * 預設設定：規則、範本、顯示選項。
+ * 使用者修改後會以 JSON 存在本機（Electron：userData/config.json）。
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./codes.js'));
+  else root.Defaults = factory(root.RtCodes);
+})(typeof self !== 'undefined' ? self : this, function (RtCodes) {
+  'use strict';
+
+  const CONFIG_VERSION = 9;
+
+  // ---- 共用片段 ----
+  const CJK = String.raw`一-鿿`;
+  const D = String.raw`[0-9０-９]`;
+  const SURNAMES = '陳林黃張李王吳劉蔡楊許鄭謝洪郭邱曾廖賴徐周葉蘇莊呂江何蕭羅高潘簡朱鍾游彭詹胡施沈余盧梁趙顏柯翁魏孫戴范方宋鄧杜傅侯溫薛丁馬蔣唐卓藍馮姚石董紀歐程連古汪湯姜田康鄒白涂尤巫韓龔嚴袁黎金阮陸倪夏童邵';
+  const NAME = String.raw`(?:歐陽|司馬|諸葛|上官|司徒|張簡|范姜|端木|皇甫)[${CJK}]{1,2}|[${CJK}]{2,3}|[A-Z][A-Za-z'-]+(?:(?:,[ ]*|[ ]+)[A-Z][A-Za-z'-]*){1,2}`;
+  const COMPOUND = '(?:歐陽|司馬|諸葛|上官|司徒|張簡|范姜|端木|皇甫)';
+  // 職稱／稱謂（接在完整姓名後面）
+  const TITLES = '(?:主治醫師|住院醫師|醫師|醫生|護理師|專科護理師|藥師|主任|副主任|個管師|社工師|治療師|放射師|醫檢師|營養師|心理師|技術師|教授|副教授)';
+  const HONORIFICS = '(?:先生|小姐|女士|太太)';
+  // 名字第二個字幾乎不會是這些（避免「高級護理師」「林口院區」之類被當姓名）
+  const NOT_GIVEN = '級階院科診區醫部室組年資度危險口';
+  // 以姓氏字開頭的常見詞（「母親曾中風」「曾擔任主任」「高血壓」不是姓名）
+  const NOT_NAME = '(?!曾[罹患有經中接做在因於得是被住開行使服任擔當多]|高[血燒齡度危風]|何[時處種]|方[式法面便向]|連[續同日]|程[度序]|康[復]|白[血天內班]|石[頭化]|金[屬額]|古[代]|尤[其]|夏[天季]|黃[疸色]|童[年]|馬[上]|施[打行予作]|溫[度]|周[邊圍]|左[側邊]|安[排寧全靜]|于|於|余[下])';
+  const RELATIONS = '病人|病患|患者|個案|案主|家屬|配偶|案妻|案夫|太太|妻子|丈夫|老公|老婆|女兒|兒子|長子|長女|次子|次女|母親|父親|媽媽|爸爸|姊姊|姐姐|妹妹|哥哥|弟弟|孫子|孫女|媳婦|女婿|聯絡人|代理人|簽署人|立同意書人';
+  // 姓名後面常接的字（「王小美陪同」「黃志成及家屬」）
+  const NAME_END = '及和與的之於在今已因並陪同表說也是有前來到等經';
+  const EN_BY = '(?:[Rr]eported|[Ss]igned|[Dd]ictated|[Rr]eviewed|[Vv]erified|[Aa]pproved|[Ii]nterpreted|[Pp]erformed|[Ee]xamined|[Tt]ranscribed|[Tt]yped|REPORTED|SIGNED|DICTATED|REVIEWED|VERIFIED|APPROVED|INTERPRETED|PERFORMED|EXAMINED)';
+  const EN_ROLE = '(?:Pathologist|Radiologist|Physician|Surgeon|Doctor|Attending|Resident|Fellow|Nurse|Technologist|Technician|Consultant|Reporter|PATHOLOGIST|RADIOLOGIST|PHYSICIAN|SURGEON|DOCTOR|ATTENDING|RESIDENT|NURSE|TECHNOLOGIST|TECHNICIAN|CONSULTANT|REPORTER)(?=[ \t]*[:：])';
+  const CITY = String.raw`(?:臺北|台北|新北|桃園|臺中|台中|臺南|台南|高雄|基隆|新竹|嘉義|苗栗|彰化|南投|雲林|屏東|宜蘭|花蓮|臺東|台東|澎湖|金門|連江)[市縣]`;
+  const DIST = String.raw`[${CJK}]{1,3}?[區鄉鎮市]`;
+  const LI = String.raw`(?:[${CJK}]{1,3}?[里村](?:${D}+鄰)?)`;
+  const ROAD = String.raw`[${CJK}0-9０-９]{1,6}?(?:路|街|大道)(?:[一二三四五六七八九十0-9０-９]+段)?`;
+  const NUM = String.raw`(?:${D}+巷)?(?:${D}+弄)?(?:${D}+(?:之${D}+)?號)?(?:${D}+樓)?(?:之${D}+)?`;
+
+  const DEFAULT_RULES = [
+    {
+      id: 'name-labeled', label: '姓名', enabled: true, group: 1, flags: '',
+      propagate: true, propagateGivenName: true,
+      description: '「姓名：」「病人：」「家屬：」「醫師：」等標記後的人名；找到後全文同名一併遮蔽',
+      pattern: String.raw`(?:姓名\s*[:：]?|(?:病患姓名|病人姓名|患者姓名|病患|病人|患者|個案|家屬|聯絡人|緊急聯絡人|主治醫師|住院醫師|醫師|護理師|Patient\s*Name|[Nn]ame|NAME)\s*[:：])\s*(?!男性|女性)(${NAME})`,
+    },
+    {
+      id: 'name-honorific', label: '姓名', enabled: true, group: 0, flags: '',
+      description: '常見姓氏＋稱謂，如「王先生」「林小姐」「陳阿嬤」',
+      pattern: String.raw`[${SURNAMES}](?:先生|小姐|女士|太太|阿姨|伯伯|阿伯|阿嬤|阿公|奶奶|爺爺|老師|同學)`,
+    },
+    {
+      id: 'name-staff', label: '醫護人員', enabled: true, group: 0, flags: '',
+      description: '常見姓氏＋醫護職稱，如「陳醫師」「林護理師」',
+      pattern: String.raw`[${SURNAMES}](?:醫師|醫生|護理師|藥師|主任|個管師|社工師|治療師)`,
+    },
+    {
+      id: 'name-english-title', label: '姓名', enabled: true, group: 0, flags: '',
+      description: 'Mr./Mrs./Ms./Dr. + 英文姓名',
+      pattern: String.raw`\b(?:Mr|Mrs|Ms|Miss|Dr)\.?\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?`,
+    },
+    // ---- 0.8.1 新增：內文中的完整姓名 ----
+    {
+      id: 'name-full-title', label: '姓名', enabled: true, group: 1, flags: '', propagate: true, propagateGivenName: true,
+      description: '完整姓名＋職稱或稱謂，如「王大明醫師」「林小華 主任」「陳大文先生」；找到後全文同名一併遮蔽',
+      pattern: String.raw`(${COMPOUND}[${CJK}]{1,2}|${NOT_NAME}[${SURNAMES}](?![${NOT_GIVEN}])[${CJK}]{2})[ \t　]?(?:${TITLES}|${HONORIFICS})`,
+    },
+    {
+      id: 'name-after-title', label: '醫護人員', enabled: true, group: 1, flags: '', propagate: true, propagateGivenName: true,
+      description: '職稱後空一格接三字姓名，如「判讀醫師 蔡宗翰」「會診 鄭家豪」',
+      pattern: String.raw`(?:${TITLES}|會診|照會)[ \t　]+(${COMPOUND}[${CJK}]{1,2}|${NOT_NAME}[${SURNAMES}][${CJK}]{2})(?![${CJK}])`,
+    },
+    {
+      id: 'name-relation', label: '姓名', enabled: true, group: 1, flags: '', propagate: true, propagateGivenName: true,
+      description: '病人或家屬稱謂後的姓名，如「其女兒王小美陪同」「配偶 李美華」「病人黃志成及家屬」',
+      pattern: String.raw`(?:${RELATIONS})[ \t　]*[:：]?[ \t　]*(${COMPOUND}[${CJK}]{1,2}|${NOT_NAME}[${SURNAMES}](?![${NOT_GIVEN}])[${CJK}]{2})(?=$|[^${CJK}]|[${NAME_END}])`,
+    },
+    {
+      id: 'name-spaced', label: '姓名', enabled: true, group: 1, flags: '', propagate: true, propagateGivenName: true,
+      description: '字之間有空格的姓名，如「病人：王 大 明」',
+      pattern: String.raw`(?:姓名|病人|病患|患者|個案|家屬|醫師|Name|NAME)[ \t　]*[:：]?[ \t　]*([${CJK}](?:[ 　][${CJK}]){1,2})(?![ 　]?[${CJK}])`,
+    },
+    {
+      id: 'name-english-label', label: '醫護人員', enabled: true, group: 1, flags: '', propagate: true,
+      description: '英文簽名欄，如「Reported by: Wang Ta-Ming」「Radiologist: Chen, Chih-Hung」「Pathologist: 陳怡君」',
+      pattern: String.raw`(?:${EN_BY}[ ]+by|${EN_ROLE})[ \t]*[:：]?[ \t]*(?:(?:Dr|DR)\.?[ ]*)?(${COMPOUND}[${CJK}]{1,2}|[${CJK}]{2,3}|[A-Z][A-Za-z'-]+(?:(?:,[ ]*|[ ]+)[A-Z][A-Za-z'-]+){1,2})`,
+    },
+    {
+      id: 'tw-id', label: '身分證字號', enabled: true, group: 0, flags: 'i',
+      description: '身分證字號、居留證號（新舊式），未驗檢查碼以避免漏抓',
+      pattern: String.raw`(?<![A-Za-z0-9])[A-Z][12ABCD89][0-9]{8}(?![A-Za-z0-9])`,
+    },
+    {
+      id: 'mrn-labeled', label: '病歷號', enabled: true, group: 1, flags: 'i',
+      description: '「病歷號：」「MRN:」「Chart No.」後的號碼',
+      pattern: String.raw`(?:病歷號碼|病歷編號|病歷號|病歷|MRN|Chart\s*No\.?|Medical\s*Record\s*(?:No\.?|Number)|Hospital\s*No\.?)\s*[:：#]?\s*(?![0-9]{3,4}[/.-][0-9]{1,2}[/.-])(?=[A-Za-z-]*[0-9])([A-Za-z0-9-]{4,})`,
+    },
+    {
+      id: 'nhi-card', label: '健保卡號', enabled: true, group: 1, flags: '',
+      description: '「健保卡號：」後的號碼',
+      pattern: String.raw`(?:健保卡號|健保號碼|健保卡)\s*[:：]?\s*([0-9]{8,12})`,
+    },
+    {
+      id: 'mobile', label: '電話', enabled: true, group: 0, flags: '',
+      description: '台灣手機（09xx-xxx-xxx、+886 9xx…）',
+      pattern: String.raw`(?<![0-9])(?:\+?886[-\s]?9|09)[0-9]{2}[-\s]?[0-9]{3}[-\s]?[0-9]{3}(?![0-9])`,
+    },
+    {
+      id: 'landline', label: '電話', enabled: true, group: 0, flags: '',
+      description: '台灣市話（02-2345-6789、(04)2234-5678…）',
+      pattern: String.raw`(?<![0-9])(?:\(0[2-8][0-9]?\)|（0[2-8][0-9]?）|0[2-8][0-9]?)[-\s]?[0-9]{3,4}[-\s]?[0-9]{4}(?![0-9])`,
+    },
+    {
+      id: 'phone-labeled', label: '電話', enabled: true, group: 1, flags: 'i',
+      description: '「電話：」「Tel:」後的號碼（含分機）',
+      pattern: String.raw`(?:聯絡電話|行動電話|電話|手機|Tel|Phone|Mobile)\s*[:：]?\s*([+0-9()（）\- \t#]{6,}[0-9])`,
+    },
+    {
+      id: 'email', label: 'Email', enabled: true, group: 0, flags: '',
+      description: '電子郵件',
+      pattern: String.raw`[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`,
+    },
+    {
+      id: 'dob-labeled', label: '出生日期', enabled: true, group: 1, flags: 'i',
+      description: '「出生日期：」「生日：」「DOB:」後的日期（一般臨床日期不遮蔽）',
+      pattern: String.raw`(?:出生日期|出生年月日|生日|DOB|D\.O\.B\.?|Date\s*of\s*Birth|Birth\s*Date)\s*[:：]?\s*((?:民國\s*)?${D}{2,4}\s*[年/.\-]\s*${D}{1,2}\s*[月/.\-]\s*${D}{1,2}\s*日?)`,
+    },
+    {
+      id: 'address-labeled', label: '地址', enabled: true, group: 1, flags: 'i',
+      description: '「地址：」「住址：」後到換行或逗號為止',
+      pattern: String.raw`(?:戶籍地址|通訊地址|居住地址|地址|住址|戶籍地|Address)\s*[:：]\s*([^\n，,；;]+)`,
+    },
+    {
+      id: 'address-city', label: '地址', enabled: true, group: 0, flags: '',
+      description: '縣市開頭的地址（台北市大安區…路…號）',
+      pattern: String.raw`${CITY}(?:${DIST}${LI}?(?:${ROAD}${NUM})?|${ROAD}${NUM})`,
+    },
+    {
+      id: 'address-road', label: '地址', enabled: true, group: 0, flags: '',
+      description: '沒有縣市、但有「…路…號」的地址',
+      pattern: String.raw`(?![住在於到往搬移])[${CJK}]{1,4}(?:路|街|大道)(?:[一二三四五六七八九十0-9０-９]+段)?(?:${D}+巷)?(?:${D}+弄)?${D}+(?:之${D}+)?號(?:${D}+樓)?(?:之${D}+)?`,
+    },
+    // ---- 院內檢查報告的表頭與簽名（0.7.0 新增，id 以 report- 開頭） ----
+    {
+      id: 'report-mrn', label: '病歷號', enabled: true, group: 1, flags: '', propagate: true,
+      description: '報告表頭「【病歷號 姓名】」的病歷號',
+      pattern: String.raw`【\s*([A-Za-z0-9-]{4,})\s`,
+    },
+    {
+      id: 'report-name', label: '姓名', enabled: true, group: 1, flags: '', propagate: true, propagateGivenName: true,
+      description: '報告表頭「【病歷號 姓名】」的姓名',
+      pattern: String.raw`【\s*[A-Za-z0-9-]{4,}\s+([^】\n]+?)\s*】`,
+    },
+    {
+      id: 'report-staff', label: '醫護人員', enabled: true, group: 0, flags: '', propagate: true,
+      description: '報告表頭「開單日期」下一行、日期後面的醫師姓名',
+      pattern: String.raw`(?<=開單日期[^\n]*\n+[^\n]*[0-9]{4}/[0-9]{1,2}/[0-9]{1,2}[^\n]*[ \t　])(?:[${CJK}]{2,4}|[A-Z][a-z]+(?:-[A-Z][a-z]+)+)(?=\s|$)`,
+    },
+    {
+      id: 'report-dr', label: '醫護人員', enabled: true, group: 1, flags: '', propagate: true,
+      description: 'Dr.／DR. 後的中文或英文姓名',
+      pattern: String.raw`\b(?:Dr|DR)\b\.?[ ]*([${CJK}]{2,3}|[A-Z][a-z]+(?:-[A-Z][a-z]+)?(?:[ ]+[A-Z][a-z]+)?)`,
+    },
+    {
+      id: 'report-license', label: '證書字號', enabled: true, group: 1, flags: 'i',
+      description: '專科醫師證書字號、Licence No.',
+      pattern: String.raw`(?:專醫字第|Licen[cs]e\s*No\.?)\s*([0-9]+)`,
+    },
+    {
+      id: 'report-path-no', label: '病理編號', enabled: true, group: 1, flags: '', propagate: true,
+      description: '「病理編號：」後的號碼',
+      pattern: String.raw`病理(?:編)?號(?:碼)?\s*[:：]\s*([A-Za-z0-9-]{4,})`,
+    },
+  ];
+
+  const NAME_RULES_V9 = ['name-full-title', 'name-after-title', 'name-relation', 'name-spaced', 'name-english-label'];
+
+  // ---- 檢查報告裁切規則（依 templates/Pca_case 的取捨方式） ----
+  // 規則由上往下，用第一個符合的。比對不分大小寫；title／keep 有括號群組時只留括號內的文字。
+  const ADDENDUM = { from: String.raw`^\W*(?:ADDENDUM|補充報告|修正報告)`, to: '' };
+  // findings：沒被規則選到的行怎麼處理
+  //   keep = 明確陽性自動保留、不確定的標黃；flag = 除了明確陰性都標黃；strong = 只有重要字眼才標黃；空白 = 不檢查
+  const DEFAULT_CLIP = {
+    enabled: true,
+    words: {
+      strong: String.raw`\binva(?:sion|sive|d)|infiltrat|\bencas|metasta|malignan|suspicious|suspect|extra-?(?:capsular|prostat\w*|nodal)|\b(?:EPE|ECE|SVI|ENE)\b|\binvolv|\bmass(?:es)?\b|destruct|\b(?:osteo)?(?:lytic|blastic)\b|thromb|\bfracture|cord compression|hydronephrosis|perforat|obstruct|fistula|carcinomatosis|seeding|implants?\b|necro|recurren|progress(?:ion|ive)|lymphadenopathy|enlarged[^,.]*(?:lymph|\bnodes?\b|\bLNs?\b)|restricted diffusion|water restriction|PI-?RADS\s*[:：]?\s*[45]|margins?\b.*\bpositive|轉移|侵犯|浸潤|腫塊|惡性|復發`,
+      weak: String.raw`enlarge|prominen|increase|decrease|nodul|\bnodes?\b|\bLNs?\b|lesion|tumou?r|cancer|carcinoma|\bCA\b|thicken|atroph|irregular|bulg|abut|obliterat|effac|\bloss\b|asymmetr|enhanc|uptake|effusion|ascites|abnormal|\bcysts?\b|dilat|swelling|結節|腫大|增厚|積液`,
+      negative: String.raw`\b(?:no|not|nor|none|without|absent|negative|free|nil|neither)\b|無|未見|未發現|沒有`,
+      normal: String.raw`\b(?:intact|normal|unremarkable|preserved|patent|clear|symmetric(?:al)?)\b|正常`,
+      uncertain: String.raw`\bno\.\s*\d|\bno (?:doubt|more than|less than)|\b(?:no|not|without)\b[^,.]*\b(?:regress|respon|improv|resol|spared|chang)|\bneither\b[^,.]*\bspared|^\W*absent\b|\bfree (?:air|gas|fluid)|\b(?:cannot|can't|could not|not)\b[^,.]*\b(?:exclu|rule|ruling)|\bno\b[^,.]*\bchange|\bnot (?:only|seen (?:on|in) (?:the )?(?:prior|previous)|(?:seen|noted) (?:previously|before))|without[^,.]*\bchange|\bno longer (?:intact|normal|clear|patent)|\bnot (?:intact|normal|clear|patent|preserved|free)|possib|probab|indeterminate|equivocal|無法排除|不能排除|疑似`,
+      boiler: String.raw`^\W*(?:Indications?|Comparison|Clinical (?:history|information|data)|Techniques?|Protocol|PROCEDURE)\b|^(?:RESULT|FINDINGS?|DESCRIPTION|REPORT)\s*[:：]?\s*$|\b(?:shows?|reveals?|demonstrates?)\s*[:：]\s*$`,
+      appendix: String.raw`The follow(?:ing)? appendix|Imaging Modality`,
+    },
+    dates: ['檢體日期', '發行日期', '報告日期', '檢查日期'],
+    noise: [
+      String.raw`^=+【.*$`,
+      String.raw`^ICD_10_PCS代碼.*$`,
+      String.raw`^開單日期.*(?:\n+[^\s\d].*?[ \t　]{2,}.*\d{4}/\d{1,2}/\d{1,2}.*)?$`,
+      String.raw`^影像上傳日期.*$`,
+      String.raw`^病理報告.*$`,
+      String.raw`^檢體日期.*$`,
+      String.raw`^放射線檢查診斷\s*[:：]?\s*$`,
+      String.raw`^.*專科醫師\s*[:：].*$`,
+      String.raw`^\s*Pathologist\s*[:：].*$`,
+      String.raw`^\s*頁碼.*$`,
+    ],
+    rules: [
+      {
+        id: 'bone-neg', name: 'Bone scan（無轉移）', enabled: true,
+        match: String.raw`^(?=[\s\S]*(?:whole\s*body\s*(?:bone\s*)?scan|bone\s*scan))[\s\S]*\bno\b(?!\s+other)[^.]*metasta`,
+        dates: ['報告日期'],
+        title: String.raw`^PROCEDURE\s*[:：]\s*(?:\d+\s+)?(.+)$`, titleInline: true,
+        keep: ['metasta|suspicious|malignan|indeterminate|equivocal|fracture'], sections: [], keepIfMissing: '', findings: 'flag',
+      },
+      {
+        id: 'bone', name: 'Bone scan', enabled: true,
+        match: String.raw`whole\s*body\s*(?:bone\s*)?scan|bone\s*scan\b[\s\S]*^\s*RESULT`,
+        dates: ['報告日期'],
+        title: String.raw`^PROCEDURE\s*[:：]\s*(?:\d+\s+)?(.+)$`, titleInline: true,
+        keep: [], sections: [{ from: String.raw`^(?:RESULT|IMP)`, to: '' }], keepIfMissing: '', findings: '',
+      },
+      {
+        id: 'ria', name: '檢驗（PSA 等）', enabled: true,
+        match: String.raw`^ITEM\b[\s\S]*^RESULT\s*[:：]`,
+        dates: ['檢體日期', '檢查日期'],
+        title: '', titleInline: false,
+        keep: [], sections: [{ from: String.raw`^ITEM\b`, to: '^(?:REMARKS?|REFERENCE|備註|參考值)' }], keepIfMissing: '', findings: '',
+      },
+      {
+        id: 'pathology', name: '病理', enabled: true,
+        match: String.raw`病理報告|病理編號|^The specimens? submitted|^MICROSCOPIC`,
+        dates: ['發行日期', '報告日期'],
+        title: '', titleInline: false,
+        keep: [String.raw`\b[yr]{0,2}pT(?:[0-4x]|is)[a-d]?[^a-z]*N[0-3x]`],
+        sections: [{ from: '', to: String.raw`specimens? submitted|^MICROSCOPIC|^GROSS|^All for section` }, ADDENDUM],
+        keepIfMissing: 'Gleason', findings: 'strong',
+      },
+      {
+        id: 'imaging', name: '影像（MRI／CT 等）', enabled: true,
+        match: String.raw`^\W*(?:IMP|IMPRESSION|CONCLUSION)\b|放射線檢查診斷`,
+        dates: ['報告日期', '檢查日期'],
+        title: String.raw`^(?=.*(?:M\.?R\.?I|\bC\.?T\b|\bPET\b|SONO|ULTRASO|X-?RAY|\bCHEST\b|\bKUB\b))(?:PROCEDURE\s*[:：]\s*(?:\d+\s+)?)?(.+?)(?:\s+MEDIUM)?(?:\s*[一-鿿].*)?$`,
+        titleInline: false,
+        keep: [
+          String.raw`\bSe(?:r|ries)?\b[^)\n]{0,20}\bIm(?:g|ages?)?\b|\bImg?\s*[:#]\s*\d`,
+          String.raw`\b[cpyr]{1,2}T(?:[0-4x]|is)[a-d]?[^a-z]*N[0-3x]`,
+        ],
+        sections: [
+          { from: String.raw`^\W*(?:IMP|IMPRESSION|CONCLUSION)\b`, to: String.raw`The follow(?:ing)? appendix|Imaging Modality|[□■]` },
+          ADDENDUM,
+        ],
+        keepIfMissing: '', findings: 'keep',
+      },
+    ],
+  };
+
+  const HISTORY_AUTO_V3 = 'A {age} year-old case of {dx}';
+  const HISTORY_AUTO = 'A {age} year-old {sex} case of {dx}';
+  const INDICATION_AUTO = '{intent} {timing} RT';
+  const EXAM_HINT = '每格貼一份完整報告（含表頭），會自動裁切重點並帶入日期；也可以直接輸入';
+
+  // 標題旁的小欄位；map = 代碼對照，optional = 沒填就省略（不顯示 ___）
+  const DEFAULT_FIELDS = {
+    age: { label: '年齡' },
+    sex: { label: '性別 m/f', map: { m: 'male', f: 'female' }, optional: true },
+    intent: { label: 'Indication c/p', map: { c: 'curative', p: 'palliative' }, optional: true },
+    timing: { label: 'd/a/n', map: { d: 'definitive', a: 'adjuvant', n: 'neoadjuvant' }, optional: true },
+  };
+
+  // 依 RT_initial_note_template_plain.docx：default 是每份 note 都要有的內容
+  const DEFAULT_TEMPLATE = {
+    name: 'RT initial note',
+    header: '<RT initial note>',
+    footer: '',
+    headerSeparator: '\n',
+    sectionFormat: '{title}: {content}',
+    separator: '\n',
+    skipEmpty: false,
+    emptyText: '',
+    fields: DEFAULT_FIELDS,
+    sections: [
+      { id: 'history', title: 'Brief History', auto: HISTORY_AUTO, rows: 1, placeholder: '填年齡、性別與 Dx 後自動產生，也可以直接輸入' },
+      { id: 'presentation', title: 'Initial presentation', rows: 1, placeholder: '例如 BPH and PSA elevation' },
+      {
+        id: 'pe', title: 'PE', format: '{title}:\n{content}',
+        default: [
+          'ECOG:1',
+          'Abdomen: soft and flat, normal active bowel sound,tenderness(-)rebound pain(-)',
+          'Skin: no rash, no wheal, no petechiae',
+          'Warm extremities, limb tenderness and weakness(-)',
+        ].join('\n'),
+      },
+      {
+        id: 'exam', title: 'Exam', format: '{title}:\n{content}', itemPrefix: '*', multi: 2, clip: true, sort: 'desc',
+        placeholder: EXAM_HINT,
+      },
+      { id: 'dx', title: 'Dx', top: true, format: '{title}: \n{content}', placeholder: '診斷、分期、risk group' },
+      { id: 'indication', title: 'Indication', auto: INDICATION_AUTO, attachTo: 'plan' },
+      { id: 'plan', title: 'Plan', top: true, format: '{title}: \n{content}', placeholder: '例如 60Gy in 20fx to …' },
+    ],
+  };
+
+  // 0.1.0 的通用範例範本；使用者沒改過就自動換成新範本
+  const V1_TITLES = '基本資料|主訴 Chief Complaint|現病史 Present Illness|過去病史 Past History|用藥 Medication|理學檢查 Physical Exam|檢驗與影像 Lab / Imaging|診斷 Diagnosis|處置與計畫 Plan';
+  function isUntouchedV1Template(saved) {
+    const t = saved.template;
+    return (saved.version || 1) < 2 && t.name === '通用範例範本' && t.sectionFormat === '【{title}】\n{content}' &&
+      !t.header && !t.footer && Array.isArray(t.sections) && t.sections.map((s) => s.title).join('|') === V1_TITLES;
+  }
+
+  const DEFAULT_SETTINGS = {
+    mode: 'mask', // 'mask' = ○○○，'tag' = [姓名]
+    maskChar: '○',
+    maskLength: 3,
+    keepLength: false,
+    roster: { by: '' }, // Excel 名單：記住整理者代號（VS、日期每位病人各自填）
+    llm: {
+      enabled: false,
+      url: 'http://127.0.0.1:11434', // Ollama 預設位址
+      model: 'qwen2.5:7b',
+    },
+  };
+
+  function clone(o) {
+    return JSON.parse(JSON.stringify(o));
+  }
+
+  function makeId(prefix) {
+    return (prefix || 'id') + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+
+  /** 驗證並補齊範本；格式錯誤時丟出例外 */
+  function normalizeTemplate(t) {
+    if (!t || typeof t !== 'object' || !Array.isArray(t.sections)) {
+      throw new Error('範本格式錯誤：需要 sections 陣列');
+    }
+    const seen = new Set();
+    const sections = t.sections.map((s, i) => {
+      if (typeof s === 'string') s = { title: s };
+      if (!s || !String(s.title || '').trim()) throw new Error('第 ' + (i + 1) + ' 個欄位缺少 title');
+      let id = String(s.id || '').trim() || makeId('s');
+      while (seen.has(id)) id = makeId('s');
+      seen.add(id);
+      return {
+        id,
+        title: String(s.title).trim(),
+        placeholder: String(s.placeholder || ''),
+        auto: String(s.auto || ''), // 自動文句，可引用其他欄位的 id
+        default: String(s.default || ''), // 預先填入輸入框的內容
+        format: String(s.format || ''), // 空白 = 沿用 sectionFormat
+        itemPrefix: String(s.itemPrefix || ''), // 有值 = 條列，每筆併成一段
+        multi: Math.min(20, Math.max(0, Math.floor(Number(s.multi)) || 0)), // 預設幾格（每格一項，可按 + 增加）；0 = 單一輸入框
+        rows: Math.min(40, Math.max(0, Math.floor(Number(s.rows)) || 0)), // 輸入框固定幾行高；0 = 預設
+        top: !!s.top, // 輸入框排到最上面（不影響輸出順序）
+        clip: !!s.clip, // 貼上的檢查報告自動裁切
+        sort: s.sort === 'desc' ? 'desc' : '', // desc = 各項依日期由新到舊
+        attachTo: String(s.attachTo || ''), // 不顯示輸入框，小欄位改放在這個欄位的標題旁
+      };
+    });
+    for (const s of sections) {
+      const target = sections.find((x) => x.id === s.attachTo);
+      if (!s.auto || !target || target === s || target.attachTo) s.attachTo = '';
+    }
+    const fields = {};
+    for (const [k, f] of Object.entries(t.fields && typeof t.fields === 'object' ? t.fields : {})) {
+      if (!/^\w+$/.test(k) || !f || typeof f !== 'object') continue;
+      fields[k] = { label: String(f.label || k) };
+      if (f.optional) fields[k].optional = true;
+      if (f.map && typeof f.map === 'object') {
+        fields[k].map = Object.fromEntries(Object.entries(f.map).map(([a, b]) => [a.toLowerCase(), String(b)]));
+      }
+    }
+    return {
+      name: String(t.name || '未命名範本'),
+      header: String(t.header || ''),
+      footer: String(t.footer || ''),
+      headerSeparator: typeof t.headerSeparator === 'string' ? t.headerSeparator : '\n\n',
+      sectionFormat: typeof t.sectionFormat === 'string' ? t.sectionFormat : '【{title}】\n{content}',
+      separator: typeof t.separator === 'string' ? t.separator : '\n\n',
+      skipEmpty: t.skipEmpty !== false,
+      emptyText: typeof t.emptyText === 'string' ? t.emptyText : '（無）',
+      fields,
+      sections,
+    };
+  }
+
+  function defaultConfig() {
+    return {
+      version: CONFIG_VERSION,
+      template: normalizeTemplate(DEFAULT_TEMPLATE),
+      rules: clone(DEFAULT_RULES),
+      clip: clone(DEFAULT_CLIP),
+      codes: clone(RtCodes.DEFAULT_CODES),
+      keywords: [],
+      settings: clone(DEFAULT_SETTINGS),
+    };
+  }
+
+  /** 把讀到的設定與預設值合併；任何欄位壞掉就退回預設 */
+  function mergeConfig(saved) {
+    const base = defaultConfig();
+    if (!saved || typeof saved !== 'object') return base;
+    let template = base.template;
+    try {
+      if (saved.template && !isUntouchedV1Template(saved)) template = normalizeTemplate(saved.template);
+    } catch (e) { /* 保留預設 */ }
+    // 0.2.0 存過的 RT 範本補上自動文句
+    if ((saved.version || 1) < 3 && template.name === 'RT initial note') {
+      const h = template.sections.find((s) => s.id === 'history');
+      if (h && !h.auto && !h.default && template.sections.some((s) => s.id === 'dx')) h.auto = HISTORY_AUTO_V3;
+    }
+    // 0.5.x 以前的 RT 範本：補上性別、Exam 分格、Indication 小欄位；使用者改過的部分不動
+    if ((saved.version || 1) < 4 && template.name === 'RT initial note') {
+      const get = (id) => template.sections.find((s) => s.id === id);
+      const [h, exam, ind] = [get('history'), get('exam'), get('indication')];
+      template.fields = { ...clone(DEFAULT_FIELDS), ...template.fields };
+      if (h && h.auto === HISTORY_AUTO_V3) h.auto = HISTORY_AUTO;
+      if (exam && exam.itemPrefix === '*' && !exam.default) Object.assign(exam, { multi: 2, placeholder: EXAM_HINT });
+      if (ind && !ind.auto && !ind.default && get('plan')) Object.assign(ind, { auto: INDICATION_AUTO, attachTo: 'plan' });
+    }
+    let rules = Array.isArray(saved.rules) ? saved.rules : base.rules;
+    // 0.6.x 以前：Exam 開啟報告裁切，並補上報告表頭的遮蔽規則（不動使用者原有的規則）
+    if ((saved.version || 1) < 5) {
+      const exam = template.name === 'RT initial note' && template.sections.find((s) => s.id === 'exam' && s.multi);
+      if (exam) {
+        Object.assign(exam, { clip: true, sort: 'desc' });
+        if (/^每格貼一項檢查/.test(exam.placeholder)) exam.placeholder = EXAM_HINT;
+      }
+      rules = [...rules, ...base.rules.filter((r) => r.id.startsWith('report-') && !rules.some((x) => x.id === r.id))];
+    }
+    // 0.8.0 以前：補上內文完整姓名的規則（不動使用者原有的規則）
+    if ((saved.version || 1) < 9) {
+      rules = [...rules, ...base.rules.filter((r) => NAME_RULES_V9.includes(r.id) && !rules.some((x) => x.id === r.id))];
+    }
+    // 0.7.x 以前：Brief History 等縮成一行，Dx、Plan 的輸入框移到最上面
+    if ((saved.version || 1) < 7 && template.name === 'RT initial note') {
+      for (const s of template.sections) {
+        if (['history', 'presentation'].includes(s.id)) s.rows = 1;
+        if (['dx', 'plan'].includes(s.id)) s.top = true;
+      }
+    }
+    const c = clone(saved.clip || null);
+    // 0.7.0 存過的裁切規則補上陽性判斷
+    if (c && Array.isArray(c.rules) && saved.version < 6) {
+      for (const r of c.rules) if (r.findings === undefined) r.findings = (base.clip.rules.find((x) => x.id === r.id) || {}).findings || '';
+    }
+    return {
+      version: CONFIG_VERSION,
+      template,
+      rules,
+      clip: c && Array.isArray(c.rules) && Array.isArray(c.noise) ? { ...base.clip, ...c, words: { ...base.clip.words, ...c.words } } : base.clip,
+      codes: Array.isArray(saved.codes) ? saved.codes.filter((x) => x && x.code) : base.codes,
+      keywords: Array.isArray(saved.keywords) ? saved.keywords.filter((k) => k && k.text) : [],
+      settings: {
+        ...base.settings,
+        ...(saved.settings || {}),
+        roster: { by: String(((saved.settings && saved.settings.roster) || {}).by || '') }, // 舊版存的 VS 不再沿用
+        llm: { ...base.settings.llm, ...((saved.settings && saved.settings.llm) || {}) },
+      },
+    };
+  }
+
+  return {
+    CONFIG_VERSION,
+    DEFAULT_RULES,
+    DEFAULT_CLIP,
+    DEFAULT_TEMPLATE,
+    DEFAULT_SETTINGS,
+    defaultConfig,
+    mergeConfig,
+    normalizeTemplate,
+    makeId,
+    clone,
+  };
+});

@@ -1,0 +1,221 @@
+'use strict';
+// 報告內容與人名皆為虛構，只保留院內報告的版面格式
+const test = require('node:test');
+const assert = require('node:assert');
+const Clip = require('../src/shared/clip.js');
+const Deid = require('../src/shared/deid.js');
+const Defaults = require('../src/shared/defaults.js');
+const { formatBoxes } = require('../src/shared/format.js');
+const cfg = Defaults.defaultConfig();
+
+const head = (row, rep = '2026/05/06') => `============【9990001  王小明】============
+ICD_10_PCS代碼:  檢查部位:  LOINC:
+開單日期:2026/05/01 13:30:00  檢查日期:2026/05/03 14:33:00  報告日期:${rep} 10:32:42
+王小明    ${row}
+`;
+const MRI = head('MRI    2026/05/03 14:33:00       林大同   周美玉   周美玉  ') + `影像上傳日期：2026/05/03 16:34:42　 　　　報告日期：2026/05/06 10:32
+
+放射線檢查診斷: 
+Prostate M.R.I. WITH ＆ WITHOUT CONTRAST MEDIUM核磁共振儀－有/無造影劑 51
+
+Prostate MRI with 1.5T machine shows :
+
+- Enlarged prostate gland.
+- Restricted lesion in Rt lobe (Se:5 Im:11-12, 1 x 1.3cm). 
+- Bladder neck is intact.
+- Invasion of right seminal vesicle.
+- Prominent left neurovascular bundles.
+
+IMP : Lesion (PI-RADS 4) in Rt lobe.
+
+Suggest clinical correlation.
+
+* The follow appendix is used for medical personal internal reference only.
+1. Imaging Modality
+ □ CT scan  ■ MRI
+6. Other findings：
+  -cT2aN0M0
+放射線專科醫師 : 周美玉 SMC, Licence No. 999
+`;
+const PSA = head('核醫    免疫    2026/05/06 13:52:17       林大同   趙文文') + ` 
+檢體日期:2026/05/03
+ITEM Radioimmunoassay for   PSA
+RESULT:         H 12.30 ng/mL
+REMARKS:         報告單位：某某組
+REFERENCE RANGE:
+      ＞60歲            ＜4.40 ng/mL
+頁碼：1/1
+`;
+const bone = (body) => head('核子醫類    造影(1)    2026/05/06 14:26:24    林大同    趙文文') + 'PROCEDURE: 63611 TC-99M MDP WHOLE BODY SCAN\nRESULT:\n' + body;
+const path = (dx, micro) => head('病理科            收件日：2026/05/03       林大同   孫中中   Ming-Hua') + `病理報告  病理編號：N0000001C   發行日期:2026/05/06
+
+${dx}
+
+The specimen submitted consists of 4 strips of tissue.
+All for section. 
+
+MICROSCOPIC
+${micro}
+     Pathologist: DR. Ming-Hua Sun   孫中中  病解專醫字第 000999 號
+`;
+
+function out(text, picks) {
+  const r = Deid.deidentify(text, { rules: cfg.rules, mode: 'tag' });
+  const items = Clip.clip(text, cfg.clip, picks);
+  return items && items.map((i) => Clip.itemText(i, (s, e) => Deid.sliceSegments(r.segments, s, e).map((x) => x.text).join('')));
+}
+
+test('MRI：標題、有影像編號的病灶、IMP（到附錄為止）、分期', () => {
+  assert.deepStrictEqual(out(MRI), [[
+    '2026/05/06', 'Prostate M.R.I. WITH ＆ WITHOUT CONTRAST', '- Restricted lesion in Rt lobe (Se:5 Im:11-12, 1 x 1.3cm).', '- Invasion of right seminal vesicle.',
+    'IMP : Lesion (PI-RADS 4) in Rt lobe.', 'Suggest clinical correlation.', '-cT2aN0M0'].join('\n')]);
+});
+
+test('PSA：用檢體日期，只留 ITEM 與 RESULT', () => {
+  assert.deepStrictEqual(out(PSA), ['2026/05/03\nITEM Radioimmunoassay for   PSA\nRESULT:         H 12.30 ng/mL']);
+});
+
+test('Bone scan：陰性只留結論；有病灶時全留', () => {
+  const t = '2026/05/06 TC-99M MDP WHOLE BODY SCAN\n';
+  assert.deepStrictEqual(out(bone('Images show uptake in the maxilla due to dental processes.\n\nThere are no foci suspicious for osseous metastases.')),
+    [t + 'There are no foci suspicious for osseous metastases.']);
+  for (const end of ['Compatible with bone metastases.', 'No other osseous metastases.']) {
+    assert.match(out(bone('Increased uptake in the L3 vertebra.\n\n' + end))[0], /L3 vertebra/);
+  }
+});
+
+test('病理：診斷段折行接回；診斷沒寫 Gleason 時補上顯微鏡段的那行', () => {
+  const dx = 'Prostate, left (medial base, lateral base, medial middle, and lateral\n   middle), transrectal biopsy, adenocarcinoma';
+  const one = '2026/05/06\nProstate, left (medial base, lateral base, medial middle, and lateral middle), transrectal biopsy, adenocarcinoma';
+  assert.deepStrictEqual(out(path(dx + ',\n   Gleason score 4+3=7.', 'GLEASON SCORE: 4+3=7')), [one + ', Gleason score 4+3=7.']);
+  assert.deepStrictEqual(out(path(dx + '.', 'HISTOLOGIC TYPE: x\nHISTOLOGIC GRADE: Gleason score 3+4=7')), [one + '.\nHISTOLOGIC GRADE: Gleason score 3+4=7']);
+});
+
+test('找不到結論段時保留全文，只去掉表頭與簽名', () => {
+  const o = out(MRI.replace('IMP : Lesion', 'Lesion').replace(/\* The follow[\s\S]*Im?aging Modality/, ''))[0];
+  assert.match(o, /Enlarged prostate/);
+  assert.match(o, /Bladder neck/);
+  assert.doesNotMatch(o, /開單日期|專科醫師|王小明|\[姓名\]/);
+});
+
+test('不認得的報告只去表頭；手動輸入的短句不動', () => {
+  assert.deepStrictEqual(out(head('內科    2026/05/06 14:26:24    林大同') + 'Foo: 1\nBar: 2'), ['2026/05/06\nFoo: 1\nBar: 2']);
+  assert.strictEqual(Clip.clip('2026/01/02 Prostate biopsy\nMICROSCOPIC FINDINGS: x', cfg.clip), null);
+  assert.strictEqual(Clip.clip('', cfg.clip), null);
+});
+
+test('一格貼多份報告會分開，並由新到舊排列', () => {
+  const items = out(PSA + MRI);
+  assert.strictEqual(items.length, 2);
+  assert.match(formatBoxes(items.map((text) => ({ text })), '*', 'desc'), /^\*2026\/05\/06\n[\s\S]*\n\*2026\/05\/03\nITEM/);
+});
+
+test('點選可加回或刪除單行，加回的行照樣遮蔽', () => {
+  const lines = Clip.clip(MRI, cfg.clip)[0].lines;
+  const id = (t) => lines.find((l) => l.text.includes(t)).id;
+  const o = out(MRI, { [id('Bladder neck')]: true, [id('專科醫師')]: true, [id('PI-RADS')]: false })[0];
+  assert.match(o, /Bladder neck is intact/);
+  assert.match(o, /放射線專科醫師 : \[[^\]]+\] SMC, Licence No\. \[證書字號\]/);
+  assert.doesNotMatch(o, /PI-RADS/);
+});
+
+test('報告表頭的姓名、病歷號、醫師、病理編號都遮蔽', () => {
+  const t = path('Prostate, biopsy, benign.', '[QC Note] Dr.吳一二 has reviewed the slide.') + MRI + PSA;
+  const r = Deid.deidentify(t, { rules: cfg.rules, mode: 'tag' }).output;
+  for (const s of ['王小明', '9990001', '林大同', '周美玉', '趙文文', '孫中中', 'Ming-Hua', 'Sun ', '吳一二', 'N0000001C', '000999', 'No. 999']) assert.ok(!r.includes(s), s);
+  for (const s of ['病理報告', '病理科', '核醫', 'MRI', 'Prostate, biopsy, benign.', '2026/05/06']) assert.ok(r.includes(s), s);
+});
+
+test('0.6.x 設定升級：開啟裁切並補上報告表頭規則，保留使用者規則', () => {
+  const old = Defaults.defaultConfig();
+  old.version = 4;
+  delete old.clip;
+  const exam = old.template.sections.find((s) => s.id === 'exam');
+  exam.clip = false; exam.sort = '';
+  old.rules = [{ id: 'mine', label: 'x', enabled: true, pattern: 'x' }];
+  const up = Defaults.mergeConfig(old);
+  assert.ok(up.template.sections.find((s) => s.id === 'exam').clip);
+  assert.strictEqual(up.rules[0].id, 'mine');
+  assert.ok(up.rules.some((r) => r.id === 'report-name'));
+  assert.strictEqual(up.clip.rules.length, Defaults.DEFAULT_CLIP.rules.length);
+  assert.deepStrictEqual(Clip.validate(up.clip), []);
+  assert.strictEqual(Clip.validate({ rules: [{ name: 'a', match: '(' }] }).length, 1);
+});
+
+test('陽性判斷：否定只管該管的範圍，看不清楚就標待確認，不可當成陰性', () => {
+  const kind = (t) => Clip.classify(t, cfg.clip.words).kind;
+  const cases = {
+    positive: [
+      '- Invasion and atrophic of left seminal vesicle.', 'Invasion of left seminal vesicle without bladder invasion.',
+      'No bladder invasion, but rectal invasion is seen.', 'No enlarged lymph node. Bone metastasis at L3.',
+      'Bladder invasion cannot be excluded.', 'No significant change of the pelvic mass.', 'Intact capsule, mass in left lobe.',
+      'Normal bladder with invasion of rectum.', 'Invasion of rectum and no ascites.', 'The fat plane is not preserved, suspicious for invasion.',
+      'Rectal invasion not seen previously.', 'Suspicious nodule in RUL', '左側儲精囊侵犯',
+    ],
+    negative: [
+      '- Bladder neck and Apex are intact.', 'No evidence of bone metastasis.', 'Seminal vesicle invasion: not identified.',
+      'Lower abdominal survey shows no intra-abdominal metastatic lesions, nor any grossly visible bony lesions within the visible field.',
+      'No mass, lymphadenopathy, or ascites.', 'The liver, spleen and pancreas are unremarkable.', 'LYMPHATIC INVASION: absent.', '無骨轉移',
+    ],
+    unsure: [
+      '- Intact prostate capsule, prominent left neurovascular bundles', 'No ascites, left pelvic sidewall invasion.', 'Tiny calculi in gallbladder.',
+      'The capsule is not intact.', 'Normal liver, calculi in gallbladder.',
+    ],
+  };
+  for (const [k, list] of Object.entries(cases)) for (const t of list) assert.strictEqual(kind(t), k, t);
+});
+
+const reviews = (t, picks) => Clip.clip(t, cfg.clip, picks)[0].lines.filter((l) => l.review);
+test('待確認：影像的不確定描述、勾選表有勾的項目、病理的陽性項目', () => {
+  assert.deepStrictEqual(reviews(MRI).map((l) => l.text), ['- Enlarged prostate gland.', '- Prominent left neurovascular bundles.']);
+  const ticked = MRI.replace('6. Other', ' ■ Seminal vesicle invasion (Rt _■_)\n □ Pelvic organs invasion\n ■ No or Equivocal\n6. Other');
+  assert.ok(reviews(ticked).some((l) => l.text.startsWith('■ Seminal')));
+  assert.ok(!reviews(ticked).some((l) => /Pelvic organs|Equivocal/.test(l.text)));
+  const p = path('Prostate, biopsy, adenocarcinoma, Gleason score 3+3=6.', 'PERINEURAL INVASION: Present.\nLYMPHATIC INVASION: absent.\nHISTOLOGIC TYPE: acinar');
+  assert.deepStrictEqual(reviews(p).map((l) => l.text), ['PERINEURAL INVASION: Present.']);
+  const b = bone('Increased activity in the maxilla due to dental processes.\n\nThere are no foci suspicious for osseous metastases.');
+  assert.strictEqual(reviews(b).length, 1);
+  assert.strictEqual(reviews(b, { [reviews(b)[0].id]: false }).length, 0);
+});
+
+test('0.7.0 存過的裁切規則補上陽性判斷', () => {
+  const old = Defaults.defaultConfig();
+  old.version = 5;
+  delete old.clip.words;
+  for (const r of old.clip.rules) delete r.findings;
+  assert.deepStrictEqual(Defaults.mergeConfig(old), Defaults.defaultConfig());
+});
+
+test('陽性判斷：容易誤判成陰性的句子，一律不可歸為陰性', () => {
+  for (const t of `There is no doubt of rectal invasion.
+No pleural effusion, 2cm nodule at RUL.
+No pleural effusion and a 2cm mass at RUL.
+No evidence of regression of the metastases.
+No response of liver metastases.
+Absent left kidney.
+Free air noted.
+Free fluid in pelvis.
+L3 vertebral body collapse without cord compression.
+No mass in liver, spleen, or pancreas, and left adrenal metastasis.
+No ascites, left adrenal metastasis, or pleural effusion.
+No.8 rib destruction.
+無腹水 左骨盆淋巴結腫大
+Not significantly changed lung nodules.
+No more than 3 enlarged nodes.
+Neither bladder nor rectum is spared.
+Prostate size 5x4x3 cm, normal SV
+Loss of normal fat plane with rectum.
+Negative for ascites, positive for nodal metastasis
+Lymph node enlargement at left obturator, not present on prior CT.`.split('\n')) assert.notStrictEqual(Clip.classify(t, cfg.clip.words).kind, 'negative', t);
+  for (const t of ['There is no bone metastasis.', 'There are no enlarged nodes.', 'The liver and the spleen are normal.']) assert.strictEqual(Clip.classify(t, cfg.clip.words).kind, 'negative', t);
+});
+
+test('0.7.2 以前的設定升級：一行高與置頂，輸出順序不變', () => {
+  const old = Defaults.defaultConfig();
+  old.version = 6;
+  for (const s of old.template.sections) { delete s.rows; delete s.top; }
+  const up = Defaults.mergeConfig(old);
+  assert.deepStrictEqual(up, Defaults.defaultConfig());
+  assert.deepStrictEqual(up.template.sections.filter((s) => s.top).map((s) => s.id), ['dx', 'plan']);
+  assert.deepStrictEqual(up.template.sections.map((s) => s.id), ['history', 'presentation', 'pe', 'exam', 'dx', 'indication', 'plan']);
+});

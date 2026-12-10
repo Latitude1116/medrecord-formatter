@@ -1,0 +1,31 @@
+{
+  "name": "SOAP 範例",
+  "header": "病歷摘要（{date}）",
+  "footer": "",
+  "sectionFormat": "{title}:\n{content}",
+  "separator": "\n\n",
+  "skipEmpty": true,
+  "emptyText": "N/A",
+  "sections": [
+    {
+      "id": "s",
+      "title": "S (Subjective)",
+      "placeholder": "主訴、病史"
+    },
+    {
+      "id": "o",
+      "title": "O (Objective)",
+      "placeholder": "PE、Lab"
+    },
+    {
+      "id": "a",
+      "title": "A (Assessment)",
+      "placeholder": "診斷"
+    },
+    {
+      "id": "p",
+      "title": "P (Plan)",
+      "placeholder": "處置"
+    }
+  ]
+}

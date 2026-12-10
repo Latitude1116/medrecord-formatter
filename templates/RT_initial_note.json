@@ -1,0 +1,147 @@
+{
+  "name": "RT initial note",
+  "header": "<RT initial note>",
+  "footer": "",
+  "headerSeparator": "\n",
+  "sectionFormat": "{title}: {content}",
+  "separator": "\n",
+  "skipEmpty": false,
+  "emptyText": "",
+  "fields": {
+    "age": {
+      "label": "年齡"
+    },
+    "sex": {
+      "label": "性別 m/f",
+      "optional": true,
+      "map": {
+        "m": "male",
+        "f": "female"
+      }
+    },
+    "intent": {
+      "label": "Indication c/p",
+      "optional": true,
+      "map": {
+        "c": "curative",
+        "p": "palliative"
+      }
+    },
+    "timing": {
+      "label": "d/a/n",
+      "optional": true,
+      "map": {
+        "d": "definitive",
+        "a": "adjuvant",
+        "n": "neoadjuvant"
+      }
+    }
+  },
+  "sections": [
+    {
+      "id": "history",
+      "title": "Brief History",
+      "placeholder": "填年齡、性別與 Dx 後自動產生，也可以直接輸入",
+      "auto": "A {age} year-old {sex} case of {dx}",
+      "default": "",
+      "format": "",
+      "itemPrefix": "",
+      "multi": 0,
+      "rows": 1,
+      "top": false,
+      "clip": false,
+      "sort": "",
+      "attachTo": ""
+    },
+    {
+      "id": "presentation",
+      "title": "Initial presentation",
+      "placeholder": "例如 BPH and PSA elevation",
+      "auto": "",
+      "default": "",
+      "format": "",
+      "itemPrefix": "",
+      "multi": 0,
+      "rows": 1,
+      "top": false,
+      "clip": false,
+      "sort": "",
+      "attachTo": ""
+    },
+    {
+      "id": "pe",
+      "title": "PE",
+      "placeholder": "",
+      "auto": "",
+      "default": "ECOG:1\nAbdomen: soft and flat, normal active bowel sound,tenderness(-)rebound pain(-)\nSkin: no rash, no wheal, no petechiae\nWarm extremities, limb tenderness and weakness(-)",
+      "format": "{title}:\n{content}",
+      "itemPrefix": "",
+      "multi": 0,
+      "rows": 0,
+      "top": false,
+      "clip": false,
+      "sort": "",
+      "attachTo": ""
+    },
+    {
+      "id": "exam",
+      "title": "Exam",
+      "placeholder": "每格貼一份完整報告（含表頭），會自動裁切重點並帶入日期；也可以直接輸入",
+      "auto": "",
+      "default": "",
+      "format": "{title}:\n{content}",
+      "itemPrefix": "*",
+      "multi": 2,
+      "rows": 0,
+      "top": false,
+      "clip": true,
+      "sort": "desc",
+      "attachTo": ""
+    },
+    {
+      "id": "dx",
+      "title": "Dx",
+      "placeholder": "診斷、分期、risk group",
+      "auto": "",
+      "default": "",
+      "format": "{title}: \n{content}",
+      "itemPrefix": "",
+      "multi": 0,
+      "rows": 0,
+      "top": true,
+      "clip": false,
+      "sort": "",
+      "attachTo": ""
+    },
+    {
+      "id": "indication",
+      "title": "Indication",
+      "placeholder": "",
+      "auto": "{intent} {timing} RT",
+      "default": "",
+      "format": "",
+      "itemPrefix": "",
+      "multi": 0,
+      "rows": 0,
+      "top": false,
+      "clip": false,
+      "sort": "",
+      "attachTo": "plan"
+    },
+    {
+      "id": "plan",
+      "title": "Plan",
+      "placeholder": "例如 60Gy in 20fx to …",
+      "auto": "",
+      "default": "",
+      "format": "{title}: \n{content}",
+      "itemPrefix": "",
+      "multi": 0,
+      "rows": 0,
+      "top": true,
+      "clip": false,
+      "sort": "",
+      "attachTo": ""
+    }
+  ]
+}

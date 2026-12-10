@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' http://localhost:* http://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>病歷整理工具</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>病歷整理工具</h1>
+      <span class="badge-local" title="所有處理都在這台電腦完成">● 本機處理</span>
+    </div>
+    <div class="tools">
+      <label class="field-inline">處理方式
+        <select id="mode">
+          <option value="mask">遮蔽（○○○）</option>
+          <option value="tag">標籤（[姓名]）</option>
+        </select>
+      </label>
+      <label class="field-inline switch" title="用本機 LLM 抓規則漏掉的資訊（需先安裝 Ollama）">
+        <input type="checkbox" id="llmToggle"> LLM 輔助
+      </label>
+      <span id="llmStatus" class="status"></span>
+      <button id="btnMaskSel" class="btn" title="在原始或結果欄選取文字後按此鈕，本次全部欄位都會遮蔽該字串">遮蔽選取文字</button>
+      <button id="btnClear" class="btn btn-danger">清除全部</button>
+      <button id="btnSettings" class="btn">設定</button>
+    </div>
+  </header>
+
+  <div id="sessionBar" class="session-bar" hidden>
+    <span class="session-label">本次額外遮蔽（關閉程式即清除）：</span>
+    <span id="sessionTerms"></span>
+  </div>
+  <div id="ruleErrors" class="rule-errors" hidden></div>
+
+  <main class="layout">
+    <section class="inputs">
+      <div class="col-heads">
+        <span>原始病歷（貼上）</span>
+        <span>去識別化結果（即時，滑鼠移到 <mark class="mask sample">○○○</mark> 可看原文）</span>
+      </div>
+      <div id="sections"></div>
+    </section>
+
+    <aside class="output-panel">
+      <div class="output-head">
+        <h2>整理後輸出 <small id="templateName"></small></h2>
+        <div class="output-actions">
+          <button id="btnCopy" class="btn btn-primary">一鍵複製</button>
+          <button id="btnDownload" class="btn">下載 .txt</button>
+        </div>
+      </div>
+      <p id="reviewHint" class="review-hint" role="status"></p>
+      <pre id="output" class="output" tabindex="0"></pre>
+      <section id="roster" class="roster" aria-label="Excel 名單">
+        <div class="roster-head"><h2>Excel 名單</h2><span id="rosterHint" class="status"></span></div>
+        <div id="rosterFields" class="roster-fields"></div>
+        <div class="roster-actions">
+          <button id="btnRosterNext" class="btn btn-primary" title="加入名單，然後清空所有欄位">加入並換下一位</button>
+          <button id="btnRosterAdd" class="btn" title="加入名單，保留目前內容">加入名單</button>
+        </div>
+        <div id="rosterList" class="roster-list"></div>
+        <div class="roster-actions" id="rosterExport" hidden>
+          <button id="btnXlsxNew" class="btn">匯出新 Excel</button>
+          <button id="btnXlsxAppend" class="btn">接在既有 Excel 後面…</button>
+        </div>
+      </section>
+      <p class="hint">輸出只包含去識別化後的內容。規則比對不可能 100% 完整，送出前請務必人工檢查。</p>
+    </aside>
+  </main>
+
+  <dialog id="settingsDialog" class="settings">
+    <form method="dialog" class="settings-inner" id="settingsForm">
+      <header class="settings-head">
+        <h2>設定</h2>
+        <nav class="tabs" id="tabs">
+          <button type="button" data-tab="template" class="tab active">輸出範本</button>
+          <button type="button" data-tab="clip" class="tab">報告裁切</button>
+          <button type="button" data-tab="codes" class="tab">適應症代碼</button>
+          <button type="button" data-tab="rules" class="tab">遮蔽規則</button>
+          <button type="button" data-tab="keywords" class="tab">關鍵字清單</button>
+          <button type="button" data-tab="llm" class="tab">本機 LLM</button>
+          <button type="button" data-tab="general" class="tab">顯示與備份</button>
+        </nav>
+      </header>
+      <div class="settings-body" id="settingsBody"></div>
+      <footer class="settings-foot">
+        <span id="settingsMsg" class="status"></span>
+        <button type="button" id="btnSettingsCancel" class="btn">取消</button>
+        <button type="button" id="btnSettingsSave" class="btn btn-primary">儲存</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="llmDialog" class="llm-dialog" aria-labelledby="llmDialogTitle">
+    <h2 id="llmDialogTitle"></h2>
+    <div id="llmDialogBody" aria-live="polite"></div>
+    <footer id="llmDialogFoot"></footer>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <input type="file" id="filePicker" accept=".json,application/json" hidden>
+
+  <script src="../shared/deid.js"></script>
+  <script src="../shared/codes.js"></script>
+  <script src="../shared/roster.js"></script>
+  <script src="../shared/xlsx.js"></script>
+  <script src="../shared/defaults.js"></script>
+  <script src="../shared/clip.js"></script>
+  <script src="../shared/format.js"></script>
+  <script src="../shared/llm.js"></script>
+  <script src="llm-setup.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

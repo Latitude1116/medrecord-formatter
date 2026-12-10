@@ -14,6 +14,12 @@
 3. 右側「整理後輸出」會依範本排好 → 按「一鍵複製」或「下載 .txt」。
 4. 處理方式可在上方切換：`遮蔽（○○○）` 或 `標籤（[姓名]）`。
 
+RT initial note 的輸入順序（輸出順序不變）：
+- **Initial presentation**：標題旁填年齡、性別（m/f）、共病、病史。Brief History 不需輸入，會自動產生「A 70-year-old male patient with {Dx}, comorbid {共病}, and a history of {病史}」；共病或病史沒填時，那一段連同連接詞省略。
+- **Dx**：一行高。標題旁的「部位…」選單先選部位（H&N、Breast、Thorax、UGI、LGI、GU、Gyn、CNS、Heme、Skin/Sarcoma、Metastasis），再選癌別，就會帶入最常見的組織型態（例如 GU → Prostate 帶入 `prostate adenocarcinoma`），再接著打分期。已打好分期後換癌別，只會換掉開頭、保留分期。清單可在「設定 → 適應症代碼」修改。
+- **Plan**：標題旁是 Intent（c/p）與適應症參考。按「帶入 Plan、Indication 與 ICD」時，Indication 改用該代碼的內容；沒帶入代碼時，Indication 依 Intent 寫成 `curative RT` 或 `palliative RT`。清空 Plan 後，Indication 恢復依 Intent 產生。
+- **Exam**、**PE**：PE 在最下方、一行高（只看得到 ECOG），其餘預設內容仍會輸出。
+
 跨欄位一致：只要任一欄位出現「姓名：王小明」，其他欄位裡的「王小明」與「小明」也都會被遮蔽。
 
 ## 檢查報告自動裁切
@@ -119,12 +125,12 @@ npm run dist       # 兩者都打包
 | `sections[].default` | 每份 note 都要有的內容，會預先填入輸入框。**不要放病人資料**（會存進設定檔） |
 | `sections[].format` | 這個欄位專用的格式，例如 `{title}:\n{content}`；空白則沿用 `sectionFormat` |
 | `sections[].itemPrefix` | 條列符號，例如 `*`。每筆報告併成一段並加上符號；行首是日期（`2026/11/16`）或該符號時算新的一筆；整欄都沒有日期時，以空白行分筆 |
-| `sections[].auto` | 自動文句，例如 `A {age} year-old case of {dx}`。`{dx}` 引用其他欄位的 id；`{age}` 這類非欄位名稱會變成標題旁的小輸入框。手動改過就不再自動更新，清空後恢復 |
+| `sections[].auto` | 自動文句，例如 `A {age}-year-old {sex} patient with {dx}[, comorbid {comorbid}]`。`{dx}` 引用其他欄位的 id；`{age}` 這類非欄位名稱會變成標題旁的小輸入框；`[ … ]` 內的欄位都沒填時整段省略。手動改過就不再自動更新，清空後恢復 |
 | `sections[].multi` | 預設幾格，每格一項，可按「+」增加；搭配 `itemPrefix` 時每格併成一段、各自換行。Exam 預設 2 |
 | `sections[].clip` / `sort` | `clip: true` 自動裁切貼上的報告；`sort: "desc"` 各項依日期由新到舊 |
-| `sections[].rows` / `top` | `rows` 輸入框固定幾行高（Brief History、Initial presentation 為 1）；`top: true` 輸入框排到最上面，**輸出順序不變**（Dx、Plan） |
-| `sections[].attachTo` | 不顯示輸入框，把小欄位放到另一個欄位的標題旁，例如 Indication 放在 `plan`（需有 `auto`） |
-| `fields` | 小欄位的定義：`label` 標籤、`map` 代碼對照（如 `{"m":"male","f":"female"}`）、`optional` 沒填就省略而不顯示 `___` |
+| `sections[].rows` / `order` / `top` | `rows` 輸入框固定幾行高（Initial presentation、Dx、PE 為 1）；`order` 輸入框的排列順序，小的在上（Initial presentation 1、Dx 2、Plan 3、Exam 4、PE 9）；舊的 `top: true` 仍可用。**都不影響輸出順序** |
+| `sections[].attachTo` | 不顯示輸入框，把小欄位放到另一個欄位的標題旁，例如 Brief History 放在 `presentation`、Indication 放在 `plan`（需有 `auto`） |
+| `fields` | 小欄位的定義：`label` 標籤、`map` 代碼對照（如 `{"m":"male","f":"female"}`）、`optional` 沒填就省略而不顯示 `___`、`wide` 較寬的輸入框（共病、病史） |
 | `sectionFormat` | 共用欄位格式。可用變數：`{title}`、`{content}`、`{date}`、`{template}` |
 | `separator` | 欄位之間的分隔字串 |
 | `header` / `footer` / `headerSeparator` | 開頭、結尾文字，以及它們與內文的間隔 |

@@ -183,12 +183,16 @@ test('手動輸入的 Brief History 更新年齡', () => {
 test('小欄位：性別與 Indication 代碼', () => {
   const ids = RT.sections.map((s) => s.id);
   const auto = (id, vars, inputs) => autoText(RT.sections.find((s) => s.id === id).auto, ids, inputs || {}, vars, RT.fields);
-  assert.strictEqual(auto('history', { age: '80', sex: 'm' }, { dx: 'Prostate cancer' }), 'A 80 year-old male case of Prostate cancer');
-  assert.strictEqual(auto('history', { age: '80', sex: 'F' }, { dx: 'X' }), 'A 80 year-old female case of X');
-  assert.strictEqual(auto('history', { age: '80' }, { dx: 'X' }), 'A 80 year-old case of X');
-  assert.strictEqual(auto('history', { age: '80', sex: 'z' }, { dx: 'X' }), 'A 80 year-old case of X');
-  for (const [c, t, out] of [['c', 'd', 'curative definitive RT'], ['C', 'a', 'curative adjuvant RT'], ['c', 'n', 'curative neoadjuvant RT'], ['p', '', 'palliative RT'], ['', '', '']]) {
-    assert.strictEqual(auto('indication', { intent: c, timing: t }), out);
+  assert.strictEqual(auto('history', { age: '80', sex: 'm' }, { dx: 'Prostate cancer' }), 'A 80-year-old male patient with Prostate cancer');
+  assert.strictEqual(auto('history', { age: '80', sex: 'F' }, { dx: 'X' }), 'A 80-year-old female patient with X');
+  assert.strictEqual(auto('history', { age: '80' }, { dx: 'X' }), 'A 80-year-old patient with X');
+  assert.strictEqual(auto('history', { age: '80', sex: 'z' }, { dx: 'X' }), 'A 80-year-old patient with X');
+  // 共病、病史沒填就連接詞一起省略
+  assert.strictEqual(auto('history', { age: '70', sex: 'm', comorbid: 'HTN, DM', pmh: 'TURP' }, { dx: 'X' }), 'A 70-year-old male patient with X, comorbid HTN, DM, and a history of TURP');
+  assert.strictEqual(auto('history', { age: '70', pmh: 'TURP' }, { dx: 'X' }), 'A 70-year-old patient with X, and a history of TURP');
+  assert.strictEqual(auto('history', { age: '70', comorbid: 'HTN' }, { dx: 'X' }), 'A 70-year-old patient with X, comorbid HTN');
+  for (const [c, out] of [['c', 'curative RT'], ['C', 'curative RT'], ['p', 'palliative RT'], ['', '']]) {
+    assert.strictEqual(auto('indication', { intent: c }), out);
   }
 });
 
@@ -245,4 +249,35 @@ test('0.8.0 設定升級：補上姓名規則、不再沿用 VS', () => {
   for (const id of ['name-full-title', 'name-after-title', 'name-relation', 'name-spaced', 'name-english-label']) assert.ok(c.rules.some((r) => r.id === id), id);
   assert.strictEqual(c.rules[0].enabled, false);
   assert.deepStrictEqual(c.settings.roster, { by: 'B084' });
+});
+
+test('0.8.3 的 RT 範本升級成新版版面（Brief History 自動、Initial presentation 最上、PE 最下）', () => {
+  const old = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, 'fixtures/template_v10.json'), 'utf8'));
+  const up = Defaults.mergeConfig({ version: 10, template: old }).template;
+  assert.deepStrictEqual(up, Defaults.defaultConfig().template);
+  // 改過 Brief History 文句的人保留自己的
+  const mine = JSON.parse(JSON.stringify(old));
+  mine.sections[0].auto = 'My own {dx}';
+  const up2 = Defaults.mergeConfig({ version: 10, template: mine }).template;
+  assert.strictEqual(up2.sections[0].auto, 'My own {dx}');
+  assert.strictEqual(up2.sections[0].attachTo, '');
+  // 輸出順序不變
+  assert.deepStrictEqual(up.sections.map((s) => s.id), ['history', 'presentation', 'pe', 'exam', 'dx', 'indication', 'plan']);
+});
+
+test('Dx 部位選單：預設清單可解析，常見癌別帶入後能對到適應症代碼', () => {
+  const groups = Defaults.parseDxSites(Defaults.DEFAULT_DX_SITES);
+  assert.deepStrictEqual(groups.map((g) => g.group), ['H&N', 'Breast', 'Thorax', 'UGI', 'LGI', 'GU', 'Gyn', 'CNS', 'Heme', 'Skin/Sarcoma', 'Metastasis']);
+  const dx = (label) => groups.flatMap((g) => g.items).find((x) => x.label === label).dx;
+  assert.strictEqual(dx('Prostate'), 'prostate adenocarcinoma');
+  const RtCodes = require('../src/shared/codes.js');
+  const codes = (label) => RtCodes.suggest(dx(label), RtCodes.DEFAULT_CODES).items.map((x) => x.code.code);
+  for (const [label, code] of [['Nasopharynx', 'npc'], ['Oral cavity', 'ocdef'], ['Oropharynx', 'opc'], ['Hypopharynx', 'hpc'], ['Larynx', 'lar'],
+    ['Salivary gland', 'sal'], ['Breast', 'br40'], ['DCIS', 'br40'], ['NSCLC', 'nsclcdef'], ['SCLC', 'sclc'], ['Esophagus', 'eso'], ['Liver', 'hcc'],
+    ['Pancreas', 'panc'], ['Rectum', 'rec'], ['Anus', 'anal'], ['Prostate', 'prodef'], ['Bladder', 'bla'], ['Testis', 'sem'], ['Cervix', 'ccdef'],
+    ['Endometrium', 'end'], ['Vulva', 'vul'], ['Glioblastoma', 'gbm'], ['Low-grade glioma', 'lgg'], ['Follicular lymphoma', 'fl'], ['Myeloma', 'mm'],
+    ['Plasmacytoma', 'mm'], ['Soft tissue sarcoma', 'sar'], ['Brain', 'bmsrs'], ['Spinal cord compression', 'mscc']]) {
+    assert.ok(codes(label).includes(code), label + ' → ' + code + '，實際：' + codes(label).join(','));
+  }
+  assert.ok(!codes('Low-grade glioma').includes('gbm'));
 });

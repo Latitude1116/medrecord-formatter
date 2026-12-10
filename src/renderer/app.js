@@ -197,7 +197,7 @@
       const def = config.template.fields[v] || { label: v === 'age' ? '年齡' : v };
       const input = el('input', {
         type: 'text', 'data-var': v, autocomplete: 'off', spellcheck: 'false', value: autoInputs[v] || '',
-        class: def.map ? 'code' : '',
+        class: def.map ? 'code' : def.wide ? 'wide' : '',
         title: def.map ? Object.entries(def.map).map(([k, t]) => k + ' = ' + t).join('，') : def.label,
       });
       const check = () => input.classList.toggle('invalid', !!input.value.trim() && !NoteFormat.fieldValue(def, input.value));
@@ -232,6 +232,8 @@
       if (e.inputType === 'insertFromPaste' || !ta.value.trim()) { delete clipPicks[key]; delete clipOff[key]; }
       inputs[key] = ta.value;
       manual[key] = true;
+      // Plan 清空：Indication 恢復依 Intent 自動產生
+      if (key === 'plan' && !ta.value.trim()) manual.indication = false;
       processAll();
       scheduleLLM(key);
       // 剛貼上報告：結果欄直接捲到第一個保留或待確認的行，不停在表頭
@@ -260,7 +262,10 @@
     const keep = new Set(allKeys());
     for (const k of Object.keys(inputs)) if (!keep.has(k)) { delete inputs[k]; delete results[k]; delete llmTerms[k]; delete clipped[k]; delete clipPicks[k]; delete clipOff[k]; }
 
-    for (const sec of [...sections.filter((s) => s.top), ...sections.filter((s) => !s.top)]) {
+    // 輸入框的排列：order 小的在上；沒設 order 的依 top 與範本順序（輸出順序不受影響）
+    const uiKey = (s, i) => s.order || (s.top ? 0.5 : 50 + i);
+    const ordered = sections.map((s, i) => [s, uiKey(s, i)]).sort((a, b) => a[1] - b[1]).map((x) => x[0]);
+    for (const sec of ordered) {
       const keys = keysOf(sec);
       keys.forEach((key, i) => {
         // 沒動過的欄位填入（或更新為）範本預設內容；使用者改過的不覆蓋
@@ -271,6 +276,7 @@
       if (sec.attachTo) continue; // 小欄位放在其他欄位的標題旁
 
       const fields = [...smallFields(sec), ...sections.filter((s) => s.attachTo === sec.id).flatMap(smallFields)];
+      const withCodes = sec.id === 'plan' && sections.some((s) => s.id === 'dx');
       const addBtn = sec.multi ? el('button', {
         type: 'button', class: 'btn btn-sm btn-add', 'data-add': sec.id, text: '+', title: '增加一項', 'aria-label': '增加一項 ' + sec.title,
         onclick: () => {
@@ -284,8 +290,10 @@
       host.append(el('div', { class: 'card', 'data-id': sec.id },
         el('div', { class: 'card-head' },
           el('h3', { text: sec.title }), ...fields,
+          sec.id === 'dx' ? dxPicker() : null,
+          withCodes ? el('div', { id: 'codePanel', class: 'code-panel' }) : null,
           el('span', { class: 'count', 'data-count': sec.id })),
-        sec.id === 'plan' && sections.some((s) => s.id === 'dx') ? el('div', { id: 'codePanel', class: 'code-panel' }) : null,
+        withCodes ? el('div', { id: 'codeDetail' }) : null,
         ...keys.map((key, i) => buildPair(sec, key, sec.title + (sec.multi ? ' ' + (i + 1) : ''))),
         addBtn));
     }
@@ -471,6 +479,47 @@
   }
 
   // ------------------------------------------------------------------
+  // Dx 旁的部位選單：選部位 → 選癌別 → 帶入該癌別最常見的組織型態
+  // ------------------------------------------------------------------
+  function dxPicker() {
+    const groups = Defaults.parseDxSites(config.dxSites);
+    if (!groups.length) return null;
+    const items = el('select', { class: 'dx-item', title: '癌別', hidden: true, 'aria-label': '癌別' });
+    const site = el('select', { class: 'dx-site', title: '部位', 'aria-label': '部位' },
+      el('option', { value: '', text: '部位…' }), ...groups.map((g) => el('option', { value: g.group, text: g.group })));
+    const group = () => groups.find((g) => g.group === site.value);
+    site.addEventListener('change', () => {
+      const g = group();
+      items.replaceChildren(el('option', { value: '', text: '癌別…' }), ...(g ? g.items : []).map((it, i) => el('option', { value: String(i), text: it.label })));
+      items.hidden = !g;
+      if (g) { items.focus(); try { items.showPicker(); } catch (e) { /* 舊瀏覽器沒有 showPicker */ } }
+    });
+    items.addEventListener('change', () => {
+      const it = group() && group().items[Number(items.value)];
+      if (!it) return;
+      setDx(it.dx, groups.flatMap((g) => g.items.map((x) => x.dx)));
+      site.value = '';
+      items.hidden = true;
+    });
+    return el('span', { class: 'field-inline dx-picker' }, site, items);
+  }
+
+  /** 帶入癌別：Dx 開頭若是另一個清單上的癌別就只換掉那段（保留後面的分期）；其他內容先問過再取代 */
+  function setDx(text, known) {
+    const old = inputs.dx || '';
+    const prefix = known.filter((k) => old.toLowerCase().startsWith(k.toLowerCase())).sort((a, b) => b.length - a.length)[0];
+    let next = text;
+    if (prefix) next = text + old.slice(prefix.length);
+    else if (old.trim() && !confirm('Dx 已有內容，要以「' + text + '」取代嗎？')) return;
+    inputs.dx = next;
+    manual.dx = true;
+    const ta = $('textarea[data-id=dx]');
+    if (ta) { ta.value = next; ta.focus(); ta.setSelectionRange(text.length, text.length); }
+    processAll();
+    scheduleLLM('dx');
+  }
+
+  // ------------------------------------------------------------------
   // 適應症參考（依 Dx 列出代碼表的候選，由使用者選用）
   // ------------------------------------------------------------------
   function renderCodes() {
@@ -480,6 +529,7 @@
     const { stage, items } = RtCodes.suggest(dx, config.codes, {
       intent: (autoInputs.intent || '').trim().toLowerCase(), timing: (autoInputs.timing || '').trim().toLowerCase(),
     });
+    const detailHost = $('#codeDetail');
     const shown = items.slice(0, 8);
     const read = [stage.c && stage.c.text, stage.p && stage.p.text, stage.op && '術後'].filter(Boolean).join('、');
     const chip = (x) => {
@@ -500,12 +550,13 @@
       el('p', {}, el('b', { text: 'RT plan　' }), c.plan),
       el('p', {}, el('b', { text: 'ICD　' }), (c.icd9 || '—') + ' / ' + (c.icd10 || '—')),
       el('div', { class: 'row-actions' },
-        el('button', { type: 'button', class: 'btn btn-sm btn-primary', 'data-apply': 'plan', text: '帶入 Plan 與 ICD', onclick: () => applyCode(c, true) }),
+        el('button', { type: 'button', class: 'btn btn-sm btn-primary', 'data-apply': 'plan', text: '帶入 Plan、Indication 與 ICD', onclick: () => applyCode(c, true) }),
         el('button', { type: 'button', class: 'btn btn-sm', 'data-apply': 'icd', text: '只帶入 ICD', onclick: () => applyCode(c, false) }),
         el('button', { type: 'button', class: 'btn btn-sm', text: '開啟 NCCN' + (c.link ? '' : '（總目錄）') + ' ↗', title: '用瀏覽器開啟 nccn.org，需自行登入；不會送出病人資料',
           onclick: () => platform.openNccn(c.link || RtCodes.NCCN_INDEX).catch((e) => toast(e.message)) })),
       el('p', { class: 'note', text: '科內代碼表的內容，不是 NCCN 指引，也可能不是最新；候選只依文字比對，請自行判斷是否適用。' })) : null;
-    host.replaceChildren(row, ...(detail ? [detail] : []));
+    host.replaceChildren(row);
+    if (detailHost) detailHost.replaceChildren(...(detail ? [detail] : []));
   }
 
   function applyCode(c, withPlan) {
@@ -516,11 +567,16 @@
       manual.plan = true;
       $('textarea[data-id=plan]').value = c.plan;
       scheduleLLM('plan');
+      // Indication 改用代碼的內容；沒帶入代碼時依 Intent 自動產生「curative／palliative RT」
+      if (c.indication && config.template.sections.some((s) => s.id === 'indication')) {
+        inputs.indication = c.indication;
+        manual.indication = true;
+      }
     }
     person.icd9 = c.icd9;
     person.icd10 = c.icd10;
     processAll();
-    toast(withPlan ? '已帶入 Plan 與 ICD，請依病人情況修改' : '已帶入 ICD');
+    toast(withPlan ? '已帶入 Plan、Indication 與 ICD，請依病人情況修改' : '已帶入 ICD');
   }
 
   // ------------------------------------------------------------------
@@ -986,7 +1042,13 @@
       const list = draft.codes;
       const inp = (o, k, ph) => el('input', { type: 'text', class: 'mono', value: o[k] || '', placeholder: ph || '', oninput: (e) => { o[k] = e.target.value.trim(); } });
       const area = (o, k) => el('textarea', { rows: '3', spellcheck: 'false', value: o[k] || '', oninput: (e) => { o[k] = e.target.value; } });
+      const sites = el('textarea', { rows: '8', class: 'mono', spellcheck: 'false', value: draft.dxSites || '', oninput: (e) => { draft.dxSites = e.target.value; } });
       return el('div', {},
+        el('h3', { text: 'Dx 部位選單' }),
+        el('p', { class: 'note', text: '主畫面 Dx 旁的選單。每行「部位 | 癌別 | 帶入 Dx 的文字」，例如 GU | Prostate | prostate adenocarcinoma；同一部位的行會歸在一起。' }),
+        sites,
+        el('div', { class: 'row-actions' },
+          el('button', { type: 'button', class: 'btn', text: '還原預設部位選單', onclick: () => { if (confirm('以預設值取代目前的部位選單？')) { draft.dxSites = Defaults.DEFAULT_DX_SITES; sites.value = draft.dxSites; } } })),
         el('h3', { text: '適應症代碼表' }),
         el('p', { class: 'note', text: '初始內容取自科內名單 Excel 的 code 工作表。主畫面會依 Dx 列出符合「癌別」的代碼，並標示期別、時機是否符合；這裡的修改只存在本機。' }),
         el('p', { class: 'warn', text: '⚠ 內容引用的試驗與劑量可能不是最新，請由科內定期更新。請勿整段貼入 NCCN 指引內容（受著作權保護）。' }),
@@ -1143,6 +1205,8 @@
       (c.stage && !c.stage.split('|').every((a) => /^\s*[TNM]\d(?:-\d|\+)?(?:\s+[TNM]\d(?:-\d|\+)?)*\s*$/i.test(a))));
     if (badCode) return setStatus($('#settingsMsg'), '適應症代碼「' + badCode.code + '」的代碼、癌別、期別條件或 NCCN 網址格式錯誤', 'err');
     if (new Set(d.codes.map((c) => c.code)).size !== d.codes.length) return setStatus($('#settingsMsg'), '適應症代碼重複', 'err');
+    const badSite = String(d.dxSites || '').split(/\r?\n/).find((l) => l.trim() && l.split('|').filter((x) => x.trim()).length !== 3);
+    if (badSite) return setStatus($('#settingsMsg'), 'Dx 部位選單格式不對（需「部位 | 癌別 | Dx 文字」）：' + badSite.trim(), 'err');
     const badClip = ReportClip.validate(d.clip);
     if (badClip.length) return setStatus($('#settingsMsg'), '裁切規則格式錯誤：' + badClip[0], 'err');
     try {

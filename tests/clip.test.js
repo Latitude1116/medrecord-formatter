@@ -213,9 +213,10 @@ Lymph node enlargement at left obturator, not present on prior CT.`.split('\n'))
 test('0.7.2 以前的設定升級：一行高與置頂，輸出順序不變', () => {
   const old = Defaults.defaultConfig();
   old.version = 6;
-  for (const s of old.template.sections) { delete s.rows; delete s.top; }
+  for (const s of old.template.sections) { delete s.rows; delete s.top; delete s.order; }
   const up = Defaults.mergeConfig(old);
   assert.deepStrictEqual(up, Defaults.defaultConfig());
-  assert.deepStrictEqual(up.template.sections.filter((s) => s.top).map((s) => s.id), ['dx', 'plan']);
+  const ui = up.template.sections.filter((s) => s.order).sort((a, b) => a.order - b.order).map((s) => s.id);
+  assert.deepStrictEqual(ui, ['presentation', 'dx', 'plan', 'exam', 'pe']);
   assert.deepStrictEqual(up.template.sections.map((s) => s.id), ['history', 'presentation', 'pe', 'exam', 'dx', 'indication', 'plan']);
 });

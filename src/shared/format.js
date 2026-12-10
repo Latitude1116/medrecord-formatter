@@ -58,8 +58,10 @@
     const values = {};
     for (const n of names) values[n] = sectionIds.includes(n) ? oneLine(inputs[n]) : fieldValue(defs[n], vars[n]);
     if (names.length && names.every((n) => !values[n])) return '';
-    return pattern.replace(/\{(\w+)\}( ?)/g, (m, n, sp) =>
-      (values[n] ? values[n] + sp : defs[n] && defs[n].optional ? '' : '___' + sp)).trim();
+    // [ … ] 是可省略的片段：裡面的欄位都沒填就整段拿掉，例如 '[, comorbid {comorbid}]'
+    const opt = pattern.replace(/\[([^\[\]]*)\]/g, (m, part) => (autoVars(part).some((n) => values[n]) ? part : ''));
+    return opt.replace(/\{(\w+)\}( ?)/g, (m, n, sp) =>
+      (values[n] ? values[n] + sp : defs[n] && defs[n].optional ? '' : '___' + sp)).replace(/ {2,}/g, ' ').trim();
   }
 
   /** 手動輸入的文句裡若有「NN year-old」，換成新的年齡；沒有就原樣回傳 */

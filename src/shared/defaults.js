@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function (RtCodes) {
   'use strict';
 
-  const CONFIG_VERSION = 10;
+  const CONFIG_VERSION = 11;
 
   // ---- 共用片段 ----
   const CJK = String.raw`一-鿿`;
@@ -252,17 +252,85 @@
   };
 
   const HISTORY_AUTO_V3 = 'A {age} year-old case of {dx}';
-  const HISTORY_AUTO = 'A {age} year-old {sex} case of {dx}';
-  const INDICATION_AUTO = '{intent} {timing} RT';
+  const HISTORY_AUTO_V4 = 'A {age} year-old {sex} case of {dx}';
+  // [ … ] 是沒填就整段省略的片段
+  const HISTORY_AUTO = 'A {age}-year-old {sex} patient with {dx}[, comorbid {comorbid}][, and a history of {pmh}]';
+  const INDICATION_AUTO_V4 = '{intent} {timing} RT';
+  const INDICATION_AUTO = '{intent} RT'; // 從適應症參考帶入 Plan 時，改用該代碼的 Indication
   const EXAM_HINT = '每格貼一份完整報告（含表頭），會自動裁切重點並帶入日期；也可以直接輸入';
 
   // 標題旁的小欄位；map = 代碼對照，optional = 沒填就省略（不顯示 ___）
   const DEFAULT_FIELDS = {
     age: { label: '年齡' },
     sex: { label: '性別 m/f', map: { m: 'male', f: 'female' }, optional: true },
-    intent: { label: 'Indication c/p', map: { c: 'curative', p: 'palliative' }, optional: true },
-    timing: { label: 'd/a/n', map: { d: 'definitive', a: 'adjuvant', n: 'neoadjuvant' }, optional: true },
+    comorbid: { label: '共病', optional: true, wide: true },
+    pmh: { label: '病史', optional: true, wide: true },
+    intent: { label: 'Intent c/p', map: { c: 'curative', p: 'palliative' }, optional: true },
   };
+
+  // Dx 旁的部位選單：每行「部位 | 癌別 | 帶入 Dx 的文字（該癌別最常見的組織型態）」
+  const DEFAULT_DX_SITES = [
+    'H&N | Nasopharynx | nasopharyngeal carcinoma',
+    'H&N | Oral cavity | oral cavity squamous cell carcinoma',
+    'H&N | Oropharynx | oropharyngeal squamous cell carcinoma',
+    'H&N | Hypopharynx | hypopharyngeal squamous cell carcinoma',
+    'H&N | Larynx | laryngeal squamous cell carcinoma',
+    'H&N | Salivary gland | parotid gland carcinoma',
+    'H&N | Sinonasal | sinonasal squamous cell carcinoma',
+    'H&N | Thyroid | papillary thyroid carcinoma',
+    'Breast | Breast | breast invasive ductal carcinoma',
+    'Breast | DCIS | breast ductal carcinoma in situ (DCIS)',
+    'Thorax | NSCLC | lung adenocarcinoma',
+    'Thorax | SCLC | small cell lung cancer',
+    'Thorax | Thymus | thymoma',
+    'Thorax | Mesothelioma | pleural mesothelioma',
+    'UGI | Esophagus | esophageal squamous cell carcinoma',
+    'UGI | Stomach | gastric adenocarcinoma',
+    'UGI | Liver | hepatocellular carcinoma',
+    'UGI | Pancreas | pancreatic adenocarcinoma',
+    'UGI | Biliary | cholangiocarcinoma',
+    'LGI | Rectum | rectal adenocarcinoma',
+    'LGI | Colon | colon adenocarcinoma',
+    'LGI | Anus | anal squamous cell carcinoma',
+    'GU | Prostate | prostate adenocarcinoma',
+    'GU | Bladder | bladder urothelial carcinoma',
+    'GU | Kidney | renal cell carcinoma',
+    'GU | Testis | testicular seminoma',
+    'GU | Penis | penile squamous cell carcinoma',
+    'Gyn | Cervix | cervical squamous cell carcinoma',
+    'Gyn | Endometrium | endometrial endometrioid adenocarcinoma',
+    'Gyn | Vulva | vulvar squamous cell carcinoma',
+    'Gyn | Vagina | vaginal squamous cell carcinoma',
+    'Gyn | Ovary | ovarian high-grade serous carcinoma',
+    'CNS | Glioblastoma | glioblastoma, IDH-wildtype',
+    'CNS | Low-grade glioma | low-grade glioma',
+    'CNS | Meningioma | meningioma',
+    'Heme | Follicular lymphoma | follicular lymphoma',
+    'Heme | DLBCL | diffuse large B-cell lymphoma',
+    'Heme | Hodgkin | Hodgkin lymphoma',
+    'Heme | Myeloma | multiple myeloma',
+    'Heme | Plasmacytoma | solitary plasmacytoma',
+    'Skin/Sarcoma | Soft tissue sarcoma | soft tissue sarcoma',
+    'Skin/Sarcoma | Skin SCC | cutaneous squamous cell carcinoma',
+    'Skin/Sarcoma | Skin BCC | basal cell carcinoma',
+    'Skin/Sarcoma | Melanoma | melanoma',
+    'Metastasis | Bone | bone metastasis',
+    'Metastasis | Brain | brain metastasis',
+    'Metastasis | Spinal cord compression | metastatic spinal cord compression',
+  ].join('\n');
+
+  /** 部位清單文字 → [{ group, items: [{ label, dx }] }]；格式不對的行略過 */
+  function parseDxSites(text) {
+    const groups = [];
+    for (const line of String(text || '').split(/\r?\n/)) {
+      const [group, label, dx] = line.split('|').map((x) => x.trim());
+      if (!group || !label || !dx) continue;
+      let g = groups.find((x) => x.group === group);
+      if (!g) groups.push((g = { group, items: [] }));
+      g.items.push({ label, dx });
+    }
+    return groups;
+  }
 
   // 依 RT_initial_note_template_plain.docx：default 是每份 note 都要有的內容
   const DEFAULT_TEMPLATE = {
@@ -276,10 +344,11 @@
     emptyText: '',
     fields: DEFAULT_FIELDS,
     sections: [
-      { id: 'history', title: 'Brief History', auto: HISTORY_AUTO, rows: 1, placeholder: '填年齡、性別與 Dx 後自動產生，也可以直接輸入' },
-      { id: 'presentation', title: 'Initial presentation', rows: 1, placeholder: '例如 BPH and PSA elevation' },
+      // Brief History 不顯示輸入框，由 Initial presentation 旁的年齡、性別、共病、病史與 Dx 自動產生
+      { id: 'history', title: 'Brief History', auto: HISTORY_AUTO, attachTo: 'presentation' },
+      { id: 'presentation', title: 'Initial presentation', rows: 1, order: 1, placeholder: '例如 BPH and PSA elevation' },
       {
-        id: 'pe', title: 'PE', format: '{title}:\n{content}',
+        id: 'pe', title: 'PE', format: '{title}:\n{content}', rows: 1, order: 9,
         default: [
           'ECOG:1',
           'Abdomen: soft and flat, normal active bowel sound,tenderness(-)rebound pain(-)',
@@ -288,12 +357,12 @@
         ].join('\n'),
       },
       {
-        id: 'exam', title: 'Exam', format: '{title}:\n{content}', itemPrefix: '*', multi: 2, clip: true, sort: 'desc',
+        id: 'exam', title: 'Exam', format: '{title}:\n{content}', itemPrefix: '*', multi: 2, clip: true, sort: 'desc', order: 4,
         placeholder: EXAM_HINT,
       },
-      { id: 'dx', title: 'Dx', top: true, format: '{title}: \n{content}', placeholder: '診斷、分期、risk group' },
+      { id: 'dx', title: 'Dx', rows: 1, order: 2, format: '{title}: \n{content}', placeholder: '診斷、分期、risk group（可用左上的部位選單帶入）' },
       { id: 'indication', title: 'Indication', auto: INDICATION_AUTO, attachTo: 'plan' },
-      { id: 'plan', title: 'Plan', top: true, format: '{title}: \n{content}', placeholder: '例如 60Gy in 20fx to …' },
+      { id: 'plan', title: 'Plan', order: 3, format: '{title}: \n{content}', placeholder: '例如 60Gy in 20fx to …' },
     ],
   };
 
@@ -349,6 +418,7 @@
         multi: Math.min(20, Math.max(0, Math.floor(Number(s.multi)) || 0)), // 預設幾格（每格一項，可按 + 增加）；0 = 單一輸入框
         rows: Math.min(40, Math.max(0, Math.floor(Number(s.rows)) || 0)), // 輸入框固定幾行高；0 = 預設
         top: !!s.top, // 輸入框排到最上面（不影響輸出順序）
+        order: Math.min(99, Math.max(0, Math.floor(Number(s.order)) || 0)), // 輸入框的排列順序（小的在上；0 = 依 top 與範本順序）；不影響輸出順序
         clip: !!s.clip, // 貼上的檢查報告自動裁切
         sort: s.sort === 'desc' ? 'desc' : '', // desc = 各項依日期由新到舊
         attachTo: String(s.attachTo || ''), // 不顯示輸入框，小欄位改放在這個欄位的標題旁
@@ -363,6 +433,7 @@
       if (!/^\w+$/.test(k) || !f || typeof f !== 'object') continue;
       fields[k] = { label: String(f.label || k) };
       if (f.optional) fields[k].optional = true;
+      if (f.wide) fields[k].wide = true; // 文字較長的小欄位（例如共病）
       if (f.map && typeof f.map === 'object') {
         fields[k].map = Object.fromEntries(Object.entries(f.map).map(([a, b]) => [a.toLowerCase(), String(b)]));
       }
@@ -388,6 +459,7 @@
       rules: clone(DEFAULT_RULES),
       clip: clone(DEFAULT_CLIP),
       codes: clone(RtCodes.DEFAULT_CODES),
+      dxSites: DEFAULT_DX_SITES,
       keywords: [],
       settings: clone(DEFAULT_SETTINGS),
     };
@@ -411,9 +483,9 @@
       const get = (id) => template.sections.find((s) => s.id === id);
       const [h, exam, ind] = [get('history'), get('exam'), get('indication')];
       template.fields = { ...clone(DEFAULT_FIELDS), ...template.fields };
-      if (h && h.auto === HISTORY_AUTO_V3) h.auto = HISTORY_AUTO;
+      if (h && h.auto === HISTORY_AUTO_V3) h.auto = HISTORY_AUTO_V4;
       if (exam && exam.itemPrefix === '*' && !exam.default) Object.assign(exam, { multi: 2, placeholder: EXAM_HINT });
-      if (ind && !ind.auto && !ind.default && get('plan')) Object.assign(ind, { auto: INDICATION_AUTO, attachTo: 'plan' });
+      if (ind && !ind.auto && !ind.default && get('plan')) Object.assign(ind, { auto: INDICATION_AUTO_V4, attachTo: 'plan' });
     }
     let rules = Array.isArray(saved.rules) ? saved.rules : base.rules;
     // 0.6.x 以前：Exam 開啟報告裁切，並補上報告表頭的遮蔽規則（不動使用者原有的規則）
@@ -430,15 +502,39 @@
       rules = [...rules, ...base.rules.filter((r) => NAME_RULES_V9.includes(r.id) && !rules.some((x) => x.id === r.id))];
     }
     // 0.7.x 以前：Brief History 等縮成一行，Dx、Plan 的輸入框移到最上面
-    if ((saved.version || 1) < 7 && template.name === 'RT initial note') {
+    if ((saved.version || 1) < 7 && template.name === 'RT initial note' && template.sections.every((s) => !s.order)) {
       for (const s of template.sections) {
+        if (s.attachTo) continue;
         if (['history', 'presentation'].includes(s.id)) s.rows = 1;
         if (['dx', 'plan'].includes(s.id)) s.top = true;
       }
     }
+    // 0.8.3 以前的 RT 範本：Brief History 改為自動（年齡、性別、共病、病史）、Initial presentation 移到最上面、
+    // Dx 與 PE 一行高、Exam 移到 Plan 下方、Indication 改為 Intent 或代碼的 Indication；使用者改過的部分不動
+    if ((saved.version || 1) < 11 && template.name === 'RT initial note') {
+      const get = (id) => template.sections.find((s) => s.id === id);
+      const [h, pres, ind, dx, plan, exam, pe] = ['history', 'presentation', 'indication', 'dx', 'plan', 'exam', 'pe'].map(get);
+      const f = template.fields;
+      if (h && pres && [HISTORY_AUTO_V4, HISTORY_AUTO_V3].includes(h.auto)) {
+        Object.assign(h, { auto: HISTORY_AUTO, attachTo: 'presentation', rows: 0, placeholder: '' });
+        for (const k of ['comorbid', 'pmh']) if (!f[k]) f[k] = clone(DEFAULT_FIELDS[k]);
+      }
+      if (ind && ind.auto === INDICATION_AUTO_V4) {
+        ind.auto = INDICATION_AUTO;
+        if (f.timing && f.timing.label === 'd/a/n') delete f.timing;
+      }
+      if (f.intent && f.intent.label === 'Indication c/p') f.intent.label = 'Intent c/p';
+      if (dx && !dx.multi && dx.rows === 0) dx.rows = 1;
+      if (pe && pe.rows === 0) pe.rows = 1;
+      if (template.sections.every((s) => !s.order)) {
+        [[pres, 1], [dx, 2], [plan, 3], [exam, 4], [pe, 9]].forEach(([s, n]) => { if (s) { s.order = n; s.top = false; } });
+      }
+      if (dx && /^診斷、分期、risk group$/.test(dx.placeholder)) dx.placeholder = '診斷、分期、risk group（可用左上的部位選單帶入）';
+    }
     let codes = Array.isArray(saved.codes) ? saved.codes.filter((x) => x && x.code) : base.codes;
     // 0.8.x 以前：代碼表更新（2026-12），沒改過的代碼換新、補上新代碼
-    if (Array.isArray(saved.codes) && (saved.version || 1) < 10) codes = RtCodes.upgradeCodes(codes).codes;
+    // 0.8.3：適應症引用改成只寫試驗名
+    if (Array.isArray(saved.codes) && (saved.version || 1) < 11) codes = RtCodes.upgradeCodes(codes, saved.version).codes;
     const c = clone(saved.clip || null);
     // 0.7.0 存過的裁切規則補上陽性判斷
     if (c && Array.isArray(c.rules) && saved.version < 6) {
@@ -450,6 +546,7 @@
       rules,
       clip: c && Array.isArray(c.rules) && Array.isArray(c.noise) ? { ...base.clip, ...c, words: { ...base.clip.words, ...c.words } } : base.clip,
       codes,
+      dxSites: typeof saved.dxSites === 'string' ? saved.dxSites : base.dxSites,
       keywords: Array.isArray(saved.keywords) ? saved.keywords.filter((k) => k && k.text) : [],
       settings: {
         ...base.settings,
@@ -466,6 +563,8 @@
     DEFAULT_CLIP,
     DEFAULT_TEMPLATE,
     DEFAULT_SETTINGS,
+    DEFAULT_DX_SITES,
+    parseDxSites,
     defaultConfig,
     mergeConfig,
     normalizeTemplate,

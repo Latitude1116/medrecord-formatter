@@ -33,7 +33,7 @@
     "stage": "T1+ M0",
     "icd9": "1889",
     "icd10": "C679",
-    "indication": "Bladder cancer, >=T1, is indicated for definitive CCRT as an alternative to surgery with comparable DFS; concurrent 5-FU + mitomycin C improves locoregional control over RT alone (BC2001, James, NEJM 2012)",
+    "indication": "Bladder cancer, >=T1, is indicated for definitive CCRT as an alternative to surgery with comparable DFS; concurrent 5-FU + mitomycin C improves locoregional control over RT alone (BC2001)",
     "plan": "45/54/64.8Gy at 1.8Gy/fx to pelvic/whole bladder/tumor boost (55Gy in 20fx as an alternative: 待核對)",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1417"
   },
@@ -45,7 +45,7 @@
     "stage": "",
     "icd9": "",
     "icd10": "",
-    "indication": "1-3 brain metastases: SRS alone, as adding WBRT increases cognitive deterioration without OS benefit (N0574, Brown, JAMA 2016)",
+    "indication": "1-3 brain metastases: SRS alone, as adding WBRT increases cognitive deterioration without OS benefit (N0574)",
     "plan": "SRS, without routine WBRT",
     "link": ""
   },
@@ -57,7 +57,7 @@
     "stage": "",
     "icd9": "",
     "icd10": "",
-    "indication": "Brain metastases requiring WBRT without metastasis near the hippocampus: hippocampal-avoidance WBRT + memantine reduces cognitive failure (NRG CC001, Brown, JCO 2020)",
+    "indication": "Brain metastases requiring WBRT without metastasis near the hippocampus: hippocampal-avoidance WBRT + memantine reduces cognitive failure (NRG CC001)",
     "plan": "30Gy in 10fx to whole brain (hippocampal avoidance) + memantine (劑量待核對)",
     "link": ""
   },
@@ -69,7 +69,7 @@
     "stage": "",
     "icd9": "1749",
     "icd10": "C50919",
-    "indication": "Breast cancer is indicated for adjuvant RT post breast-conserving surgery to decrease recurrence by ~1/2 (DCIS, IDC) and breast cancer mortality by ~1/6 (IDC) (DCIS: NSABP B-17, EORTC 10853, UKCCR, SWEDCIS; IDC: NSABP B06, EORTC 10801, EBCTCG meta-analysis Lancet 2011); hypofractionation RT is non-inferior to conventional regimen (Whelan, NEJM 2010, Canadian regimen; START A and B trial, British regimen); boost is decided by age, grade and margin, not given to every patient (BIG 3-07, Chua, Lancet 2022); 26Gy in 5fx is non-inferior to 40Gy in 15fx (FAST-Forward, Murray Brunt, Lancet 2020); simultaneous integrated boost 48Gy in 15fx is non-inferior to sequential boost (IMPORT HIGH, Coles, Lancet 2023; whole breast 36Gy in the trial, 40Gy in our department)",
+    "indication": "Breast cancer is indicated for adjuvant RT post breast-conserving surgery to decrease recurrence by ~1/2 (DCIS, IDC) and breast cancer mortality by ~1/6 (IDC) (DCIS: NSABP B-17, EORTC 10853, UKCCR, SWEDCIS; IDC: NSABP B06, EORTC 10801, EBCTCG meta-analysis); hypofractionation RT is non-inferior to conventional regimen (Canadian regimen; START A and B trial, British regimen); boost is decided by age, grade and margin, not given to every patient (BIG 3-07); 26Gy in 5fx is non-inferior to 40Gy in 15fx (FAST-Forward); simultaneous integrated boost 48Gy in 15fx is non-inferior to sequential boost (IMPORT HIGH; whole breast 36Gy in the trial, 40Gy in our department)",
     "plan": "40Gy in 15fx to whole breast + boost 10Gy in 5fx to tumor bed; or 26Gy in 5fx to whole breast; or simultaneous integrated boost 40/48Gy in 15fx to whole breast/tumor bed",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1419"
   },
@@ -81,7 +81,7 @@
     "stage": "",
     "icd9": "1749",
     "icd10": "C50919",
-    "indication": "Breast cancer is indicated for adjuvant RT post breast-conserving surgery to decrease recurrence by ~1/2 (DCIS, IDC) and breast cancer mortality by ~1/6 (IDC) (DCIS: NSABP B-17, EORTC 10853, UKCCR, SWEDCIS; IDC: NSABP B06, EORTC 10801, EBCTCG meta-analysis Lancet 2011); conventional fractionation is reserved for patients unsuitable for hypofractionation; omission of RT is an option for patients aged >=65 with hormone receptor-positive, low-risk disease (PRIME II, Kunkler, NEJM 2023); post-mastectomy RT: see brpmrt",
+    "indication": "Breast cancer is indicated for adjuvant RT post breast-conserving surgery to decrease recurrence by ~1/2 (DCIS, IDC) and breast cancer mortality by ~1/6 (IDC) (DCIS: NSABP B-17, EORTC 10853, UKCCR, SWEDCIS; IDC: NSABP B06, EORTC 10801, EBCTCG meta-analysis); conventional fractionation is reserved for patients unsuitable for hypofractionation; omission of RT is an option for patients aged >=65 with hormone receptor-positive, low-risk disease (PRIME II); post-mastectomy RT: see brpmrt",
     "plan": "50Gy in 25fx to whole breast + boost 10Gy in 5fx to tumor bed",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1419"
   },
@@ -93,7 +93,7 @@
     "stage": "T1-2",
     "icd9": "1749",
     "icd10": "C50919",
-    "indication": "Breast cancer, age >=50, pT <=3cm, low risk, post breast-conserving surgery, is indicated for partial breast RT with non-inferior local relapse and equal or fewer late effects compared with whole breast RT (IMPORT LOW, Coles, Lancet 2017)",
+    "indication": "Breast cancer, age >=50, pT <=3cm, low risk, post breast-conserving surgery, is indicated for partial breast RT with non-inferior local relapse and equal or fewer late effects compared with whole breast RT (IMPORT LOW)",
     "plan": "40Gy in 15fx to partial breast",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1419"
   },
@@ -105,7 +105,7 @@
     "stage": "",
     "icd9": "1749",
     "icd10": "C50919",
-    "indication": "adjuvant RT post mastectomy is indicated for LN+, large tumor size, close margin and T4d(inflammatory breast cancer) to improve LR and CSS (EBCTCG meta-analysis Lancet 2014, Danish 82b, Danish 82c, British Columbia Trial); hypofractionated PMRT 43.5Gy in 15fx is non-inferior to 50Gy in 25fx (Wang, Lancet Oncol 2019); regional nodal irradiation including internal mammary and medial supraclavicular nodes improves DFS (MA.20, Whelan, NEJM 2015; EORTC 22922, Poortmans, NEJM 2015)",
+    "indication": "adjuvant RT post mastectomy is indicated for LN+, large tumor size, close margin and T4d(inflammatory breast cancer) to improve LR and CSS (EBCTCG meta-analysis, Danish 82b, Danish 82c, British Columbia Trial); hypofractionated PMRT 43.5Gy in 15fx is non-inferior to 50Gy in 25fx (Wang); regional nodal irradiation including internal mammary and medial supraclavicular nodes improves DFS (MA.20; EORTC 22922)",
     "plan": "43.5Gy in 15fx or 50Gy in 25fx to chest wall +/- regional LN (including internal mammary and medial supraclavicular)",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1419"
   },
@@ -117,7 +117,7 @@
     "stage": "M0",
     "icd9": "1809",
     "icd10": "C539",
-    "indication": "Cervical cancer, FIGO stage IB-IIA, is indicated for definitive RT with non-inferior survival and local control to surgery+RT (Landoni et al, Lancet 1997 & JGO 2017); for large tumor size (>4cm) or FIGO stage >=IIB, is indicated for definitive cisplatin-based CCRT to improve OS/LC than RT alone (RTOG 9001); extended-field RT is indicated for PALN+ or common iliac LN+ (RTOG 7920); induction weekly carboplatin + paclitaxel for 6 weeks before CCRT improves PFS and OS (INTERLACE, McCormack, Lancet 2024); for FIGO 2014 stage III-IVA high-risk disease, pembrolizumab added to CCRT improves OS (KEYNOTE-A18, Lorusso, Lancet 2024)",
+    "indication": "Cervical cancer, FIGO stage IB-IIA, is indicated for definitive RT with non-inferior survival and local control to surgery+RT (Landoni); for large tumor size (>4cm) or FIGO stage >=IIB, is indicated for definitive cisplatin-based CCRT to improve OS/LC than RT alone (RTOG 9001); extended-field RT is indicated for PALN+ or common iliac LN+ (RTOG 7920); induction weekly carboplatin + paclitaxel for 6 weeks before CCRT improves PFS and OS (INTERLACE); for FIGO 2014 stage III-IVA high-risk disease, pembrolizumab added to CCRT improves OS (KEYNOTE-A18)",
     "plan": "CCRT 45/50.4/59.4Gy at 1.8Gy/fx to para-aortic region/pelvic/parametrium boost + brachytherapy 30Gy in 6fx",
     "link": ""
   },
@@ -141,7 +141,7 @@
     "stage": "",
     "icd9": "1820",
     "icd10": "C541",
-    "indication": "Endometrial carcinoma(malignant epithelial) is indicated for post-op RT: stage I-II is indicated to improve LC for vaginal cuff brachytherapy(>=IA Gr.III or >60yr+LVSI) and consider EBRT for pt >= IB HIR (PORTEC-1, GOG 99, PORTEC-2, GOG 249); consider EBRT+VCB for IB+Gr.III (Swedish intermediated risk trial 2012 IJROBP, Norweigian Radium Hospital 2013 JCO) and stage II (PORTEC-2, GOG 249) (HIR per GOG 249: <50yr+3 RF or 50-69yr+2 RF or >70yr+1 RF; risk factors: Gr2-3, LVSI+, DOI>1/2); stage III-IV is indicated for chemotherapy+/-EBRT with survival benefit; VCB is added if cervical stromal invasion (PORTEC-3, GOG 258); high risk histology (serous, clear cell, undiff., carcinosarcoma) is indicated for post-op systemic therapy + RT (EBRT or VCB) to improve LC (EORTC 55874); consider IMRT to improve GI/GU toxicity (TIME-C trial); molecular classification: p53-abnormal tumors have the largest benefit from CCRT (PORTEC-3, de Boer, Lancet Oncol 2019)",
+    "indication": "Endometrial carcinoma(malignant epithelial) is indicated for post-op RT: stage I-II is indicated to improve LC for vaginal cuff brachytherapy(>=IA Gr.III or >60yr+LVSI) and consider EBRT for pt >= IB HIR (PORTEC-1, GOG 99, PORTEC-2, GOG 249); consider EBRT+VCB for IB+Gr.III (Swedish intermediate risk trial, Norwegian Radium Hospital) and stage II (PORTEC-2, GOG 249) (HIR per GOG 249: <50yr+3 RF or 50-69yr+2 RF or >70yr+1 RF; risk factors: Gr2-3, LVSI+, DOI>1/2); stage III-IV is indicated for chemotherapy+/-EBRT with survival benefit; VCB is added if cervical stromal invasion (PORTEC-3, GOG 258); high risk histology (serous, clear cell, undiff., carcinosarcoma) is indicated for post-op systemic therapy + RT (EBRT or VCB) to improve LC (EORTC 55874); consider IMRT to improve GI/GU toxicity (TIME-C trial); molecular classification: p53-abnormal tumors have the largest benefit from CCRT (PORTEC-3)",
     "plan": "EBRT 45-50.4Gy at 1.8Gy/fx to pelvic +/- vaginal cuff brachytherapy 30Gy in 6fx; consider EFRT if PALN+, and boost to 65Gy for gross nodes",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1473"
   },
@@ -165,7 +165,7 @@
     "stage": "T2+ M0 | N1+ M0",
     "icd9": "1509",
     "icd10": "C159",
-    "indication": "Esohageal cancer, >=T3 or N1, and T2 with high risk (>3cm, poorly differentiated, LVI+) is indicated for neoadjuvant-intent CCRT to improve LRC and survival (CALGB 9781, FFCD 9901, CROSS); CROSS regimen: 41.4Gy in 23fx with weekly carboplatin/paclitaxel (CROSS, van Hagen, NEJM 2012); adjuvant nivolumab for patients without pCR after neoadjuvant CCRT and surgery (CheckMate 577, Kelly, NEJM 2021)",
+    "indication": "Esohageal cancer, >=T3 or N1, and T2 with high risk (>3cm, poorly differentiated, LVI+) is indicated for neoadjuvant-intent CCRT to improve LRC and survival (CALGB 9781, FFCD 9901, CROSS); CROSS regimen: 41.4Gy in 23fx with weekly carboplatin/paclitaxel (CROSS); adjuvant nivolumab for patients without pCR after neoadjuvant CCRT and surgery (CheckMate 577)",
     "plan": "pre-op CCRT 43.2/48Gy in 24fx to risky nodal region including CTV48+margin(cranial-caudal 1-2cm; transverse 0.5cm)/GTV+margin(cranial-caudal 3-4cm; transverse 1cm)",
     "link": ""
   },
@@ -177,7 +177,7 @@
     "stage": "M0",
     "icd9": "1509",
     "icd10": "C159",
-    "indication": "definitive CCRT is indicated for inoperable esophageal cancer to improve survival than RT alone (RTOG 8501); also as an alternative to surgery with comparable survival (FFCD 9102); higher dose (>60Gy) can be considered for cervical esophageal SCC (Zenda, IJORBP 2016); dose escalation to 61.6Gy for thoracic esophageal cancer showed no benefit in local control (ARTDECO, Hulshof, JCO 2021)",
+    "indication": "definitive CCRT is indicated for inoperable esophageal cancer to improve survival than RT alone (RTOG 8501); also as an alternative to surgery with comparable survival (FFCD 9102); higher dose (>60Gy) can be considered for cervical esophageal SCC (Zenda); dose escalation to 61.6Gy for thoracic esophageal cancer showed no benefit in local control (ARTDECO)",
     "plan": "CCRT 45/50.4Gy in 25fx to risky nodal region including CTV50.4+margin(cranial-caudal 1-2cm; transverse 0.5cm)/GTV+margin(cranial-caudal 3-4cm; transverse 1cm), consider boost to 64.8Gy for cervical esophgeal cancer",
     "link": ""
   },
@@ -189,7 +189,7 @@
     "stage": "",
     "icd9": "",
     "icd10": "",
-    "indication": "low-grade follicular or marginal zone lymphoma: 24Gy in 12fx gives better local control than 4Gy in 2fx (FoRT, Hoskin, Lancet Oncol 2021)",
+    "indication": "low-grade follicular or marginal zone lymphoma: 24Gy in 12fx gives better local control than 4Gy in 2fx (FoRT)",
     "plan": "24Gy in 12fx; 4Gy in 2fx for palliation",
     "link": ""
   },
@@ -201,7 +201,7 @@
     "stage": "",
     "icd9": "1919",
     "icd10": "C719",
-    "indication": "high grade glioma, post-op RT improves MS than observation; for patients aged >=65, short-course 40Gy in 15fx with concurrent temozolomide improves OS over RT alone (Perry, NEJM 2017)",
+    "indication": "high grade glioma, post-op RT improves MS than observation; for patients aged >=65, short-course 40Gy in 15fx with concurrent temozolomide improves OS over RT alone (Perry)",
     "plan": "46/60Gy in 23/30fx to tumor or surgical bed+perifocal edema/tumor or surgical bed (guided by MRI T1/T2W); for age >=65: 40Gy in 15fx with concurrent temozolomide",
     "link": ""
   },
@@ -213,7 +213,7 @@
     "stage": "",
     "icd9": "",
     "icd10": "",
-    "indication": "HCC with portal vein invasion (lower level of evidence): TACE + RT improved PFS and OS over sorafenib (Yoon, JAMA Oncol 2018); SBRT + sorafenib (NRG/RTOG 1112, Dawson; 期刊待核對)",
+    "indication": "HCC with portal vein invasion (lower level of evidence): TACE + RT improved PFS and OS over sorafenib (Yoon); SBRT + sorafenib (NRG/RTOG 1112)",
     "plan": "TACE combined with RT; or SBRT 27.5-50Gy in 5fx combined with systemic therapy",
     "link": ""
   },
@@ -225,7 +225,7 @@
     "stage": "T2+ M0 | N1+ M0",
     "icd9": "1489",
     "icd10": "C139",
-    "indication": "hypopharyngeal cancer, >=T2 or N1, is indicated for: \n(1) induction CHT followed by adjuvant RT+/-CHT based on response to indCHT (EORTC 24891)\n(2) definitive CCRT to preserve organ with non-inferior result compared with Sg+adj.RT (NCCN, Singapore study, Soo KC, Br J Cancer 2005)",
+    "indication": "hypopharyngeal cancer, >=T2 or N1, is indicated for: \n(1) induction CHT followed by adjuvant RT+/-CHT based on response to indCHT (EORTC 24891)\n(2) definitive CCRT to preserve organ with non-inferior result compared with Sg+adj.RT (NCCN, Singapore study)",
     "plan": "CCRT 56/63/70Gy in 35fx to contralat. II-V+bilat. SCF/PPS+RPN+ipsilat. Ib-V/GTV+0.5~1cm margin",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1437"
   },
@@ -237,7 +237,7 @@
     "stage": "T1-2 N0 M0",
     "icd9": "1489",
     "icd10": "C139",
-    "indication": "hypopharyngeal cancer, T1-2 N0, is indicated for definitive RT alone to preserve organ with good LRC and voice quality (Aaltonen, IJROBP 2014, Finland)",
+    "indication": "hypopharyngeal cancer, T1-2 N0, is indicated for definitive RT alone to preserve organ with good LRC and voice quality (Aaltonen)",
     "plan": "56/63/70Gy in 35fx to contralat. II-V+bilat. SCF/PPS+RPN+ipsilat. Ib-V/GTV+0.5~1cm margin",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1437"
   },
@@ -261,7 +261,7 @@
     "stage": "T1-2 N0 M0",
     "icd9": "1619",
     "icd10": "C329",
-    "indication": "laryngeal cancer, T1-2 N0, is indicated for definitive RT alone to preserve organ with good LRC and voice quality (Aaltonen, IJROBP 2014, Finland)",
+    "indication": "laryngeal cancer, T1-2 N0, is indicated for definitive RT alone to preserve organ with good LRC and voice quality (Aaltonen)",
     "plan": "66Gy in 33fx to laryngeal box",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1437"
   },
@@ -273,7 +273,7 @@
     "stage": "",
     "icd9": "1919",
     "icd10": "C719",
-    "indication": "High-risk low-grade glioma: RT followed by PCV improves OS (RTOG 9802, Buckner, NEJM 2016)",
+    "indication": "High-risk low-grade glioma: RT followed by PCV improves OS (RTOG 9802)",
     "plan": "54Gy in 30fx, followed by PCV for 6 cycles",
     "link": ""
   },
@@ -285,7 +285,7 @@
     "stage": "",
     "icd9": "",
     "icd10": "",
-    "indication": "multiple myeloma: palliative RT for symptom/local control; solitary plasmacytoma: definitive RT for local control (ILROG guideline, Tsang, IJROBP 2018)",
+    "indication": "multiple myeloma: palliative RT for symptom/local control; solitary plasmacytoma: definitive RT for local control (ILROG guideline)",
     "plan": "multiple myeloma: low dose RT to involved site, 20-36Gy@1.5-2Gy/fx; solitary plasmacytoma: about 40-50Gy (exact dose per ILROG guideline, 待核對)",
     "link": ""
   },
@@ -297,7 +297,7 @@
     "stage": "",
     "icd9": "",
     "icd10": "",
-    "indication": "metastatic spinal cord compression: single 8Gy is broadly comparable to 20Gy in 5fx for ambulatory status (SCORAD III, Hoskin, JAMA 2019)",
+    "indication": "metastatic spinal cord compression: single 8Gy is broadly comparable to 20Gy in 5fx for ambulatory status (SCORAD III)",
     "plan": "8Gy in 1fx or 20Gy in 5fx",
     "link": ""
   },
@@ -309,7 +309,7 @@
     "stage": "M0",
     "icd9": "1479",
     "icd10": "C119",
-    "indication": "NPC is indicated for definite RT; if >=T2 or N1, then definitive CCRT is indiacted for survival benefit (Int 0099; SQMP01); induction chemotherapy followed by CCRT can also be considered (Sun, Lancet Oncol 2016); induction gemcitabine + cisplatin for 3 cycles followed by CCRT improves RFS and OS (Zhang, NEJM 2019)",
+    "indication": "NPC is indicated for definite RT; if >=T2 or N1, then definitive CCRT is indiacted for survival benefit (Int 0099; SQMP01); induction chemotherapy followed by CCRT can also be considered (Sun); induction gemcitabine + cisplatin for 3 cycles followed by CCRT improves RFS and OS (Zhang)",
     "plan": "56/63/70Gy in 35fx to bil Ib+IV+Vb/bil. RPN+II-III+Va+NP+PPF+At least 5 mm from choana and Maxillary sinuses+ foramina ovale, rotundum,\nlacerum+Sphenoid sinus+Clivus/GTV+0.5~1cm margin; plus 1-2 level below involved LN(+) level; include Ib in 63Gy for any of the following: Ib+, ENE or bulky level II LN(>2cm), ipsilateral >4 nodes, structure drain to Ib as first echelon site",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1437"
   },
@@ -321,7 +321,7 @@
     "stage": "M1",
     "icd9": "1479",
     "icd10": "C119",
-    "indication": "metastatic NPC is indicated for induction chemotherapy followed by CCRT to improve LRC and survival (You, JAMA Oncol 2020)",
+    "indication": "metastatic NPC is indicated for induction chemotherapy followed by CCRT to improve LRC and survival (You)",
     "plan": "induction platinum-based chemotherapy followed by CCRT 56/63/70Gy in 35fx to bil SCF/RPN+bil Ib-V/GTV+0.5~1cm margin",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1437"
   },
@@ -333,7 +333,7 @@
     "stage": "T3+ M0 | N1+ M0",
     "icd9": "1629",
     "icd10": "C3490",
-    "indication": "definitive CCRT for inoperable locally-advanced NSCLC is indicated to improve survival based on RTOG 9410 and meta-analysis of Auperin et al.; sequential CRT is the alternative if CCRT intolerable for survival benefit over RT alone (RTOG 8433, RTOG 8808); consolidation durvalumab after CCRT improves OS (PACIFIC, NEJM 2017, 2018; 第一作者待核對)",
+    "indication": "definitive CCRT for inoperable locally-advanced NSCLC is indicated to improve survival based on RTOG 9410 and meta-analysis; sequential CRT is the alternative if CCRT intolerable for survival benefit over RT alone (RTOG 8433, RTOG 8808); consolidation durvalumab after CCRT improves OS (PACIFIC)",
     "plan": "60-66Gy@1.8-2Gy/fx to gross tumor and involved LN regions; with concurrent or sequential chemotherapy",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1450"
   },
@@ -345,7 +345,7 @@
     "stage": "",
     "icd9": "1629",
     "icd10": "C3490",
-    "indication": "PORT is not routine for completely resected pN2 NSCLC, as it did not improve DFS (Lung ART, Le Péchoux, Lancet Oncol 2022); PORT is decided individually for (1) positive margin (National Cancer Database) (2) ENE+; chemotherapy is indicated as: (1) LN+ (LACE meta-analysis) (2) >4cm (CALGB 9633), to improve survival; chemotherapy and radiotherapy can be sequential or concurrent",
+    "indication": "PORT is not routine for completely resected pN2 NSCLC, as it did not improve DFS (Lung ART); PORT is decided individually for (1) positive margin (National Cancer Database) (2) ENE+; chemotherapy is indicated as: (1) LN+ (LACE meta-analysis) (2) >4cm (CALGB 9633), to improve survival; chemotherapy and radiotherapy can be sequential or concurrent",
     "plan": "for pN2: 50.4Gy in 28fx to involved nodal region; for ENE/margin+: 54-60Gy@1.8Gy/fx",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1450"
   },
@@ -357,7 +357,7 @@
     "stage": "T1-2 N0 M0",
     "icd9": "1629",
     "icd10": "C3490",
-    "indication": "SBRT for inoperable early-staged NSCLC is indicated based on ROSEL/STARS analysis for comparable survival to lobectomy; also for operable patients who decline surgery (revised STARS, Chang, Lancet Oncol 2021)",
+    "indication": "SBRT for inoperable early-staged NSCLC is indicated based on ROSEL/STARS analysis for comparable survival to lobectomy; also for operable patients who decline surgery (revised STARS)",
     "plan": "SBRT to gross tumor; dose: 25-34Gy in 1fx or 45-60Gy in 3fx for peripheral; 48-50Gy in 4fx or 50-55Gy in 5fx or 60-70Gy in 8-10fx",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1450"
   },
@@ -369,7 +369,7 @@
     "stage": "",
     "icd9": "",
     "icd10": "",
-    "indication": "H&N SCC s/p operation with adverse pathological risk factors, is indicated for post-op RT to improve LRC (Ang, IJROBP 2001), post-op CCRT for ECE or postitive margin to improve LRC and survival (EORTC 22931; RTOG 95-01); concurrent cisplatin can be 100 mg/m² every 3 weeks or 40 mg/m² weekly (JCOG1008, Kiyota, JCO 2022)",
+    "indication": "H&N SCC s/p operation with adverse pathological risk factors, is indicated for post-op RT to improve LRC (Ang), post-op CCRT for ECE or postitive margin to improve LRC and survival (EORTC 22931; RTOG 95-01); concurrent cisplatin can be 100 mg/m² every 3 weeks or 40 mg/m² weekly (JCOG1008)",
     "plan": "54/60/66Gy in 33fx to ipsilat. IV+V+SCF+contralat. Ib-III/ipsilat. Ib-III/surgical bed+0.5~1cm margin; contralat. Ib-III only if ≧ T3 , N+ , or oral tongue/FOM lesion",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1437"
   },
@@ -393,7 +393,7 @@
     "stage": "",
     "icd9": "",
     "icd10": "",
-    "indication": "controlled primary with 1-5 metastases: SABR to all metastatic sites improves OS (SABR-COMET, Palma, Lancet 2019; JCO 2020)",
+    "indication": "controlled primary with 1-5 metastases: SABR to all metastatic sites improves OS (SABR-COMET)",
     "plan": "SABR to all metastatic sites",
     "link": ""
   },
@@ -405,7 +405,7 @@
     "stage": "T3+ M0 | N1+ M0",
     "icd9": "1469",
     "icd10": "C109",
-    "indication": "Oropharyngeal cancer, >=T3 or N+, is indicated for definitive CCRT to improve OS (GORTEC 94-01; Adelstein, JCO 2003, Intergroup)",
+    "indication": "Oropharyngeal cancer, >=T3 or N+, is indicated for definitive CCRT to improve OS (GORTEC 94-01; Intergroup)",
     "plan": "CCRT 56/63/70Gy in 35fx to contralat. II-V +bilat. SCF/PPS+RPN+ipsilat. Ib-V/GTV+0.5~1cm margin",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1437"
   },
@@ -453,7 +453,7 @@
     "stage": "",
     "icd9": "",
     "icd10": "",
-    "indication": "painful bone metastasis: single 8Gy gives pain response similar to multiple fractions, with more re-irradiation (Dutch Bone Metastasis Study 次分析，出處待核對)",
+    "indication": "painful bone metastasis: single 8Gy gives pain response similar to multiple fractions, with more re-irradiation (Dutch Bone Metastasis Study)",
     "plan": "8Gy in 1fx",
     "link": ""
   },
@@ -465,7 +465,7 @@
     "stage": "M0",
     "icd9": "",
     "icd10": "",
-    "indication": "Locally advanced pancreatic cancer stable after induction chemotherapy (lower level of evidence): CCRT for local control; patients should be informed that it does not prolong survival (LAP07, Hammel, JAMA 2016)",
+    "indication": "Locally advanced pancreatic cancer stable after induction chemotherapy (lower level of evidence): CCRT for local control; patients should be informed that it does not prolong survival (LAP07)",
     "plan": "CCRT 54Gy + capecitabine",
     "link": ""
   },
@@ -477,7 +477,7 @@
     "stage": "N0 M0",
     "icd9": "185",
     "icd10": "C61",
-    "indication": "localized prostate cancer is indicated for definitive RT with ADT for lower progression and metastasis rate than AS, though no survival benefit (ProtecT trial, NEJM 2016) and improved OS and PCSS than ADT alone in high risk pts (SPCG-7 trial; MRC trial); RT+ short-term ADT (4-6mo) suggested in intermediate-risk for better OS than RT alone (RTOG 9408; RTOG 8610; TTROG 9601); RT+ long-term ADT (1.5-3yr) in high-risk for better OS than short-term ADT(RTOG 8531 and 9202 EORTC 22863 and 22961); the bPFS benefit of dose escalation (>74Gy) with short/long-term ADT is demonstrated in MRC RT01 and EORTC 22991/DART01; whole pelvic RT have bPFS, DFS, and pelvic recurrence benefit for pts with LN risk >= 20% per Roach formula (POP-RT, RTOG 9413); moderate hypofractionation 60Gy in 20fx is non-inferior to 74Gy (CHHiP, Dearnaley, Lancet Oncol 2016); SBRT 36.25Gy in 5fx is an option for low and favorable intermediate risk (PACE-B, van As, NEJM 2024)",
+    "indication": "localized prostate cancer is indicated for definitive RT with ADT for lower progression and metastasis rate than AS, though no survival benefit (ProtecT trial) and improved OS and PCSS than ADT alone in high risk pts (SPCG-7 trial; MRC trial); RT+ short-term ADT (4-6mo) suggested in intermediate-risk for better OS than RT alone (RTOG 9408; RTOG 8610; TTROG 9601); RT+ long-term ADT (1.5-3yr) in high-risk for better OS than short-term ADT(RTOG 8531 and 9202 EORTC 22863 and 22961); the bPFS benefit of dose escalation (>74Gy) with short/long-term ADT is demonstrated in MRC RT01 and EORTC 22991/DART01; whole pelvic RT have bPFS, DFS, and pelvic recurrence benefit for pts with LN risk >= 20% per Roach formula (POP-RT, RTOG 9413); moderate hypofractionation 60Gy in 20fx is non-inferior to 74Gy (CHHiP); SBRT 36.25Gy in 5fx is an option for low and favorable intermediate risk (PACE-B)",
     "plan": "75.6Gy in 42fx to prostate + SV without pelvic lymph node area; or 60Gy in 20fx to prostate + SV; for low and favorable intermediate risk: SBRT 36.25Gy in 5fx to prostate",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1459"
   },
@@ -489,7 +489,7 @@
     "stage": "N0 M0",
     "icd9": "185",
     "icd10": "C61",
-    "indication": "high-risk prostate cancer with LN risk >=20% is indicated for whole pelvic RT with ADT to improve biochemical failure-free survival, DFS and DMFS, without OS difference (POP-RT, Murthy, JCO 2021)",
+    "indication": "high-risk prostate cancer with LN risk >=20% is indicated for whole pelvic RT with ADT to improve biochemical failure-free survival, DFS and DMFS, without OS difference (POP-RT)",
     "plan": "50/68Gy in 25fx to pelvic LN/prostate, with ADT >=2 years",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1459"
   },
@@ -501,7 +501,7 @@
     "stage": "M1",
     "icd9": "185",
     "icd10": "C61",
-    "indication": "newly diagnosed, low metastatic burden M1 prostate cancer: prostate RT combined with systemic therapy improves OS (STAMPEDE arm H, Parker, Lancet 2018)",
+    "indication": "newly diagnosed, low metastatic burden M1 prostate cancer: prostate RT combined with systemic therapy improves OS (STAMPEDE arm H)",
     "plan": "prostate RT combined with systemic therapy: 36Gy in 6fx or 55Gy in 20fx to prostate",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1459"
   },
@@ -513,7 +513,7 @@
     "stage": "N1 M0",
     "icd9": "185",
     "icd10": "C61",
-    "indication": "cN1M0 prostate cancer: RT with long-term ADT improved failure-free survival in a non-randomized analysis (STAMPEDE N+, James, JAMA Oncol 2016)",
+    "indication": "cN1M0 prostate cancer: RT with long-term ADT improved failure-free survival in a non-randomized analysis (STAMPEDE N+)",
     "plan": "45/59.4/75.6Gy in 25/33/42fx to pelvic LN/gross LNs/P+SV, with long-term ADT",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1459"
   },
@@ -525,7 +525,7 @@
     "stage": "",
     "icd9": "185",
     "icd10": "C61",
-    "indication": "Prostate cancer post op: early salvage RT at PSA rise (detectable PSA with twice confirmation) is preferred over immediate adjuvant RT, with similar bPFS and fewer urethral strictures (RADICALS-RT, Parker, Lancet 2020); post-op RT improves survival (SWOG 8794, EORTC 22911, ARO 96-02); adding short-term ADT and pelvic LN RT to salvage RT improves freedom from progression (SPPORT, Pollack, Lancet 2022); the bPFS benefit of dose escalation (>74Gy) is demonstrated in MDACC data and RTOG 0126",
+    "indication": "Prostate cancer post op: early salvage RT at PSA rise (detectable PSA with twice confirmation) is preferred over immediate adjuvant RT, with similar bPFS and fewer urethral strictures (RADICALS-RT); post-op RT improves survival (SWOG 8794, EORTC 22911, ARO 96-02); adding short-term ADT and pelvic LN RT to salvage RT improves freedom from progression (SPPORT); the bPFS benefit of dose escalation (>74Gy) is demonstrated in MDACC data and RTOG 0126",
     "plan": "64-72Gy@1.8-2Gy/fx to surgical bed, with cranial border 2-4cm above pubic symphysis, caudal border 5mm below VUA, anterior 1-2cm ant in bladder, posterior to mesorectal fascia; +/- pelvic LN RT and short-term ADT (pelvic dose per SPPORT protocol, 待核對)",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1459"
   },
@@ -537,7 +537,7 @@
     "stage": "T3+ M0 | N1+ M0",
     "icd9": "1541",
     "icd10": "C20",
-    "indication": "locally advanced rectal adenocarcinoma, >=cT3orN1, is indicated for pre-op CCRT for better LC, sphincter preservation rate, and reduce Gr.III-IV acute/late toxicity over post-op CCRT (German rectal cancer study group, Sauer NEJM 2004); concurrent chemotherapy benefit is proved by FFCD 9203 and EORTC 22921; standard concurrent chemotherapy regimen is infusion 5-FU or capecitabine, and oxaliplatin is related to more severe Gr.III-IV GI toxicity (NSABP-04); total neoadjuvant therapy (TNT) improves DFS or disease-related treatment failure (RAPIDO, Bahadoer, Lancet Oncol 2021; PRODIGE 23, Conroy, Lancet Oncol 2021); watch-and-wait after clinical complete response achieves organ preservation in about half of patients (OPRA, Garcia-Aguilar, JCO 2022)",
+    "indication": "locally advanced rectal adenocarcinoma, >=cT3orN1, is indicated for pre-op CCRT for better LC, sphincter preservation rate, and reduce Gr.III-IV acute/late toxicity over post-op CCRT (German rectal cancer study group); concurrent chemotherapy benefit is proved by FFCD 9203 and EORTC 22921; standard concurrent chemotherapy regimen is infusion 5-FU or capecitabine, and oxaliplatin is related to more severe Gr.III-IV GI toxicity (NSABP-04); total neoadjuvant therapy (TNT) improves DFS or disease-related treatment failure (RAPIDO; PRODIGE 23); watch-and-wait after clinical complete response achieves organ preservation in about half of patients (OPRA)",
     "plan": "CCRT 45/50.4Gy in 25/28fx to pelvic LN area(presacral+bil int iliac; include external iliac if T4)/gross rectal tumor with 2-5cm margin + mesorectum + LAP",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1461"
   },
@@ -561,7 +561,7 @@
     "stage": "T3+ M0 | N1+ M0",
     "icd9": "1541",
     "icd10": "C20",
-    "indication": "locally advanced rectal adenocarcinoma, >=cT3orN1, without risk factors for recurrence (mrCRM<2mm, <=5cm from anal verge, cT4, cN2, mrEMVI) is indicated for pre-op short-course RT alone to improve LC and reduce side-effects (SWEDISH, Dutch TME, Polish, TROG 01.04, MRC CR-07); surgery timing is either within one week or delay to 4-8wks (Stockholm III); tumors with above risk factors can still be considered short-course RT followed by chemotherapy (FOLFOX or CAPOX) before surgery (RAPIDO, ASTRO guideline 2020)",
+    "indication": "locally advanced rectal adenocarcinoma, >=cT3orN1, without risk factors for recurrence (mrCRM<2mm, <=5cm from anal verge, cT4, cN2, mrEMVI) is indicated for pre-op short-course RT alone to improve LC and reduce side-effects (SWEDISH, Dutch TME, Polish, TROG 01.04, MRC CR-07); surgery timing is either within one week or delay to 4-8wks (Stockholm III); tumors with above risk factors can still be considered short-course RT followed by chemotherapy (FOLFOX or CAPOX) before surgery (RAPIDO, ASTRO guideline)",
     "plan": "25Gy in 5fx to gross rectal tumor + LAP(mesorectum) + pelvic LN area",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1461"
   },
@@ -573,7 +573,7 @@
     "stage": "",
     "icd9": "1429",
     "icd10": "C089",
-    "indication": "Salivary gland tumor, post-op with adverse features is indicated for adjuvant RT to improve LC and survival; adverse features: >=T3 or N1, int./high grade, close margin, PNI, LVSI, or bony invasion (MSKCC data: Armstrong JG et al., 1990; Dutch NWHHT: Terhaard, IJROBP 2005)",
+    "indication": "Salivary gland tumor, post-op with adverse features is indicated for adjuvant RT to improve LC and survival; adverse features: >=T3 or N1, int./high grade, close margin, PNI, LVSI, or bony invasion (MSKCC data; Dutch NWHHT)",
     "plan": "54/60/66Gy in 33fx to SCF/Ib + II-IV +V/surgical bed+0.5~1cm margin, consider ipsil for oral cavity or salivary gland, level V in 60Gy if N+",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1437"
   },
@@ -597,7 +597,7 @@
     "stage": "M0",
     "icd9": "1629",
     "icd10": "C3490",
-    "indication": "Limited stage small cell lung cancer, is indicated for CHT+RT, to reduce intrathoracic failures and improve survival; 70Gy once daily did not improve OS over 45Gy BID (CALGB 30610, Bogart, JCO 2023); consolidation durvalumab after CCRT improves OS and PFS (ADRIATIC, Cheng, NEJM 2024)",
+    "indication": "Limited stage small cell lung cancer, is indicated for CHT+RT, to reduce intrathoracic failures and improve survival; 70Gy once daily did not improve OS over 45Gy BID (CALGB 30610); consolidation durvalumab after CCRT improves OS and PFS (ADRIATIC)",
     "plan": "45Gy in 30fx BID (preferred) or 60-70Gy in 33-35fx to gross tumor and nodal region+margin",
     "link": ""
   },
@@ -609,7 +609,7 @@
     "stage": "M1",
     "icd9": "1629",
     "icd10": "C3490",
-    "indication": "Extensive-stage small cell lung cancer responding to chemotherapy: thoracic RT improves 2-year OS and reduces progression (CREST, Slotman, Lancet 2015)",
+    "indication": "Extensive-stage small cell lung cancer responding to chemotherapy: thoracic RT improves 2-year OS and reduces progression (CREST)",
     "plan": "30Gy in 10fx to thorax",
     "link": ""
   },
@@ -621,7 +621,7 @@
     "stage": "",
     "icd9": "1629",
     "icd10": "C3490",
-    "indication": "Limited-stage small cell lung cancer s/p CCRT with PR, is indicated for prophylactic cranial irradiation to reduce brain mets incidence; for extensive stage, PCI or regular brain MRI surveillance, as PCI did not improve OS with MRI surveillance (Takahashi, Lancet Oncol 2017)",
+    "indication": "Limited-stage small cell lung cancer s/p CCRT with PR, is indicated for prophylactic cranial irradiation to reduce brain mets incidence; for extensive stage, PCI or regular brain MRI surveillance, as PCI did not improve OS with MRI surveillance (Takahashi)",
     "plan": "25Gy in 10fx to whole brain",
     "link": ""
   },
@@ -633,7 +633,7 @@
     "stage": "N0 M0",
     "icd9": "",
     "icd10": "",
-    "indication": "stage I seminoma when RT is chosen: 20Gy is non-inferior to 30Gy with less lethargy (TE18, Jones, JCO 2005)",
+    "indication": "stage I seminoma when RT is chosen: 20Gy is non-inferior to 30Gy with less lethargy (TE18)",
     "plan": "20Gy in 10fx to para-aortic",
     "link": ""
   },
@@ -645,7 +645,7 @@
     "stage": "",
     "icd9": "",
     "icd10": "",
-    "indication": "painful spinal metastasis without cord compression: SBRT 24Gy in 2fx improves complete pain response over 20Gy in 5fx (SC.24, Sahgal, Lancet Oncol 2021)",
+    "indication": "painful spinal metastasis without cord compression: SBRT 24Gy in 2fx improves complete pain response over 20Gy in 5fx (SC.24)",
     "plan": "SBRT 24Gy in 2fx",
     "link": ""
   },
@@ -657,7 +657,7 @@
     "stage": "",
     "icd9": "",
     "icd10": "",
-    "indication": "Unresectable locally advanced vulvar cancer: definitive CCRT (GOG 205, 第一作者待核對); LN+ after surgery: adjuvant inguinal and pelvic RT (GOG 37, 作者、年份待核對)",
+    "indication": "Unresectable locally advanced vulvar cancer: definitive CCRT (GOG 205); LN+ after surgery: adjuvant inguinal and pelvic RT (GOG 37)",
     "plan": "57.6Gy in 32fx + weekly cisplatin 40 mg/m²; post-op LN+: inguinal and pelvic RT",
     "link": ""
   }
@@ -682,24 +682,32 @@
 
   // 2026-12 更新前的預設代碼指紋：設定升級時，沒改過的舊代碼換成新版，改過的保留
   const LEGACY_V9 = {"anal":"ccmfb8","bla":"1v36jxg","br40":"1cc4ovj","br50":"x35ge0","ccdef":"19to43u","ccop":"7pe4qr","end":"d63gl8","endsar":"17m7cz1","eso":"o9jnj4","esodef":"109gsm2","gbm":"xx01xq","hpc":"iuykm5","hpcn0":"16nr75s","lar":"1bdkbop","larn0":"1rp1z8q","mm":"1tp0vqq","npc":"oiklk9","npcm1":"wm60va","nsclcdef":"zxvq6i","nsclcop":"bxn8vl","nsclcsbrt":"1t0g5y1","oc":"xhphld","ocdef":"1hh29lf","opc":"1pwdlea","opcn0":"ghshl3","pal30":"18x5uwv","pal35":"b76733","prodef":"147w533","proop":"ge83n0","rec":"1vqd2g3","recop":"23wfsl","recsh":"89b1xh","sal":"1bz3r7f","sar":"gsczdl","sclc":"baqb0s","sclcpci":"i9ogrz"};
+  // 0.8.3（引用含作者、期刊、年份）的預設代碼指紋
+  const LEGACY_V10 = {"anal":"1jzjdnk","bla":"ezamn3","bmsrs":"d44iwg","bmwb":"4wvroe","br40":"1bgu5vi","br50":"1m6v3ke","brpbi":"1rlud04","brpmrt":"uhh6hx","ccdef":"1jk6594","ccop":"19tt8jh","end":"1l0vx6e","endsar":"1nnd4re","eso":"1om3kpm","esodef":"1hnehoi","fl":"1ty9bka","gbm":"1fwh5c2","hcc":"1yttbio","hpc":"1kql20l","hpcn0":"h0u1ek","lar":"1t1bot","larn0":"1rp1z8q","lgg":"13us7yl","mm":"557sig","mscc":"y3k4jg","npc":"hn2srp","npcm1":"u0u21e","nsclcdef":"qriyg5","nsclcop":"ppfaoz","nsclcsbrt":"1jtl6rb","oc":"1iyzv13","ocdef":"jjqbb4","oligo":"1jhdw9p","opc":"so82bo","opcn0":"1rp9rj","pal30":"v3oai8","pal35":"hg6o05","pal8":"1evcl8r","panc":"1j0a82l","prodef":"1xtcmfp","prohr":"1y5quvl","prom1":"g7aj15","pron1":"18i9xj2","proop":"khvwxp","rec":"l08hae","recop":"23wfsl","recsh":"89b1xh","sal":"aitiwn","sar":"gsczdl","sclc":"nbsvpz","sclces":"5jlzpm","sclcpci":"96e17d","sem":"1wxq0rj","spsbrt":"7pgloe","vul":"1h05vny"};
+  const LEGACY = [LEGACY_V9, LEGACY_V10];
   const fingerprint = (c) => {
     let x = 0x811c9dc5;
     for (const ch of JSON.stringify(c)) { x ^= ch.codePointAt(0); x = Math.imul(x, 0x01000193) >>> 0; }
     return x.toString(36);
   };
 
-  /** 舊設定的代碼表升級：回傳 { codes, kept: 使用者改過而保留的代碼, added: 新增的代碼 } */
-  function upgradeCodes(saved) {
+  /**
+   * 舊設定的代碼表升級：回傳 { codes, kept: 使用者改過而保留的代碼, added: 新增的代碼 }
+   * @param version 舊設定的 CONFIG_VERSION；用來判斷使用者原本有哪些預設代碼（沒有的才補，刪掉的不加回）
+   */
+  function upgradeCodes(saved, version) {
     const fresh = Object.fromEntries(DEFAULT_CODES.map((c) => [c.code, c]));
     const have = new Set(saved.map((c) => c.code));
     const kept = [];
     const codes = saved.map((c) => {
-      if (LEGACY_V9[c.code] === fingerprint(c)) return fresh[c.code] ? JSON.parse(JSON.stringify(fresh[c.code])) : c;
-      if (LEGACY_V9[c.code]) kept.push(c.code);
+      const f = fingerprint(c);
+      if (LEGACY.some((m) => m[c.code] === f)) return fresh[c.code] ? JSON.parse(JSON.stringify(fresh[c.code])) : c;
+      if (LEGACY.some((m) => m[c.code]) && JSON.stringify(c) !== JSON.stringify(fresh[c.code])) kept.push(c.code);
       return c;
     });
     // 只補真正新增的代碼；使用者刪掉的舊代碼不會被加回來
-    const added = DEFAULT_CODES.filter((c) => !have.has(c.code) && !LEGACY_V9[c.code]).map((c) => c.code);
+    const own = (version || 1) < 10 ? LEGACY_V9 : LEGACY_V10;
+    const added = DEFAULT_CODES.filter((c) => !have.has(c.code) && !own[c.code]).map((c) => c.code);
     for (const k of added) codes.push(JSON.parse(JSON.stringify(fresh[k])));
     return { codes, kept, added };
   }

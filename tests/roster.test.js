@@ -136,7 +136,24 @@ test('代碼表 2026-12 更新：劑量寫法、新代碼、舊設定升級', ()
   assert.deepStrictEqual(u('prodef'), get('prodef'));
   assert.deepStrictEqual(u('pron1'), get('pron1'));
   assert.strictEqual(up.length, 54 - 1);
-  const r = RtCodes.upgradeCodes(mine);
+  const r = RtCodes.upgradeCodes(mine, 9);
   assert.deepStrictEqual(r.kept, ['npc']);
   assert.strictEqual(r.added.length, 18);
+});
+
+test('適應症引用只寫試驗名；0.8.3 存過的代碼表也會換新', () => {
+  for (const c of RtCodes.DEFAULT_CODES) {
+    assert.doesNotMatch(c.indication.replace(/FIGO 2014/g, ''), /\b(?:19|20)\d\d\b|Lancet|NEJM|\bJCO\b|JAMA|IJROBP|IJORBP|et al|待核對/, c.code);
+  }
+  const v10 = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, 'fixtures/codes_v10.json'), 'utf8'));
+  const mine = v10.map((c) => (c.code === 'gbm' ? { ...c, plan: '科內自訂' } : c));
+  const cfg = JSON.parse(JSON.stringify(Defaults.mergeConfig(null)));
+  Object.assign(cfg, { version: 10, codes: mine });
+  const up = Defaults.mergeConfig(cfg).codes;
+  assert.strictEqual(up.find((c) => c.code === 'pron1').indication, RtCodes.DEFAULT_CODES.find((c) => c.code === 'pron1').indication);
+  assert.strictEqual(up.find((c) => c.code === 'gbm').plan, '科內自訂');
+  assert.strictEqual(up.length, 54);
+  assert.deepStrictEqual(RtCodes.upgradeCodes(mine, 10).kept, ['gbm']);
+  // 0.8.3 的人刪掉的新代碼不會被加回
+  assert.deepStrictEqual(RtCodes.upgradeCodes(mine.filter((c) => c.code !== 'hcc'), 10).added, []);
 });

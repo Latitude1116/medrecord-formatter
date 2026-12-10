@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function (RtCodes) {
   'use strict';
 
-  const CONFIG_VERSION = 11;
+  const CONFIG_VERSION = 12;
 
   // ---- 共用片段 ----
   const CJK = String.raw`一-鿿`;
@@ -534,7 +534,8 @@
     let codes = Array.isArray(saved.codes) ? saved.codes.filter((x) => x && x.code) : base.codes;
     // 0.8.x 以前：代碼表更新（2026-12），沒改過的代碼換新、補上新代碼
     // 0.8.3：適應症引用改成只寫試驗名
-    if (Array.isArray(saved.codes) && (saved.version || 1) < 11) codes = RtCodes.upgradeCodes(codes, saved.version).codes;
+    // 0.8.4：多種 regimen 改成每行一種
+    if (Array.isArray(saved.codes) && (saved.version || 1) < 12) codes = RtCodes.upgradeCodes(codes, saved.version).codes;
     const c = clone(saved.clip || null);
     // 0.7.0 存過的裁切規則補上陽性判斷
     if (c && Array.isArray(c.rules) && saved.version < 6) {

@@ -10,6 +10,7 @@
 
   const NCCN_INDEX = 'https://www.nccn.org/guidelines/category_1';
 
+  // plan：多種 regimen 時每行寫一種，帶入時讓使用者選
   // site：Dx 要符合的文字（RegExp，空白＝不限癌別）；timing：d 根治 a 術後 n 術前 p 緩和；
   // stage：例如 'T3+ M0 | N1+ M0'（| 表示或）；link：NCCN 頁面，空白＝總目錄
   const DEFAULT_CODES = [
@@ -22,7 +23,7 @@
     "icd9": "1543",
     "icd10": "C210",
     "indication": "locoregional anal canal cancer is indicated for definitive CCRT to preserve organ and improve LC over RT alone (UKCCCCR=ACT I, EORTC); standard concurrent chemotherapy regimen: 5-FU/MMC or capecitabine/MMC (RTOG 87-04, RTOG 98-11, ACT II); cisplatin is used as the alternative of MMC when metastasis (followed by IO) or considering hemotoxicity (ex. HIV+ w/CD4#<200); IMRT is superior to conventional RT in side-effects (RTOG 05-29)",
-    "plan": "IMRT (based on RTOG 05-29): for T2N0, 42/50.4Gy in 28fx to nodal region (mesorectum + presacral + bil external iliac + internal iliac + inguinal)/primary tumor; for >=T3N+, 45/50.4/54Gy in 30fx to nodal region/LN <= 3cm/primary tumor and LN > 3cm",
+    "plan": "IMRT (based on RTOG 05-29): for T2N0, 42/50.4Gy in 28fx to nodal region (mesorectum + presacral + bil external iliac + internal iliac + inguinal)/primary tumor\nIMRT (based on RTOG 05-29): for >=T3N+, 45/50.4/54Gy in 30fx to nodal region/LN <= 3cm/primary tumor and LN > 3cm",
     "link": ""
   },
   {
@@ -34,7 +35,7 @@
     "icd9": "1889",
     "icd10": "C679",
     "indication": "Bladder cancer, >=T1, is indicated for definitive CCRT as an alternative to surgery with comparable DFS; concurrent 5-FU + mitomycin C improves locoregional control over RT alone (BC2001)",
-    "plan": "45/54/64.8Gy at 1.8Gy/fx to pelvic/whole bladder/tumor boost (55Gy in 20fx as an alternative: 待核對)",
+    "plan": "45/54/64.8Gy at 1.8Gy/fx to pelvic/whole bladder/tumor boost\n55Gy in 20fx to whole bladder",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1417"
   },
   {
@@ -70,7 +71,7 @@
     "icd9": "1749",
     "icd10": "C50919",
     "indication": "Breast cancer is indicated for adjuvant RT post breast-conserving surgery to decrease recurrence by ~1/2 (DCIS, IDC) and breast cancer mortality by ~1/6 (IDC) (DCIS: NSABP B-17, EORTC 10853, UKCCR, SWEDCIS; IDC: NSABP B06, EORTC 10801, EBCTCG meta-analysis); hypofractionation RT is non-inferior to conventional regimen (Canadian regimen; START A and B trial, British regimen); boost is decided by age, grade and margin, not given to every patient (BIG 3-07); 26Gy in 5fx is non-inferior to 40Gy in 15fx (FAST-Forward); simultaneous integrated boost 48Gy in 15fx is non-inferior to sequential boost (IMPORT HIGH; whole breast 36Gy in the trial, 40Gy in our department)",
-    "plan": "40Gy in 15fx to whole breast + boost 10Gy in 5fx to tumor bed; or 26Gy in 5fx to whole breast; or simultaneous integrated boost 40/48Gy in 15fx to whole breast/tumor bed",
+    "plan": "40Gy in 15fx to whole breast + boost 10Gy in 5fx to tumor bed\n26Gy in 5fx to whole breast\nsimultaneous integrated boost 40/48Gy in 15fx to whole breast/tumor bed",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1419"
   },
   {
@@ -106,7 +107,7 @@
     "icd9": "1749",
     "icd10": "C50919",
     "indication": "adjuvant RT post mastectomy is indicated for LN+, large tumor size, close margin and T4d(inflammatory breast cancer) to improve LR and CSS (EBCTCG meta-analysis, Danish 82b, Danish 82c, British Columbia Trial); hypofractionated PMRT 43.5Gy in 15fx is non-inferior to 50Gy in 25fx (Wang); regional nodal irradiation including internal mammary and medial supraclavicular nodes improves DFS (MA.20; EORTC 22922)",
-    "plan": "43.5Gy in 15fx or 50Gy in 25fx to chest wall +/- regional LN (including internal mammary and medial supraclavicular)",
+    "plan": "43.5Gy in 15fx to chest wall +/- regional LN (including internal mammary and medial supraclavicular)\n50Gy in 25fx to chest wall +/- regional LN (including internal mammary and medial supraclavicular)",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1419"
   },
   {
@@ -190,7 +191,7 @@
     "icd9": "",
     "icd10": "",
     "indication": "low-grade follicular or marginal zone lymphoma: 24Gy in 12fx gives better local control than 4Gy in 2fx (FoRT)",
-    "plan": "24Gy in 12fx; 4Gy in 2fx for palliation",
+    "plan": "24Gy in 12fx\n4Gy in 2fx for palliation",
     "link": ""
   },
   {
@@ -202,7 +203,7 @@
     "icd9": "1919",
     "icd10": "C719",
     "indication": "high grade glioma, post-op RT improves MS than observation; for patients aged >=65, short-course 40Gy in 15fx with concurrent temozolomide improves OS over RT alone (Perry)",
-    "plan": "46/60Gy in 23/30fx to tumor or surgical bed+perifocal edema/tumor or surgical bed (guided by MRI T1/T2W); for age >=65: 40Gy in 15fx with concurrent temozolomide",
+    "plan": "46/60Gy in 23/30fx to tumor or surgical bed+perifocal edema/tumor or surgical bed (guided by MRI T1/T2W)\nfor age >=65: 40Gy in 15fx with concurrent temozolomide",
     "link": ""
   },
   {
@@ -214,7 +215,7 @@
     "icd9": "",
     "icd10": "",
     "indication": "HCC with portal vein invasion (lower level of evidence): TACE + RT improved PFS and OS over sorafenib (Yoon); SBRT + sorafenib (NRG/RTOG 1112)",
-    "plan": "TACE combined with RT; or SBRT 27.5-50Gy in 5fx combined with systemic therapy",
+    "plan": "TACE combined with RT\nSBRT 27.5-50Gy in 5fx combined with systemic therapy",
     "link": ""
   },
   {
@@ -286,7 +287,7 @@
     "icd9": "",
     "icd10": "",
     "indication": "multiple myeloma: palliative RT for symptom/local control; solitary plasmacytoma: definitive RT for local control (ILROG guideline)",
-    "plan": "multiple myeloma: low dose RT to involved site, 20-36Gy@1.5-2Gy/fx; solitary plasmacytoma: about 40-50Gy (exact dose per ILROG guideline, 待核對)",
+    "plan": "multiple myeloma: low dose RT to involved site, 20-36Gy@1.5-2Gy/fx\nsolitary plasmacytoma: about 40-50Gy (exact dose per ILROG guideline, 待核對)",
     "link": ""
   },
   {
@@ -298,7 +299,7 @@
     "icd9": "",
     "icd10": "",
     "indication": "metastatic spinal cord compression: single 8Gy is broadly comparable to 20Gy in 5fx for ambulatory status (SCORAD III)",
-    "plan": "8Gy in 1fx or 20Gy in 5fx",
+    "plan": "8Gy in 1fx\n20Gy in 5fx",
     "link": ""
   },
   {
@@ -310,7 +311,7 @@
     "icd9": "1479",
     "icd10": "C119",
     "indication": "NPC is indicated for definite RT; if >=T2 or N1, then definitive CCRT is indiacted for survival benefit (Int 0099; SQMP01); induction chemotherapy followed by CCRT can also be considered (Sun); induction gemcitabine + cisplatin for 3 cycles followed by CCRT improves RFS and OS (Zhang)",
-    "plan": "56/63/70Gy in 35fx to bil Ib+IV+Vb/bil. RPN+II-III+Va+NP+PPF+At least 5 mm from choana and Maxillary sinuses+ foramina ovale, rotundum,\nlacerum+Sphenoid sinus+Clivus/GTV+0.5~1cm margin; plus 1-2 level below involved LN(+) level; include Ib in 63Gy for any of the following: Ib+, ENE or bulky level II LN(>2cm), ipsilateral >4 nodes, structure drain to Ib as first echelon site",
+    "plan": "56/63/70Gy in 35fx to bil Ib+IV+Vb/bil. RPN+II-III+Va+NP+PPF+At least 5 mm from choana and Maxillary sinuses+ foramina ovale, rotundum, lacerum+Sphenoid sinus+Clivus/GTV+0.5~1cm margin; plus 1-2 level below involved LN(+) level; include Ib in 63Gy for any of the following: Ib+, ENE or bulky level II LN(>2cm), ipsilateral >4 nodes, structure drain to Ib as first echelon site",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1437"
   },
   {
@@ -346,7 +347,7 @@
     "icd9": "1629",
     "icd10": "C3490",
     "indication": "PORT is not routine for completely resected pN2 NSCLC, as it did not improve DFS (Lung ART); PORT is decided individually for (1) positive margin (National Cancer Database) (2) ENE+; chemotherapy is indicated as: (1) LN+ (LACE meta-analysis) (2) >4cm (CALGB 9633), to improve survival; chemotherapy and radiotherapy can be sequential or concurrent",
-    "plan": "for pN2: 50.4Gy in 28fx to involved nodal region; for ENE/margin+: 54-60Gy@1.8Gy/fx",
+    "plan": "for pN2: 50.4Gy in 28fx to involved nodal region\nfor ENE/margin+: 54-60Gy@1.8Gy/fx",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1450"
   },
   {
@@ -358,7 +359,7 @@
     "icd9": "1629",
     "icd10": "C3490",
     "indication": "SBRT for inoperable early-staged NSCLC is indicated based on ROSEL/STARS analysis for comparable survival to lobectomy; also for operable patients who decline surgery (revised STARS)",
-    "plan": "SBRT to gross tumor; dose: 25-34Gy in 1fx or 45-60Gy in 3fx for peripheral; 48-50Gy in 4fx or 50-55Gy in 5fx or 60-70Gy in 8-10fx",
+    "plan": "SBRT to gross tumor: 25-34Gy in 1fx (peripheral)\nSBRT to gross tumor: 45-60Gy in 3fx (peripheral)\nSBRT to gross tumor: 48-50Gy in 4fx\nSBRT to gross tumor: 50-55Gy in 5fx\nSBRT to gross tumor: 60-70Gy in 8-10fx",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1450"
   },
   {
@@ -478,7 +479,7 @@
     "icd9": "185",
     "icd10": "C61",
     "indication": "localized prostate cancer is indicated for definitive RT with ADT for lower progression and metastasis rate than AS, though no survival benefit (ProtecT trial) and improved OS and PCSS than ADT alone in high risk pts (SPCG-7 trial; MRC trial); RT+ short-term ADT (4-6mo) suggested in intermediate-risk for better OS than RT alone (RTOG 9408; RTOG 8610; TTROG 9601); RT+ long-term ADT (1.5-3yr) in high-risk for better OS than short-term ADT(RTOG 8531 and 9202 EORTC 22863 and 22961); the bPFS benefit of dose escalation (>74Gy) with short/long-term ADT is demonstrated in MRC RT01 and EORTC 22991/DART01; whole pelvic RT have bPFS, DFS, and pelvic recurrence benefit for pts with LN risk >= 20% per Roach formula (POP-RT, RTOG 9413); moderate hypofractionation 60Gy in 20fx is non-inferior to 74Gy (CHHiP); SBRT 36.25Gy in 5fx is an option for low and favorable intermediate risk (PACE-B)",
-    "plan": "75.6Gy in 42fx to prostate + SV without pelvic lymph node area; or 60Gy in 20fx to prostate + SV; for low and favorable intermediate risk: SBRT 36.25Gy in 5fx to prostate",
+    "plan": "75.6Gy in 42fx to prostate + SV without pelvic lymph node area\n60Gy in 20fx to prostate + SV\nSBRT 36.25Gy in 5fx to prostate (low and favorable intermediate risk)",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1459"
   },
   {
@@ -502,7 +503,7 @@
     "icd9": "185",
     "icd10": "C61",
     "indication": "newly diagnosed, low metastatic burden M1 prostate cancer: prostate RT combined with systemic therapy improves OS (STAMPEDE arm H)",
-    "plan": "prostate RT combined with systemic therapy: 36Gy in 6fx or 55Gy in 20fx to prostate",
+    "plan": "36Gy in 6fx to prostate, combined with systemic therapy\n55Gy in 20fx to prostate, combined with systemic therapy",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1459"
   },
   {
@@ -598,7 +599,7 @@
     "icd9": "1629",
     "icd10": "C3490",
     "indication": "Limited stage small cell lung cancer, is indicated for CHT+RT, to reduce intrathoracic failures and improve survival; 70Gy once daily did not improve OS over 45Gy BID (CALGB 30610); consolidation durvalumab after CCRT improves OS and PFS (ADRIATIC)",
-    "plan": "45Gy in 30fx BID (preferred) or 60-70Gy in 33-35fx to gross tumor and nodal region+margin",
+    "plan": "45Gy in 30fx BID (preferred) to gross tumor and nodal region+margin\n60-70Gy in 33-35fx to gross tumor and nodal region+margin",
     "link": ""
   },
   {
@@ -658,7 +659,7 @@
     "icd9": "",
     "icd10": "",
     "indication": "Unresectable locally advanced vulvar cancer: definitive CCRT (GOG 205); LN+ after surgery: adjuvant inguinal and pelvic RT (GOG 37)",
-    "plan": "57.6Gy in 32fx + weekly cisplatin 40 mg/m²; post-op LN+: inguinal and pelvic RT",
+    "plan": "57.6Gy in 32fx + weekly cisplatin 40 mg/m²\npost-op LN+: inguinal and pelvic RT",
     "link": ""
   }
 ];
@@ -684,7 +685,9 @@
   const LEGACY_V9 = {"anal":"ccmfb8","bla":"1v36jxg","br40":"1cc4ovj","br50":"x35ge0","ccdef":"19to43u","ccop":"7pe4qr","end":"d63gl8","endsar":"17m7cz1","eso":"o9jnj4","esodef":"109gsm2","gbm":"xx01xq","hpc":"iuykm5","hpcn0":"16nr75s","lar":"1bdkbop","larn0":"1rp1z8q","mm":"1tp0vqq","npc":"oiklk9","npcm1":"wm60va","nsclcdef":"zxvq6i","nsclcop":"bxn8vl","nsclcsbrt":"1t0g5y1","oc":"xhphld","ocdef":"1hh29lf","opc":"1pwdlea","opcn0":"ghshl3","pal30":"18x5uwv","pal35":"b76733","prodef":"147w533","proop":"ge83n0","rec":"1vqd2g3","recop":"23wfsl","recsh":"89b1xh","sal":"1bz3r7f","sar":"gsczdl","sclc":"baqb0s","sclcpci":"i9ogrz"};
   // 0.8.3（引用含作者、期刊、年份）的預設代碼指紋
   const LEGACY_V10 = {"anal":"1jzjdnk","bla":"ezamn3","bmsrs":"d44iwg","bmwb":"4wvroe","br40":"1bgu5vi","br50":"1m6v3ke","brpbi":"1rlud04","brpmrt":"uhh6hx","ccdef":"1jk6594","ccop":"19tt8jh","end":"1l0vx6e","endsar":"1nnd4re","eso":"1om3kpm","esodef":"1hnehoi","fl":"1ty9bka","gbm":"1fwh5c2","hcc":"1yttbio","hpc":"1kql20l","hpcn0":"h0u1ek","lar":"1t1bot","larn0":"1rp1z8q","lgg":"13us7yl","mm":"557sig","mscc":"y3k4jg","npc":"hn2srp","npcm1":"u0u21e","nsclcdef":"qriyg5","nsclcop":"ppfaoz","nsclcsbrt":"1jtl6rb","oc":"1iyzv13","ocdef":"jjqbb4","oligo":"1jhdw9p","opc":"so82bo","opcn0":"1rp9rj","pal30":"v3oai8","pal35":"hg6o05","pal8":"1evcl8r","panc":"1j0a82l","prodef":"1xtcmfp","prohr":"1y5quvl","prom1":"g7aj15","pron1":"18i9xj2","proop":"khvwxp","rec":"l08hae","recop":"23wfsl","recsh":"89b1xh","sal":"aitiwn","sar":"gsczdl","sclc":"nbsvpz","sclces":"5jlzpm","sclcpci":"96e17d","sem":"1wxq0rj","spsbrt":"7pgloe","vul":"1h05vny"};
-  const LEGACY = [LEGACY_V9, LEGACY_V10];
+  // 0.8.4（多種 regimen 寫在同一行）的預設代碼指紋
+  const LEGACY_V11 = {"anal":"1jzjdnk","bla":"1256cvk","bmsrs":"1uzhwbo","bmwb":"1ksicfk","br40":"1v6ecx9","br50":"15cjdla","brpbi":"3u8udp","brpmrt":"1hm5el7","ccdef":"16lskg2","ccop":"19tt8jh","end":"npcxy3","endsar":"1nnd4re","eso":"1qnr97","esodef":"14xhoq1","fl":"qcigq1","gbm":"ysoee4","hcc":"1jo6cd7","hpc":"xhht6d","hpcn0":"kcmhpf","lar":"1t1bot","larn0":"1wav6rd","lgg":"4aodni","mm":"1gr9yik","mscc":"p2524j","npc":"1w7bgds","npcm1":"1hnds8w","nsclcdef":"xqqwd1","nsclcop":"1va5kwi","nsclcsbrt":"l7rkmv","oc":"lrm09","ocdef":"jjqbb4","oligo":"n2bxkm","opc":"oj0ssu","opcn0":"1rp9rj","pal30":"v3oai8","pal35":"hg6o05","pal8":"1gmwmfp","panc":"1kpczbd","prodef":"10j2rqr","prohr":"rvou89","prom1":"rmchke","pron1":"17b755r","proop":"zv09me","rec":"189lo01","recop":"23wfsl","recsh":"1qrt5r7","sal":"4e260y","sar":"gsczdl","sclc":"ozig34","sclces":"sf5ztn","sclcpci":"18h4cw1","sem":"24dt49","spsbrt":"19hr7jj","vul":"warm6u"};
+  const LEGACY = [LEGACY_V9, LEGACY_V10, LEGACY_V11];
   const fingerprint = (c) => {
     let x = 0x811c9dc5;
     for (const ch of JSON.stringify(c)) { x ^= ch.codePointAt(0); x = Math.imul(x, 0x01000193) >>> 0; }
@@ -706,7 +709,7 @@
       return c;
     });
     // 只補真正新增的代碼；使用者刪掉的舊代碼不會被加回來
-    const own = (version || 1) < 10 ? LEGACY_V9 : LEGACY_V10;
+    const own = (version || 1) < 10 ? LEGACY_V9 : version < 11 ? LEGACY_V10 : LEGACY_V11;
     const added = DEFAULT_CODES.filter((c) => !have.has(c.code) && !own[c.code]).map((c) => c.code);
     for (const k of added) codes.push(JSON.parse(JSON.stringify(fresh[k])));
     return { codes, kept, added };
@@ -780,5 +783,8 @@
 
   const isNccnUrl = (u) => { try { const x = new URL(u); return x.protocol === 'https:' && x.hostname === 'www.nccn.org'; } catch (e) { return false; } };
 
-  return { DEFAULT_CODES, NCCN_INDEX, parseStage, matchStage, suggest, icdWarning, isNccnUrl, upgradeCodes };
+  /** Plan 的各種 regimen（每行一種） */
+  const regimens = (plan) => String(plan || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+
+  return { regimens, DEFAULT_CODES, NCCN_INDEX, parseStage, matchStage, suggest, icdWarning, isNccnUrl, upgradeCodes };
 });

@@ -157,3 +157,19 @@ test('適應症引用只寫試驗名；0.8.3 存過的代碼表也會換新', ()
   // 0.8.3 的人刪掉的新代碼不會被加回
   assert.deepStrictEqual(RtCodes.upgradeCodes(mine.filter((c) => c.code !== 'hcc'), 10).added, []);
 });
+
+test('多種 regimen 每行一種；0.8.4 存過的代碼表也會換新', () => {
+  const get = (k) => RtCodes.DEFAULT_CODES.find((c) => c.code === k);
+  assert.deepStrictEqual(RtCodes.regimens('a\n\n b \r\nc'), ['a', 'b', 'c']);
+  assert.deepStrictEqual(RtCodes.regimens(get('prodef').plan), ['75.6Gy in 42fx to prostate + SV without pelvic lymph node area', '60Gy in 20fx to prostate + SV', 'SBRT 36.25Gy in 5fx to prostate (low and favorable intermediate risk)']);
+  assert.strictEqual(RtCodes.regimens(get('pron1').plan).length, 1);
+  assert.strictEqual(RtCodes.regimens(get('npc').plan).length, 1); // 原本 Excel 儲存格裡的換行已接回
+  const multi = RtCodes.DEFAULT_CODES.filter((c) => RtCodes.regimens(c.plan).length > 1).map((c) => c.code);
+  assert.deepStrictEqual(multi, ['anal', 'bla', 'br40', 'brpmrt', 'fl', 'gbm', 'hcc', 'mm', 'mscc', 'nsclcop', 'nsclcsbrt', 'prodef', 'prom1', 'sclc', 'vul']);
+  const v11 = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, 'fixtures/codes_v11.json'), 'utf8'));
+  const cfg = JSON.parse(JSON.stringify(Defaults.mergeConfig(null)));
+  Object.assign(cfg, { version: 11, codes: v11.map((c) => (c.code === 'mscc' ? { ...c, plan: '8Gy in 1fx' } : c)) });
+  const up = Defaults.mergeConfig(cfg).codes;
+  assert.strictEqual(up.find((c) => c.code === 'prodef').plan, get('prodef').plan);
+  assert.strictEqual(up.find((c) => c.code === 'mscc').plan, '8Gy in 1fx'); // 改過的保留
+});

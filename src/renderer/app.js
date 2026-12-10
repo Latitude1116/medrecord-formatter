@@ -149,6 +149,7 @@
   let person = {}; // 目前病人的名單欄位（使用者填過的）
   let visitDate = ''; // 每位病人各自填，換下一位時清空
   let pickedCode = ''; // 適應症參考中展開的代碼
+  let pickedRegimen = 0; // 該代碼有多種 regimen 時選的是第幾種
   let sessionTerms = []; // 本次額外遮蔽 [{text,label}]
   const llmTimers = {};
   const llmSeq = {};
@@ -537,20 +538,20 @@
       return el('button', {
         type: 'button', class: 'code-chip' + (off ? ' off' : '') + (pickedCode === x.code.code ? ' active' : ''), 'data-code': x.code.code,
         title: off || (x.stageOk ? '期別符合' : '期別未設條件或讀不到，請自行判斷'), text: (x.stageOk && !off ? '✓ ' : '') + x.code.name + (off ? '（' + off + '）' : ''),
-        onclick: () => { pickedCode = pickedCode === x.code.code ? '' : x.code.code; renderCodes(); },
+        onclick: () => { pickedCode = pickedCode === x.code.code ? '' : x.code.code; pickedRegimen = 0; renderCodes(); },
       });
     };
-    const all = el('select', { title: '從全部代碼選', onchange: (e) => { pickedCode = e.target.value; renderCodes(); } },
+    const all = el('select', { title: '從全部代碼選', onchange: (e) => { pickedCode = e.target.value; pickedRegimen = 0; renderCodes(); } },
       el('option', { value: '', text: '全部代碼…' }), ...config.codes.map((c) => el('option', { value: c.code, text: c.code + '｜' + c.name })));
     const c = config.codes.find((x) => x.code === pickedCode);
     all.value = c ? c.code : '';
     const row = el('div', { class: 'code-row' }, el('span', { class: 'code-label', text: '適應症參考' + (read ? '（讀到 ' + read + '）' : '') }), ...shown.map(chip), all);
     const detail = c ? el('div', { class: 'code-detail' },
       el('p', {}, el('b', { text: 'Indication　' }), c.indication),
-      el('p', {}, el('b', { text: 'RT plan　' }), c.plan),
+      planChoice(c),
       el('p', {}, el('b', { text: 'ICD　' }), (c.icd9 || '—') + ' / ' + (c.icd10 || '—')),
       el('div', { class: 'row-actions' },
-        el('button', { type: 'button', class: 'btn btn-sm btn-primary', 'data-apply': 'plan', text: '帶入 Plan、Indication 與 ICD', onclick: () => applyCode(c, true) }),
+        el('button', { type: 'button', class: 'btn btn-sm btn-primary', 'data-apply': 'plan', text: '帶入 Plan、Indication 與 ICD', onclick: () => applyCode(c, true, RtCodes.regimens(c.plan)[pickedRegimen]) }),
         el('button', { type: 'button', class: 'btn btn-sm', 'data-apply': 'icd', text: '只帶入 ICD', onclick: () => applyCode(c, false) }),
         el('button', { type: 'button', class: 'btn btn-sm', text: '開啟 NCCN' + (c.link ? '' : '（總目錄）') + ' ↗', title: '用瀏覽器開啟 nccn.org，需自行登入；不會送出病人資料',
           onclick: () => platform.openNccn(c.link || RtCodes.NCCN_INDEX).catch((e) => toast(e.message)) })),
@@ -559,13 +560,26 @@
     if (detailHost) detailHost.replaceChildren(...(detail ? [detail] : []));
   }
 
-  function applyCode(c, withPlan) {
+  /** RT plan：只有一種 regimen 直接顯示；多種時列成單選，帶入選到的那一種 */
+  function planChoice(c) {
+    const list = RtCodes.regimens(c.plan);
+    if (list.length < 2) return el('p', {}, el('b', { text: 'RT plan　' }), list[0] || '');
+    if (pickedRegimen >= list.length) pickedRegimen = 0;
+    return el('div', { class: 'regimens', role: 'radiogroup', 'aria-label': 'RT plan' },
+      el('b', { text: 'RT plan（' + list.length + ' 種，選一種帶入）' }),
+      ...list.map((r, i) => el('label', { class: 'regimen' + (i === pickedRegimen ? ' active' : '') },
+        el('input', { type: 'radio', name: 'regimen', value: String(i), checked: i === pickedRegimen, onchange: () => { pickedRegimen = i; renderCodes(); } }),
+        el('span', { text: r }))));
+  }
+
+  function applyCode(c, withPlan, regimen) {
     if (withPlan) {
+      const plan = regimen || RtCodes.regimens(c.plan).join('\n');
       const old = (inputs.plan || '').trim();
-      if (old && old !== c.plan && !confirm('Plan 已有內容，要以代碼表的內容取代嗎？')) return;
-      inputs.plan = c.plan;
+      if (old && old !== plan && !confirm('Plan 已有內容，要以代碼表的內容取代嗎？')) return;
+      inputs.plan = plan;
       manual.plan = true;
-      $('textarea[data-id=plan]').value = c.plan;
+      $('textarea[data-id=plan]').value = plan;
       scheduleLLM('plan');
       // Indication 改用代碼的內容；沒帶入代碼時依 Intent 自動產生「curative／palliative RT」
       if (c.indication && config.template.sections.some((s) => s.id === 'indication')) {
@@ -665,7 +679,7 @@
     const s = clone(x.snap);
     for (const k in llmSeq) llmSeq[k]++;
     ({ inputs, autoInputs, boxCount, manual, clipPicks, clipOff, llmTerms, sessionTerms, person, visitDate } = s);
-    results = {}; clipped = {}; pickedCode = '';
+    results = {}; clipped = {}; pickedCode = ''; pickedRegimen = 0;
     renderSessionTerms();
     buildSections();
     toast('已載入，修改後請再按一次「加入名單」更新');
@@ -699,7 +713,7 @@
 
   function clearPatient() {
     inputs = {}; autoInputs = {}; boxCount = {}; manual = {}; results = {}; clipped = {}; clipPicks = {}; clipOff = {}; llmTerms = {}; sessionTerms = [];
-    person = {}; pickedCode = ''; visitDate = '';
+    person = {}; pickedCode = ''; pickedRegimen = 0; visitDate = '';
     for (const k in llmSeq) llmSeq[k]++;
     renderSessionTerms();
     buildSections();
@@ -1059,7 +1073,7 @@
           el('summary', { text: c.code + '｜' + c.name }),
           el('div', { class: 'grid-form' },
             el('label', { text: '代碼' }), inp(c, 'code'), el('label', { text: '名稱' }), inp(c, 'name'),
-            el('label', { text: 'Indication' }), area(c, 'indication'), el('label', { text: 'RT plan' }), area(c, 'plan'),
+            el('label', { text: 'Indication' }), area(c, 'indication'), el('label', { text: 'RT plan（多種 regimen 請每行寫一種）' }), area(c, 'plan'),
             el('label', { text: 'ICD9' }), inp(c, 'icd9'), el('label', { text: 'ICD10' }), inp(c, 'icd10'),
             el('label', { text: '癌別（RegExp）' }), inp(c, 'site', '空白＝不限癌別，只在緩和性時列出'),
             el('label', { text: '期別條件' }), inp(c, 'stage', '例如 T3+ M0 | N1+ M0（| 表示或）'),

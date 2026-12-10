@@ -281,3 +281,16 @@ test('Dx 部位選單：預設清單可解析，常見癌別帶入後能對到�
   }
   assert.ok(!codes('Low-grade glioma').includes('gbm'));
 });
+
+test('0.8.5 的 RT 範本升級：Exam 移到獨立分頁、Plan 固定 3 行；自訂過分頁的不動', () => {
+  const cur = Defaults.defaultConfig();
+  const old = JSON.parse(JSON.stringify(cur));
+  old.version = 12;
+  for (const s of old.template.sections) { delete s.tab; if (s.id === 'plan') delete s.rows; }
+  assert.deepStrictEqual(Defaults.mergeConfig(old).template, cur.template);
+  const mine = JSON.parse(JSON.stringify(old));
+  mine.template.sections.find((s) => s.id === 'pe').tab = '其他';
+  const up = Defaults.mergeConfig(mine).template.sections;
+  assert.strictEqual(up.find((s) => s.id === 'exam').tab, '');
+  assert.strictEqual(up.find((s) => s.id === 'pe').tab, '其他');
+});

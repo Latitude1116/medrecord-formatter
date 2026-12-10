@@ -150,6 +150,8 @@
   let visitDate = ''; // 每位病人各自填，換下一位時清空
   let pickedCode = ''; // 適應症參考中展開的代碼
   let pickedRegimen = 0; // 該代碼有多種 regimen 時選的是第幾種
+  let indOpen = false; // 適應症參考的 Indication 是否展開全文
+  let inputTab = ''; // 輸入區目前的分頁；空白 = 主分頁「病歷」
   let sessionTerms = []; // 本次額外遮蔽 [{text,label}]
   const llmTimers = {};
   const llmSeq = {};
@@ -248,6 +250,7 @@
     const preview = el('div', { class: 'preview', 'data-id': key, 'aria-label': label + ' 去識別化結果' });
     if (sec.rows) {
       ta.rows = sec.rows;
+      ta.style.height = 'calc(' + (sec.rows * 1.6) + 'em + 10px)'; // 剛好 N 行（行高 1.6、上下 padding 與框線），不露出下一行的半截
       return el('div', { class: 'pair fixed by-rows' }, ta, preview);
     }
     if (!sec.multi && !sec.clip) return el('div', { class: 'pair' }, ta, preview);
@@ -288,7 +291,7 @@
           last.scrollIntoView({ block: 'nearest' });
         },
       }) : null;
-      host.append(el('div', { class: 'card', 'data-id': sec.id },
+      host.append(el('div', { class: 'card', 'data-id': sec.id, 'data-tab': sec.tab, hidden: sec.tab !== inputTab },
         el('div', { class: 'card-head' },
           el('h3', { text: sec.title }), ...fields,
           sec.id === 'dx' ? dxPicker() : null,
@@ -298,10 +301,52 @@
         ...keys.map((key, i) => buildPair(sec, key, sec.title + (sec.multi ? ' ' + (i + 1) : ''))),
         addBtn));
     }
-    for (const t of host.querySelectorAll('.pair.fixed textarea')) t.style.height = heights[t.dataset.id] || '';
+    for (const t of host.querySelectorAll('.pair.fixed textarea')) if (heights[t.dataset.id]) t.style.height = heights[t.dataset.id];
+    buildInputTabs();
     $('#templateName').textContent = '— ' + config.template.name;
     processAll();
     typedKeys().forEach(scheduleLLM);
+  }
+
+  // ------------------------------------------------------------------
+  // 輸入區分頁（例如 Exam 獨立一頁，主分頁不用上下捲動）
+  // ------------------------------------------------------------------
+  const tabNames = () => [...new Set(config.template.sections.filter((s) => !s.attachTo && s.tab).map((s) => s.tab))];
+
+  function buildInputTabs() {
+    const names = tabNames();
+    const bar = $('#inputTabs');
+    if (!names.includes(inputTab)) inputTab = '';
+    bar.hidden = !names.length;
+    bar.replaceChildren(...['', ...names].map((t, i) => el('button', {
+      type: 'button', class: 'tab' + (t === inputTab ? ' active' : ''), 'data-input-tab': t,
+      title: (t || '病歷') + '（' + (navigator.platform.startsWith('Mac') ? '⌘' : 'Ctrl+') + (i + 1) + '）',
+      onclick: () => showInputTab(t),
+    }, el('span', { text: t || '病歷' }), el('span', { class: 'tab-badge', 'data-badge': t }))));
+    for (const c of $('#sections').children) c.hidden = (c.dataset.tab || '') !== inputTab;
+    updateTabBadges();
+  }
+
+  function showInputTab(t) {
+    inputTab = t;
+    buildInputTabs();
+    $('.inputs').scrollTop = 0;
+    const first = [...$('#sections').children].find((c) => !c.hidden);
+    const ta = first && first.querySelector('textarea');
+    if (ta && !ta.value) ta.focus();
+  }
+
+  /** 分頁標籤上顯示：貼了幾份、還有幾行黃色待確認（切到別頁也不會漏看） */
+  function updateTabBadges() {
+    for (const t of tabNames()) {
+      const keys = config.template.sections.filter((s) => s.tab === t && !s.attachTo).flatMap(keysOf);
+      const filled = keys.filter((k) => (inputs[k] || '').trim()).length;
+      const review = keys.flatMap((k) => clipped[k] || []).flatMap((i) => i.lines).filter((l) => l.review).length;
+      const b = $('[data-badge="' + t + '"]');
+      if (!b) continue;
+      b.textContent = [filled && filled + ' 份', review && review + ' 行待確認'].filter(Boolean).join('、');
+      b.classList.toggle('warn', !!review);
+    }
   }
 
   /**
@@ -368,6 +413,7 @@
     refreshRoster();
     const n = reviewCount();
     $('#reviewHint').textContent = n ? '⚠ 還有 ' + n + ' 行可能的陽性發現待確認（黃色），目前不在輸出中' : '';
+    updateTabBadges();
     updateOutput();
   }
 
@@ -538,16 +584,19 @@
       return el('button', {
         type: 'button', class: 'code-chip' + (off ? ' off' : '') + (pickedCode === x.code.code ? ' active' : ''), 'data-code': x.code.code,
         title: off || (x.stageOk ? '期別符合' : '期別未設條件或讀不到，請自行判斷'), text: (x.stageOk && !off ? '✓ ' : '') + x.code.name + (off ? '（' + off + '）' : ''),
-        onclick: () => { pickedCode = pickedCode === x.code.code ? '' : x.code.code; pickedRegimen = 0; renderCodes(); },
+        onclick: () => { pickedCode = pickedCode === x.code.code ? '' : x.code.code; pickedRegimen = 0; indOpen = false; renderCodes(); },
       });
     };
-    const all = el('select', { title: '從全部代碼選', onchange: (e) => { pickedCode = e.target.value; pickedRegimen = 0; renderCodes(); } },
+    const all = el('select', { title: '從全部代碼選', onchange: (e) => { pickedCode = e.target.value; pickedRegimen = 0; indOpen = false; renderCodes(); } },
       el('option', { value: '', text: '全部代碼…' }), ...config.codes.map((c) => el('option', { value: c.code, text: c.code + '｜' + c.name })));
     const c = config.codes.find((x) => x.code === pickedCode);
     all.value = c ? c.code : '';
     const row = el('div', { class: 'code-row' }, el('span', { class: 'code-label', text: '適應症參考' + (read ? '（讀到 ' + read + '）' : '') }), ...shown.map(chip), all);
+    // 順序：先選 regimen、帶入，Indication 放後面（只顯示 2 行，點一下展開），主分頁才不用捲動
+    const ind = el('p', { class: 'ind-text' + (indOpen ? '' : ' clamp'), title: indOpen ? '點一下收合' : '點一下看全文',
+      onclick: () => { indOpen = !indOpen; ind.classList.toggle('clamp', !indOpen); ind.title = indOpen ? '點一下收合' : '點一下看全文'; } },
+    el('b', { text: 'Indication　' }), c ? c.indication : '');
     const detail = c ? el('div', { class: 'code-detail' },
-      el('p', {}, el('b', { text: 'Indication　' }), c.indication),
       planChoice(c),
       el('p', {}, el('b', { text: 'ICD　' }), (c.icd9 || '—') + ' / ' + (c.icd10 || '—')),
       el('div', { class: 'row-actions' },
@@ -555,6 +604,7 @@
         el('button', { type: 'button', class: 'btn btn-sm', 'data-apply': 'icd', text: '只帶入 ICD', onclick: () => applyCode(c, false) }),
         el('button', { type: 'button', class: 'btn btn-sm', text: '開啟 NCCN' + (c.link ? '' : '（總目錄）') + ' ↗', title: '用瀏覽器開啟 nccn.org，需自行登入；不會送出病人資料',
           onclick: () => platform.openNccn(c.link || RtCodes.NCCN_INDEX).catch((e) => toast(e.message)) })),
+      ind,
       el('p', { class: 'note', text: '科內代碼表的內容，不是 NCCN 指引，也可能不是最新；候選只依文字比對，請自行判斷是否適用。' })) : null;
     host.replaceChildren(row);
     if (detailHost) detailHost.replaceChildren(...(detail ? [detail] : []));
@@ -717,6 +767,8 @@
     for (const k in llmSeq) llmSeq[k]++;
     renderSessionTerms();
     buildSections();
+    inputTab = '';
+    buildInputTabs();
     $('.inputs').scrollTop = 0;
   }
 
@@ -1257,6 +1309,17 @@
   }
 
   // ------------------------------------------------------------------
+  // ⌘1／Ctrl+1 病歷、⌘2／Ctrl+2 Exam …（設定視窗開著時不切換）
+  window.addEventListener('keydown', (e) => {
+    if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || !/^[1-9]$/.test(e.key)) return;
+    const names = ['', ...tabNames()];
+    if (names.length < 2 || $('dialog[open]')) return;
+    const t = names[Number(e.key) - 1];
+    if (t === undefined) return;
+    e.preventDefault();
+    showInputTab(t);
+  });
+
   async function init() {
     let saved = null;
     try { saved = await platform.loadConfig(); } catch (e) { /* 用預設 */ }

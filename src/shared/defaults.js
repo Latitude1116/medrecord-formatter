@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function (RtCodes) {
   'use strict';
 
-  const CONFIG_VERSION = 12;
+  const CONFIG_VERSION = 13;
 
   // ---- 共用片段 ----
   const CJK = String.raw`一-鿿`;
@@ -357,12 +357,12 @@
         ].join('\n'),
       },
       {
-        id: 'exam', title: 'Exam', format: '{title}:\n{content}', itemPrefix: '*', multi: 2, clip: true, sort: 'desc', order: 4,
+        id: 'exam', title: 'Exam', format: '{title}:\n{content}', itemPrefix: '*', multi: 2, clip: true, sort: 'desc', order: 4, tab: 'Exam',
         placeholder: EXAM_HINT,
       },
       { id: 'dx', title: 'Dx', rows: 1, order: 2, format: '{title}: \n{content}', placeholder: '診斷、分期、risk group（可用左上的部位選單帶入）' },
       { id: 'indication', title: 'Indication', auto: INDICATION_AUTO, attachTo: 'plan' },
-      { id: 'plan', title: 'Plan', order: 3, format: '{title}: \n{content}', placeholder: '例如 60Gy in 20fx to …' },
+      { id: 'plan', title: 'Plan', rows: 3, order: 3, format: '{title}: \n{content}', placeholder: '例如 60Gy in 20fx to …' },
     ],
   };
 
@@ -422,6 +422,7 @@
         clip: !!s.clip, // 貼上的檢查報告自動裁切
         sort: s.sort === 'desc' ? 'desc' : '', // desc = 各項依日期由新到舊
         attachTo: String(s.attachTo || ''), // 不顯示輸入框，小欄位改放在這個欄位的標題旁
+        tab: String(s.tab || '').trim().slice(0, 20), // 輸入框放在另一個分頁（例如 Exam）；空白 = 主分頁「病歷」
       };
     });
     for (const s of sections) {
@@ -530,6 +531,15 @@
         [[pres, 1], [dx, 2], [plan, 3], [exam, 4], [pe, 9]].forEach(([s, n]) => { if (s) { s.order = n; s.top = false; } });
       }
       if (dx && /^診斷、分期、risk group$/.test(dx.placeholder)) dx.placeholder = '診斷、分期、risk group（可用左上的部位選單帶入）';
+    }
+    // 0.8.5 以前：Exam 移到獨立分頁，主分頁不用上下捲動
+    if ((saved.version || 1) < 13 && template.name === 'RT initial note' && template.sections.every((s) => !s.tab)) {
+      const exam = template.sections.find((s) => s.id === 'exam');
+      if (exam) exam.tab = 'Exam';
+    }
+    if ((saved.version || 1) < 13 && template.name === 'RT initial note') {
+      const plan = template.sections.find((s) => s.id === 'plan');
+      if (plan && !plan.rows && !plan.multi) plan.rows = 3; // Plan 固定 3 行高，主分頁不用捲動
     }
     let codes = Array.isArray(saved.codes) ? saved.codes.filter((x) => x && x.code) : base.codes;
     // 0.8.x 以前：代碼表更新（2026-12），沒改過的代碼換新、補上新代碼

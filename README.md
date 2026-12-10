@@ -14,11 +14,14 @@
 3. 右側「整理後輸出」會依範本排好 → 按「一鍵複製」或「下載 .txt」。
 4. 處理方式可在上方切換：`遮蔽（○○○）` 或 `標籤（[姓名]）`。
 
-RT initial note 的輸入順序（輸出順序不變）：
+RT initial note 的輸入區分成兩個分頁（輸出順序不變），在預設視窗大小下都不用上下捲動：「**病歷**」放 Initial presentation、Dx、Plan、PE；「**Exam**」放檢查報告。分頁標籤會顯示 Exam 已貼幾份、還有幾行黃色待確認。⌘1／⌘2（Windows：Ctrl+1／Ctrl+2）切換分頁。
+
+各欄位：
 - **Initial presentation**：標題旁填年齡、性別（m/f）、共病、病史。Brief History 不需輸入，會自動產生「A 70-year-old male patient with {Dx}, comorbid {共病}, and a history of {病史}」；共病或病史沒填時，那一段連同連接詞省略。
 - **Dx**：一行高。標題旁的「部位…」選單先選部位（H&N、Breast、Thorax、UGI、LGI、GU、Gyn、CNS、Heme、Skin/Sarcoma、Metastasis），再選癌別，就會帶入最常見的組織型態（例如 GU → Prostate 帶入 `prostate adenocarcinoma`），再接著打分期。已打好分期後換癌別，只會換掉開頭、保留分期。清單可在「設定 → 適應症代碼」修改。
 - **Plan**：標題旁是 Intent（c/p）與適應症參考。代碼有多種 regimen（例如攝護腺根治的 75.6Gy in 42fx、60Gy in 20fx、SBRT）時會列成單選，選一種再帶入；在「設定 → 適應症代碼」的 RT plan 每行寫一種 regimen 即可。按「帶入 Plan、Indication 與 ICD」時，Indication 改用該代碼的內容；沒帶入代碼時，Indication 依 Intent 寫成 `curative RT` 或 `palliative RT`。清空 Plan 後，Indication 恢復依 Intent 產生。
-- **Exam**、**PE**：PE 在最下方、一行高（只看得到 ECOG），其餘預設內容仍會輸出。
+- **PE**：在「病歷」分頁最下方、一行高（只看得到 ECOG），其餘預設內容仍會輸出。Plan 輸入框固定 3 行高。
+- 適應症參考點開後，依序是 regimen 選項、ICD、帶入按鈕；Indication 只顯示前 2 行，點一下看全文。
 
 跨欄位一致：只要任一欄位出現「姓名：王小明」，其他欄位裡的「王小明」與「小明」也都會被遮蔽。
 
@@ -129,6 +132,7 @@ npm run dist       # 兩者都打包
 | `sections[].multi` | 預設幾格，每格一項，可按「+」增加；搭配 `itemPrefix` 時每格併成一段、各自換行。Exam 預設 2 |
 | `sections[].clip` / `sort` | `clip: true` 自動裁切貼上的報告；`sort: "desc"` 各項依日期由新到舊 |
 | `sections[].rows` / `order` / `top` | `rows` 輸入框固定幾行高（Initial presentation、Dx、PE 為 1）；`order` 輸入框的排列順序，小的在上（Initial presentation 1、Dx 2、Plan 3、Exam 4、PE 9）；舊的 `top: true` 仍可用。**都不影響輸出順序** |
+| `sections[].tab` | 輸入框放在另一個分頁，例如 Exam 的 `"tab": "Exam"`；空白＝主分頁「病歷」。不影響輸出順序 |
 | `sections[].attachTo` | 不顯示輸入框，把小欄位放到另一個欄位的標題旁，例如 Brief History 放在 `presentation`、Indication 放在 `plan`（需有 `auto`） |
 | `fields` | 小欄位的定義：`label` 標籤、`map` 代碼對照（如 `{"m":"male","f":"female"}`）、`optional` 沒填就省略而不顯示 `___`、`wide` 較寬的輸入框（共病、病史） |
 | `sectionFormat` | 共用欄位格式。可用變數：`{title}`、`{content}`、`{date}`、`{template}` |

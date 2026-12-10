@@ -85,10 +85,16 @@ input.invalid { border-color: var(--danger); background: color-mix(in srgb, var(
   flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(320px, 1fr);
 }
 .inputs { overflow: auto; padding: 12px 16px 40px; }
+.inputs-head { position: sticky; top: -12px; background: var(--bg); z-index: 1; margin-bottom: 6px; }
 .col-heads {
   display: grid; grid-template-columns: 1fr 1fr; gap: 10px; color: var(--muted); font-size: 12px;
-  margin-bottom: 6px; position: sticky; top: -12px; background: var(--bg); padding: 6px 0; z-index: 1;
+  padding: 6px 0;
 }
+/* 輸入區分頁（病歷／Exam） */
+.input-tabs { border-bottom: 1px solid var(--border); margin: 0 0 2px; padding-top: 4px; }
+.input-tabs .tab { font-size: 14px; font-weight: 600; display: inline-flex; gap: 6px; align-items: baseline; }
+.tab-badge { font-size: 11px; font-weight: 400; color: var(--muted); }
+.tab-badge.warn { color: var(--warn); }
 .card {
   background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
   padding: 10px 12px 12px; margin-bottom: 12px;
@@ -279,5 +285,11 @@ dialog.llm-dialog::backdrop { background: rgba(0, 0, 0, .35); }
 .regimen input { margin-top: 3px; }
 .regimen.active { background: color-mix(in srgb, var(--accent) 15%, transparent); }
 /* 說明框變高時，帶入按鈕固定在框底，不必捲動才看得到 */
-.code-detail { max-height: 340px; padding-bottom: 0; }
+.code-detail { max-height: 170px; padding-bottom: 0; }
 .code-detail .row-actions { position: sticky; bottom: 0; background: var(--panel); padding: 6px 0 8px; margin: 0; }
+
+/* Indication 預設只顯示 2 行 */
+.ind-text { cursor: pointer; }
+.ind-text.clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* 固定行數的欄位不留下內距，才不會露出下一行的上半截 */
+.pair.by-rows textarea, .pair.by-rows .preview { padding-bottom: 0; }

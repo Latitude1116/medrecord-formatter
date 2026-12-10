@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function (RtCodes) {
   'use strict';
 
-  const CONFIG_VERSION = 9;
+  const CONFIG_VERSION = 10;
 
   // ---- 共用片段 ----
   const CJK = String.raw`一-鿿`;
@@ -436,6 +436,9 @@
         if (['dx', 'plan'].includes(s.id)) s.top = true;
       }
     }
+    let codes = Array.isArray(saved.codes) ? saved.codes.filter((x) => x && x.code) : base.codes;
+    // 0.8.x 以前：代碼表更新（2026-12），沒改過的代碼換新、補上新代碼
+    if (Array.isArray(saved.codes) && (saved.version || 1) < 10) codes = RtCodes.upgradeCodes(codes).codes;
     const c = clone(saved.clip || null);
     // 0.7.0 存過的裁切規則補上陽性判斷
     if (c && Array.isArray(c.rules) && saved.version < 6) {
@@ -446,7 +449,7 @@
       template,
       rules,
       clip: c && Array.isArray(c.rules) && Array.isArray(c.noise) ? { ...base.clip, ...c, words: { ...base.clip.words, ...c.words } } : base.clip,
-      codes: Array.isArray(saved.codes) ? saved.codes.filter((x) => x && x.code) : base.codes,
+      codes,
       keywords: Array.isArray(saved.keywords) ? saved.keywords.filter((k) => k && k.text) : [],
       settings: {
         ...base.settings,

@@ -96,3 +96,47 @@ test('網頁版：用瀏覽器內建壓縮也能產生相同內容的 Excel', as
   // 網頁版產生的檔，桌面版也能接著加
   assert.deepStrictEqual(await view((await Xlsx.addPatients(Buffer.from(web.buffer), [p({ mrn: '1003' })])).buffer), ['1001', '1003', 'Palliation', '1002']);
 });
+
+test('代碼表 2026-12 更新：劑量寫法、新代碼、舊設定升級', () => {
+  const C = RtCodes.DEFAULT_CODES;
+  const get = (k) => C.find((c) => c.code === k);
+  assert.strictEqual(C.length, 54);
+  for (const c of C) {
+    for (const k of ['name', 'plan', 'indication']) {
+      assert.doesNotMatch(c[k], /\d\s+Gy|\dGy\s*\/\s*\d+fx|Gy\s*[x*×]\s*\d|\d\s+fx/, c.code + ' ' + k);
+      for (const m of c[k].matchAll(/((?:\d+(?:\.\d+)?\/)+\d+(?:\.\d+)?)Gy/g)) {
+        const n = m[1].split('/').map(Number);
+        assert.ok(n.every((x, i) => !i || x >= n[i - 1]), c.code + ' 劑量由小到大：' + m[0]);
+      }
+    }
+    if (c.site) new RegExp(c.site, 'i');
+  }
+  assert.match(get('pron1').plan, /^45\/59\.4\/75\.6Gy in 25\/33\/42fx/);
+  assert.match(get('proop').plan, /待核對/);
+  // gbm 不再比對低惡性度，改由 lgg
+  const top = (dx) => RtCodes.suggest(dx, C).items.map((x) => x.code.code);
+  assert.ok(top('Low-grade glioma, s/p partial resection').includes('lgg'));
+  assert.ok(!top('Low-grade glioma, s/p partial resection').includes('gbm'));
+  assert.ok(!top('WHO grade 2 astrocytoma').includes('gbm'));
+  assert.ok(top('Glioblastoma, IDH-wildtype').includes('gbm'));
+  assert.ok(top('Anaplastic astrocytoma').includes('gbm'));
+  // N1 攝護腺：pron1 符合、prodef 不符
+  const pro = RtCodes.suggest('Prostate adenocarcinoma, cT3bN1M0', C, { intent: 'c', timing: 'd' }).items;
+  assert.strictEqual(pro.find((x) => x.code.code === 'pron1').stageOk, true);
+  assert.strictEqual(pro.find((x) => x.code.code === 'prodef').stageOk, false);
+  // 舊設定：沒改過的換新、改過的保留、刪掉的不加回、新代碼補上
+  const old = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, 'fixtures/codes_v9.json'), 'utf8'));
+  const mine = old.filter((c) => c.code !== 'anal').map((c) => (c.code === 'npc' ? { ...c, plan: '科內自訂' } : c));
+  const v9 = JSON.parse(JSON.stringify(Defaults.mergeConfig(null)));
+  Object.assign(v9, { version: 9, codes: mine });
+  const up = Defaults.mergeConfig(v9).codes;
+  const u = (k) => up.find((c) => c.code === k);
+  assert.strictEqual(u('npc').plan, '科內自訂');
+  assert.strictEqual(u('anal'), undefined);
+  assert.deepStrictEqual(u('prodef'), get('prodef'));
+  assert.deepStrictEqual(u('pron1'), get('pron1'));
+  assert.strictEqual(up.length, 54 - 1);
+  const r = RtCodes.upgradeCodes(mine);
+  assert.deepStrictEqual(r.kept, ['npc']);
+  assert.strictEqual(r.added.length, 18);
+});

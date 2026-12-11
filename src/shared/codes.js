@@ -479,7 +479,7 @@
     "icd9": "185",
     "icd10": "C61",
     "indication": "localized prostate cancer is indicated for definitive RT with ADT for lower progression and metastasis rate than AS, though no survival benefit (ProtecT trial) and improved OS and PCSS than ADT alone in high risk pts (SPCG-7 trial; MRC trial); RT+ short-term ADT (4-6mo) suggested in intermediate-risk for better OS than RT alone (RTOG 9408; RTOG 8610; TTROG 9601); RT+ long-term ADT (1.5-3yr) in high-risk for better OS than short-term ADT(RTOG 8531 and 9202 EORTC 22863 and 22961); the bPFS benefit of dose escalation (>74Gy) with short/long-term ADT is demonstrated in MRC RT01 and EORTC 22991/DART01; whole pelvic RT have bPFS, DFS, and pelvic recurrence benefit for pts with LN risk >= 20% per Roach formula (POP-RT, RTOG 9413); moderate hypofractionation 60Gy in 20fx is non-inferior to 74Gy (CHHiP); SBRT 36.25Gy in 5fx is an option for low and favorable intermediate risk (PACE-B)",
-    "plan": "75.6Gy in 42fx to prostate + SV without pelvic lymph node area\n60Gy in 20fx to prostate + SV\nSBRT 36.25Gy in 5fx to prostate (low and favorable intermediate risk)",
+    "plan": "75.6Gy in 42fx to prostate + SV\n60Gy in 20fx to prostate + SV\nSBRT 36.25Gy in 5fx to prostate (low and favorable intermediate risk)",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1459"
   },
   {
@@ -491,7 +491,7 @@
     "icd9": "185",
     "icd10": "C61",
     "indication": "high-risk prostate cancer with LN risk >=20% is indicated for whole pelvic RT with ADT to improve biochemical failure-free survival, DFS and DMFS, without OS difference (POP-RT); hypofractionated 45/68Gy in 25fx to pelvic LN/prostate is non-inferior to conventional 46/76Gy in 23/38fx (PCS5)",
-    "plan": "45/68Gy in 25fx to pelvic LN/prostate, with ADT >=2 years",
+    "plan": "45/68Gy in 25fx to pelvic LN/prostate, with ADT >=2 years\n45/75.6Gy in 25/42fx to pelvic LN/P+SV, with long-term ADT",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1459"
   },
   {
@@ -689,7 +689,9 @@
   const LEGACY_V11 = {"anal":"1jzjdnk","bla":"1256cvk","bmsrs":"1uzhwbo","bmwb":"1ksicfk","br40":"1v6ecx9","br50":"15cjdla","brpbi":"3u8udp","brpmrt":"1hm5el7","ccdef":"16lskg2","ccop":"19tt8jh","end":"npcxy3","endsar":"1nnd4re","eso":"1qnr97","esodef":"14xhoq1","fl":"qcigq1","gbm":"ysoee4","hcc":"1jo6cd7","hpc":"xhht6d","hpcn0":"kcmhpf","lar":"1t1bot","larn0":"1wav6rd","lgg":"4aodni","mm":"1gr9yik","mscc":"p2524j","npc":"1w7bgds","npcm1":"1hnds8w","nsclcdef":"xqqwd1","nsclcop":"1va5kwi","nsclcsbrt":"l7rkmv","oc":"lrm09","ocdef":"jjqbb4","oligo":"n2bxkm","opc":"oj0ssu","opcn0":"1rp9rj","pal30":"v3oai8","pal35":"hg6o05","pal8":"1gmwmfp","panc":"1kpczbd","prodef":"10j2rqr","prohr":"rvou89","prom1":"rmchke","pron1":"17b755r","proop":"zv09me","rec":"189lo01","recop":"23wfsl","recsh":"1qrt5r7","sal":"4e260y","sar":"gsczdl","sclc":"ozig34","sclces":"sf5ztn","sclcpci":"18h4cw1","sem":"24dt49","spsbrt":"19hr7jj","vul":"warm6u"};
   // 0.8.5–0.8.8（CONFIG_VERSION 12–15）的預設代碼指紋
   const LEGACY_V15 = {"anal":"4mx69n","bla":"t6aqrj","bmsrs":"1uzhwbo","bmwb":"1ksicfk","br40":"1v7fbm7","br50":"15cjdla","brpbi":"3u8udp","brpmrt":"1pfkl3","ccdef":"16lskg2","ccop":"19tt8jh","end":"npcxy3","endsar":"1nnd4re","eso":"1qnr97","esodef":"14xhoq1","fl":"k1fbua","gbm":"1m6plof","hcc":"1y39c6r","hpc":"xhht6d","hpcn0":"kcmhpf","lar":"1t1bot","larn0":"1wav6rd","lgg":"4aodni","mm":"m814q5","mscc":"1gu9tk8","npc":"1w14e6q","npcm1":"1hnds8w","nsclcdef":"xqqwd1","nsclcop":"xcv8fl","nsclcsbrt":"f4xyoy","oc":"lrm09","ocdef":"jjqbb4","oligo":"n2bxkm","opc":"oj0ssu","opcn0":"1rp9rj","pal30":"v3oai8","pal35":"hg6o05","pal8":"1gmwmfp","panc":"1kpczbd","prodef":"14l5z9y","prohr":"rvou89","prom1":"1553e5h","pron1":"17b755r","proop":"zv09me","rec":"189lo01","recop":"23wfsl","recsh":"1qrt5r7","sal":"4e260y","sar":"gsczdl","sclc":"jzu0av","sclces":"sf5ztn","sclcpci":"18h4cw1","sem":"24dt49","spsbrt":"19hr7jj","vul":"1qz5pod"};
-  const LEGACY = [LEGACY_V9, LEGACY_V10, LEGACY_V11, LEGACY_V15];
+  // 0.8.9（CONFIG_VERSION 16）的預設代碼指紋
+  const LEGACY_V16 = {"anal":"4mx69n","bla":"t6aqrj","bmsrs":"1uzhwbo","bmwb":"1ksicfk","br40":"1v7fbm7","br50":"15cjdla","brpbi":"3u8udp","brpmrt":"1pfkl3","ccdef":"16lskg2","ccop":"19tt8jh","end":"npcxy3","endsar":"1nnd4re","eso":"1qnr97","esodef":"14xhoq1","fl":"k1fbua","gbm":"1m6plof","hcc":"1y39c6r","hpc":"xhht6d","hpcn0":"kcmhpf","lar":"1t1bot","larn0":"1wav6rd","lgg":"4aodni","mm":"m814q5","mscc":"1gu9tk8","npc":"1w14e6q","npcm1":"1hnds8w","nsclcdef":"xqqwd1","nsclcop":"xcv8fl","nsclcsbrt":"f4xyoy","oc":"lrm09","ocdef":"jjqbb4","oligo":"n2bxkm","opc":"oj0ssu","opcn0":"1rp9rj","pal30":"v3oai8","pal35":"hg6o05","pal8":"1gmwmfp","panc":"1kpczbd","prodef":"14l5z9y","prohr":"3h31t6","prom1":"1553e5h","pron1":"17b755r","proop":"zv09me","rec":"189lo01","recop":"23wfsl","recsh":"1qrt5r7","sal":"4e260y","sar":"gsczdl","sclc":"jzu0av","sclces":"sf5ztn","sclcpci":"18h4cw1","sem":"24dt49","spsbrt":"19hr7jj","vul":"1qz5pod"};
+  const LEGACY = [LEGACY_V9, LEGACY_V10, LEGACY_V11, LEGACY_V15, LEGACY_V16];
   const fingerprint = (c) => {
     let x = 0x811c9dc5;
     for (const ch of JSON.stringify(c)) { x ^= ch.codePointAt(0); x = Math.imul(x, 0x01000193) >>> 0; }
@@ -711,7 +713,7 @@
       return c;
     });
     // 只補真正新增的代碼；使用者刪掉的舊代碼不會被加回來
-    const own = (version || 1) < 10 ? LEGACY_V9 : version < 11 ? LEGACY_V10 : version < 12 ? LEGACY_V11 : LEGACY_V15;
+    const own = (version || 1) < 10 ? LEGACY_V9 : version < 11 ? LEGACY_V10 : version < 12 ? LEGACY_V11 : version < 16 ? LEGACY_V15 : LEGACY_V16;
     const added = DEFAULT_CODES.filter((c) => !have.has(c.code) && !own[c.code]).map((c) => c.code);
     for (const k of added) codes.push(JSON.parse(JSON.stringify(fresh[k])));
     return { codes, kept, added };

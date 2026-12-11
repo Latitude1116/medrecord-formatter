@@ -161,11 +161,11 @@ test('適應症引用只寫試驗名；0.8.3 存過的代碼表也會換新', ()
 test('多種 regimen 每行一種；0.8.4 存過的代碼表也會換新', () => {
   const get = (k) => RtCodes.DEFAULT_CODES.find((c) => c.code === k);
   assert.deepStrictEqual(RtCodes.regimens('a\n\n b \r\nc'), ['a', 'b', 'c']);
-  assert.deepStrictEqual(RtCodes.regimens(get('prodef').plan), ['75.6Gy in 42fx to prostate + SV without pelvic lymph node area', '60Gy in 20fx to prostate + SV', 'SBRT 36.25Gy in 5fx to prostate (low and favorable intermediate risk)']);
+  assert.deepStrictEqual(RtCodes.regimens(get('prodef').plan), ['75.6Gy in 42fx to prostate + SV', '60Gy in 20fx to prostate + SV', 'SBRT 36.25Gy in 5fx to prostate (low and favorable intermediate risk)']);
   assert.strictEqual(RtCodes.regimens(get('pron1').plan).length, 1);
   assert.strictEqual(RtCodes.regimens(get('npc').plan).length, 1); // 原本 Excel 儲存格裡的換行已接回
   const multi = RtCodes.DEFAULT_CODES.filter((c) => RtCodes.regimens(c.plan).length > 1).map((c) => c.code);
-  assert.deepStrictEqual(multi, ['anal', 'bla', 'br40', 'brpmrt', 'fl', 'gbm', 'hcc', 'mm', 'mscc', 'nsclcop', 'nsclcsbrt', 'prodef', 'prom1', 'sclc', 'vul']);
+  assert.deepStrictEqual(multi, ['anal', 'bla', 'br40', 'brpmrt', 'fl', 'gbm', 'hcc', 'mm', 'mscc', 'nsclcop', 'nsclcsbrt', 'prodef', 'prohr', 'prom1', 'sclc', 'vul']);
   const v11 = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, 'fixtures/codes_v11.json'), 'utf8'));
   const cfg = JSON.parse(JSON.stringify(Defaults.mergeConfig(null)));
   Object.assign(cfg, { version: 11, codes: v11.map((c) => (c.code === 'mscc' ? { ...c, plan: '8Gy in 1fx' } : c)) });
@@ -178,7 +178,7 @@ test('攝護腺高風險改 45/68Gy 並加 PCS5；0.8.8 存過的代碼表沒改
   const RtCodes = require('../src/shared/codes.js');
   const Defaults = require('../src/shared/defaults.js');
   const prohr = RtCodes.DEFAULT_CODES.find((c) => c.code === 'prohr');
-  assert.strictEqual(prohr.plan, '45/68Gy in 25fx to pelvic LN/prostate, with ADT >=2 years');
+  assert.deepStrictEqual(RtCodes.regimens(prohr.plan), ['45/68Gy in 25fx to pelvic LN/prostate, with ADT >=2 years', '45/75.6Gy in 25/42fx to pelvic LN/P+SV, with long-term ADT']);
   assert.match(prohr.indication, /\(PCS5\)/);
   const v15 = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, 'fixtures/codes_v15.json'), 'utf8'));
   const up = Defaults.mergeConfig({ version: 15, codes: JSON.parse(JSON.stringify(v15)) }).codes;
@@ -188,4 +188,16 @@ test('攝護腺高風險改 45/68Gy 並加 PCS5；0.8.8 存過的代碼表沒改
   const up2 = Defaults.mergeConfig({ version: 15, codes: mine }).codes;
   assert.strictEqual(up2.find((c) => c.code === 'prohr').plan, 'my own plan');
   assert.ok(!up2.some((c) => c.code === 'sem'));
+});
+
+test('0.8.9 存過的代碼表：prodef、prohr 沒改過才換新', () => {
+  const RtCodes = require('../src/shared/codes.js');
+  const Defaults = require('../src/shared/defaults.js');
+  const v16 = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, 'fixtures/codes_v16.json'), 'utf8'));
+  assert.deepStrictEqual(Defaults.mergeConfig({ version: 16, codes: JSON.parse(JSON.stringify(v16)) }).codes, RtCodes.DEFAULT_CODES);
+  const mine = JSON.parse(JSON.stringify(v16));
+  mine.find((c) => c.code === 'prodef').plan = 'my plan';
+  const up = Defaults.mergeConfig({ version: 16, codes: mine }).codes;
+  assert.strictEqual(up.find((c) => c.code === 'prodef').plan, 'my plan');
+  assert.match(up.find((c) => c.code === 'prohr').plan, /45\/75\.6Gy/);
 });

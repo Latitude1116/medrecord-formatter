@@ -1,7 +1,7 @@
 {
   "name": "medrecord-formatter",
   "productName": "病歷整理工具",
-  "version": "0.8.9",
+  "version": "0.8.10",
   "description": "離線病歷去識別化與格式化工具（本機執行，不連網）",
   "main": "src/main/main.js",
   "private": true,

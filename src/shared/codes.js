@@ -490,8 +490,8 @@
     "stage": "N0 M0",
     "icd9": "185",
     "icd10": "C61",
-    "indication": "high-risk prostate cancer with LN risk >=20% is indicated for whole pelvic RT with ADT to improve biochemical failure-free survival, DFS and DMFS, without OS difference (POP-RT)",
-    "plan": "50/68Gy in 25fx to pelvic LN/prostate, with ADT >=2 years",
+    "indication": "high-risk prostate cancer with LN risk >=20% is indicated for whole pelvic RT with ADT to improve biochemical failure-free survival, DFS and DMFS, without OS difference (POP-RT); hypofractionated 45/68Gy in 25fx to pelvic LN/prostate is non-inferior to conventional 46/76Gy in 23/38fx (PCS5)",
+    "plan": "45/68Gy in 25fx to pelvic LN/prostate, with ADT >=2 years",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1459"
   },
   {
@@ -687,7 +687,9 @@
   const LEGACY_V10 = {"anal":"1jzjdnk","bla":"ezamn3","bmsrs":"d44iwg","bmwb":"4wvroe","br40":"1bgu5vi","br50":"1m6v3ke","brpbi":"1rlud04","brpmrt":"uhh6hx","ccdef":"1jk6594","ccop":"19tt8jh","end":"1l0vx6e","endsar":"1nnd4re","eso":"1om3kpm","esodef":"1hnehoi","fl":"1ty9bka","gbm":"1fwh5c2","hcc":"1yttbio","hpc":"1kql20l","hpcn0":"h0u1ek","lar":"1t1bot","larn0":"1rp1z8q","lgg":"13us7yl","mm":"557sig","mscc":"y3k4jg","npc":"hn2srp","npcm1":"u0u21e","nsclcdef":"qriyg5","nsclcop":"ppfaoz","nsclcsbrt":"1jtl6rb","oc":"1iyzv13","ocdef":"jjqbb4","oligo":"1jhdw9p","opc":"so82bo","opcn0":"1rp9rj","pal30":"v3oai8","pal35":"hg6o05","pal8":"1evcl8r","panc":"1j0a82l","prodef":"1xtcmfp","prohr":"1y5quvl","prom1":"g7aj15","pron1":"18i9xj2","proop":"khvwxp","rec":"l08hae","recop":"23wfsl","recsh":"89b1xh","sal":"aitiwn","sar":"gsczdl","sclc":"nbsvpz","sclces":"5jlzpm","sclcpci":"96e17d","sem":"1wxq0rj","spsbrt":"7pgloe","vul":"1h05vny"};
   // 0.8.4（多種 regimen 寫在同一行）的預設代碼指紋
   const LEGACY_V11 = {"anal":"1jzjdnk","bla":"1256cvk","bmsrs":"1uzhwbo","bmwb":"1ksicfk","br40":"1v6ecx9","br50":"15cjdla","brpbi":"3u8udp","brpmrt":"1hm5el7","ccdef":"16lskg2","ccop":"19tt8jh","end":"npcxy3","endsar":"1nnd4re","eso":"1qnr97","esodef":"14xhoq1","fl":"qcigq1","gbm":"ysoee4","hcc":"1jo6cd7","hpc":"xhht6d","hpcn0":"kcmhpf","lar":"1t1bot","larn0":"1wav6rd","lgg":"4aodni","mm":"1gr9yik","mscc":"p2524j","npc":"1w7bgds","npcm1":"1hnds8w","nsclcdef":"xqqwd1","nsclcop":"1va5kwi","nsclcsbrt":"l7rkmv","oc":"lrm09","ocdef":"jjqbb4","oligo":"n2bxkm","opc":"oj0ssu","opcn0":"1rp9rj","pal30":"v3oai8","pal35":"hg6o05","pal8":"1gmwmfp","panc":"1kpczbd","prodef":"10j2rqr","prohr":"rvou89","prom1":"rmchke","pron1":"17b755r","proop":"zv09me","rec":"189lo01","recop":"23wfsl","recsh":"1qrt5r7","sal":"4e260y","sar":"gsczdl","sclc":"ozig34","sclces":"sf5ztn","sclcpci":"18h4cw1","sem":"24dt49","spsbrt":"19hr7jj","vul":"warm6u"};
-  const LEGACY = [LEGACY_V9, LEGACY_V10, LEGACY_V11];
+  // 0.8.5–0.8.8（CONFIG_VERSION 12–15）的預設代碼指紋
+  const LEGACY_V15 = {"anal":"4mx69n","bla":"t6aqrj","bmsrs":"1uzhwbo","bmwb":"1ksicfk","br40":"1v7fbm7","br50":"15cjdla","brpbi":"3u8udp","brpmrt":"1pfkl3","ccdef":"16lskg2","ccop":"19tt8jh","end":"npcxy3","endsar":"1nnd4re","eso":"1qnr97","esodef":"14xhoq1","fl":"k1fbua","gbm":"1m6plof","hcc":"1y39c6r","hpc":"xhht6d","hpcn0":"kcmhpf","lar":"1t1bot","larn0":"1wav6rd","lgg":"4aodni","mm":"m814q5","mscc":"1gu9tk8","npc":"1w14e6q","npcm1":"1hnds8w","nsclcdef":"xqqwd1","nsclcop":"xcv8fl","nsclcsbrt":"f4xyoy","oc":"lrm09","ocdef":"jjqbb4","oligo":"n2bxkm","opc":"oj0ssu","opcn0":"1rp9rj","pal30":"v3oai8","pal35":"hg6o05","pal8":"1gmwmfp","panc":"1kpczbd","prodef":"14l5z9y","prohr":"rvou89","prom1":"1553e5h","pron1":"17b755r","proop":"zv09me","rec":"189lo01","recop":"23wfsl","recsh":"1qrt5r7","sal":"4e260y","sar":"gsczdl","sclc":"jzu0av","sclces":"sf5ztn","sclcpci":"18h4cw1","sem":"24dt49","spsbrt":"19hr7jj","vul":"1qz5pod"};
+  const LEGACY = [LEGACY_V9, LEGACY_V10, LEGACY_V11, LEGACY_V15];
   const fingerprint = (c) => {
     let x = 0x811c9dc5;
     for (const ch of JSON.stringify(c)) { x ^= ch.codePointAt(0); x = Math.imul(x, 0x01000193) >>> 0; }
@@ -709,7 +711,7 @@
       return c;
     });
     // 只補真正新增的代碼；使用者刪掉的舊代碼不會被加回來
-    const own = (version || 1) < 10 ? LEGACY_V9 : version < 11 ? LEGACY_V10 : LEGACY_V11;
+    const own = (version || 1) < 10 ? LEGACY_V9 : version < 11 ? LEGACY_V10 : version < 12 ? LEGACY_V11 : LEGACY_V15;
     const added = DEFAULT_CODES.filter((c) => !have.has(c.code) && !own[c.code]).map((c) => c.code);
     for (const k of added) codes.push(JSON.parse(JSON.stringify(fresh[k])));
     return { codes, kept, added };

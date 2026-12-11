@@ -173,3 +173,19 @@ test('多種 regimen 每行一種；0.8.4 存過的代碼表也會換新', () =>
   assert.strictEqual(up.find((c) => c.code === 'prodef').plan, get('prodef').plan);
   assert.strictEqual(up.find((c) => c.code === 'mscc').plan, '8Gy in 1fx'); // 改過的保留
 });
+
+test('攝護腺高風險改 45/68Gy 並加 PCS5；0.8.8 存過的代碼表沒改過才換新', () => {
+  const RtCodes = require('../src/shared/codes.js');
+  const Defaults = require('../src/shared/defaults.js');
+  const prohr = RtCodes.DEFAULT_CODES.find((c) => c.code === 'prohr');
+  assert.strictEqual(prohr.plan, '45/68Gy in 25fx to pelvic LN/prostate, with ADT >=2 years');
+  assert.match(prohr.indication, /\(PCS5\)/);
+  const v15 = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, 'fixtures/codes_v15.json'), 'utf8'));
+  const up = Defaults.mergeConfig({ version: 15, codes: JSON.parse(JSON.stringify(v15)) }).codes;
+  assert.deepStrictEqual(up, RtCodes.DEFAULT_CODES);
+  const mine = JSON.parse(JSON.stringify(v15)).filter((c) => c.code !== 'sem');
+  mine.find((c) => c.code === 'prohr').plan = 'my own plan';
+  const up2 = Defaults.mergeConfig({ version: 15, codes: mine }).codes;
+  assert.strictEqual(up2.find((c) => c.code === 'prohr').plan, 'my own plan');
+  assert.ok(!up2.some((c) => c.code === 'sem'));
+});

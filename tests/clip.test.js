@@ -220,3 +220,109 @@ test('0.7.2 以前的設定升級：一行高與置頂，輸出順序不變', ()
   assert.deepStrictEqual(ui, ['presentation', 'dx', 'plan', 'exam', 'pe']);
   assert.deepStrictEqual(up.template.sections.map((s) => s.id), ['history', 'presentation', 'pe', 'exam', 'dx', 'indication', 'plan']);
 });
+
+// ---- 0.8.7：核醫、乳房超音波勾選表單、手術病理（版面依院內報告，內容與人名虛構） ----
+const LYMPHO = head('核子醫類    造影(2)    2026/05/03 17:52:33    林大同    周美玉') + `PROCEDURE: 63652 LYMPHOSCINTIGRAPHY
+RESULT:
+1) Sequent imaging after periareolar injection of 1 mci Tc-99m phytate revealed one focal area of increased radioactivity in the right axillary region.
+It is our understanding that the patient had right breast cancer.
+
+Impression:
+1) Consistent with one sentinel lymph node at the right axillary region.
+`;
+const SONO = (mass, ln, dx) => head('外科超 61108     2026/05/03 18:22:56       1234     林大同') + `                                                           檢查日期 :115/05/03
+                                                           檢查時間 :182114
+A. Masses : ${mass}
+B. Shape :
+   
+C. Orientation :
+   
+D. Margin :
+   
+G. Calcification (if present)
+   
+ ＜1＞.Lymphnode :   ${ln}   ＜2＞.Others :
+   ( ) Axillary  ( ) Supraclavicular    Dilated ducts
+H. Finial assessment :
+  Category 2 – Benign finding : No malignant features
+I. Diagnosis :
+  ${dx}
+J. COMMENTS :
+  Follow-up 12 months later and BSE
+`;
+const OP = head('病理科            收件日：2026/05/03       林大同   孫中中   Li Hua') + `病理報告  病理編號：N0000002F   發行日期:2026/05/06
+
+Parotid gland, right, superficial parotidectomy ---
+acinic cell carcinoma (see description)
+Lymph node, level II, neck, right, selective neck dissection ---Negative for metastasis (0/7)
+
+The specimen (1) (right parotid tumor) submitted consists of a piece of salivary gland tissue, measuring 5x4x2 cm. The tumor is 0.2 cm away from surgical margin.
+a1-3: tumor and margin.
+
+MICROSCOPIC FINDINGS:
+Histologic type: Acinic cell carcinoma
+Histologic grade: Low grade
+Tumor size: 1.2x1x1 cm
+Lymphovascular invasion: Absent
+Perineural invasion: Present
+Margins: Close margin (less than 1 mm)
+Lymph nodes: Negative for metastasis (0/7)
+Surgical margins:
+  Uninvolved by carcinoma.
+Distant Metastasis (pM) pMx: Not applicable.
+[QC Note] Dr.陳小華 has reviewed the slide.
+     Pathologist: DR. Hua Li   孫中中  病解專醫字第 口病專醫 字 000123 號
+`;
+
+test('核醫淋巴攝影：檢查名稱當標題、留 Impression；病史套話不標黃', () => {
+  assert.deepStrictEqual(out(LYMPHO), [['2026/05/06', 'LYMPHOSCINTIGRAPHY', 'Impression:', '1) Consistent with one sentinel lymph node at the right axillary region.'].join('\n')]);
+  const lines = Clip.clip(LYMPHO, cfg.clip)[0].lines;
+  assert.ok(!lines.find((l) => /our understanding/.test(l.text)).review);
+});
+
+test('乳房超音波勾選表單：固定標題、有填的項目、有勾的淋巴結、評估與診斷', () => {
+  assert.deepStrictEqual(out(SONO('NO', '(V) No ( ) Yes', 'Fibrocystic change')), [['2026/05/06 Breast sono', 'A. Masses : NO', 'H. Finial assessment :',
+    'Category 2 – Benign finding : No malignant features', 'I. Diagnosis :', 'Fibrocystic change'].join('\n')]);
+  const o = out(SONO('YES', '( ) No (V) Yes', 'Suspicious nodule'))[0];
+  assert.match(o, /\(V\) Yes/);
+  assert.doesNotMatch(o, /B\. Shape|檢查時間|COMMENTS|Follow-up/);
+});
+
+test('手術病理：診斷段、摘要表重要項目與 margin 距離；切片病理照舊', () => {
+  const o = out(OP)[0];
+  for (const want of ['acinic cell carcinoma', 'Negative for metastasis (0/7)', '0.2 cm away from surgical margin', 'Histologic grade: Low grade',
+    'Tumor size: 1.2x1x1 cm', 'Perineural invasion: Present', 'Margins: Close margin (less than 1 mm)', 'Surgical margins:\nUninvolved by carcinoma.']) {
+    assert.ok(o.includes(want), want);
+  }
+  assert.doesNotMatch(o, /a1-3|MICROSCOPIC|QC Note|Pathologist|pMx/);
+  // 重複的行只留一次
+  assert.strictEqual(o.split('Lymph nodes: Negative').length, 2);
+  assert.strictEqual(Clip.clip(OP, cfg.clip)[0].name, '手術病理');
+  assert.strictEqual(Clip.clip(path('Prostate, biopsy, adenocarcinoma, Gleason score 3+4=7.', 'HISTOLOGIC TYPE: x'), cfg.clip)[0].name, '病理');
+});
+
+test('遮蔽：表頭的英文姓名（空格隔開）、證書字號前夾著文字', () => {
+  const r = Deid.deidentify(OP, { rules: cfg.rules, mode: 'tag' });
+  const text = r.segments.map((x) => x.text).join('');
+  assert.doesNotMatch(text, /Li Hua|000123|陳小華|Hua Li/);
+  assert.match(text, /Acinic cell carcinoma/);
+});
+
+test('0.8.6 存過的裁切與遮蔽規則升級；使用者改過的不動', () => {
+  const old = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, 'fixtures/clip_v14.json'), 'utf8'));
+  const base = Defaults.defaultConfig();
+  const up = Defaults.mergeConfig({ version: 14, clip: JSON.parse(JSON.stringify(old)) }).clip;
+  assert.deepStrictEqual(up, base.clip);
+  const mine = JSON.parse(JSON.stringify(old));
+  mine.rules.find((r) => r.id === 'imaging').title = 'MY TITLE';
+  mine.rules = mine.rules.filter((r) => r.id !== 'bone');
+  const up2 = Defaults.mergeConfig({ version: 14, clip: mine }).clip;
+  assert.strictEqual(up2.rules.find((r) => r.id === 'imaging').title, 'MY TITLE');
+  assert.ok(!up2.rules.some((r) => r.id === 'bone'));
+  assert.ok(up2.rules.some((r) => r.id === 'breast-sono'));
+  // 遮蔽規則：預設沒改過的換新
+  const oldRules = base.rules.map((r) => ({ ...r }));
+  oldRules.find((r) => r.id === 'report-license').pattern = String.raw`(?:專醫字第|Licen[cs]e\s*No\.?)\s*([0-9]+)`;
+  const rules = Defaults.mergeConfig({ version: 14, rules: oldRules }).rules;
+  assert.strictEqual(rules.find((r) => r.id === 'report-license').pattern, base.rules.find((r) => r.id === 'report-license').pattern);
+});

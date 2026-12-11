@@ -1,0 +1,145 @@
+{
+ "enabled": true,
+ "words": {
+  "strong": "\\binva(?:sion|sive|d)|infiltrat|\\bencas|metasta|malignan|suspicious|suspect|extra-?(?:capsular|prostat\\w*|nodal)|\\b(?:EPE|ECE|SVI|ENE)\\b|\\binvolv|\\bmass(?:es)?\\b|destruct|\\b(?:osteo)?(?:lytic|blastic)\\b|thromb|\\bfracture|cord compression|hydronephrosis|perforat|obstruct|fistula|carcinomatosis|seeding|implants?\\b|necro|recurren|progress(?:ion|ive)|lymphadenopathy|enlarged[^,.]*(?:lymph|\\bnodes?\\b|\\bLNs?\\b)|restricted diffusion|water restriction|PI-?RADS\\s*[:：]?\\s*[45]|margins?\\b.*\\bpositive|轉移|侵犯|浸潤|腫塊|惡性|復發",
+  "weak": "enlarge|prominen|increase|decrease|nodul|\\bnodes?\\b|\\bLNs?\\b|lesion|tumou?r|cancer|carcinoma|\\bCA\\b|thicken|atroph|irregular|bulg|abut|obliterat|effac|\\bloss\\b|asymmetr|enhanc|uptake|effusion|ascites|abnormal|\\bcysts?\\b|dilat|swelling|結節|腫大|增厚|積液",
+  "negative": "\\b(?:no|not|nor|none|without|absent|negative|free|nil|neither)\\b|無|未見|未發現|沒有",
+  "normal": "\\b(?:intact|normal|unremarkable|preserved|patent|clear|symmetric(?:al)?)\\b|正常",
+  "uncertain": "\\bno\\.\\s*\\d|\\bno (?:doubt|more than|less than)|\\b(?:no|not|without)\\b[^,.]*\\b(?:regress|respon|improv|resol|spared|chang)|\\bneither\\b[^,.]*\\bspared|^\\W*absent\\b|\\bfree (?:air|gas|fluid)|\\b(?:cannot|can't|could not|not)\\b[^,.]*\\b(?:exclu|rule|ruling)|\\bno\\b[^,.]*\\bchange|\\bnot (?:only|seen (?:on|in) (?:the )?(?:prior|previous)|(?:seen|noted) (?:previously|before))|without[^,.]*\\bchange|\\bno longer (?:intact|normal|clear|patent)|\\bnot (?:intact|normal|clear|patent|preserved|free)|possib|probab|indeterminate|equivocal|無法排除|不能排除|疑似",
+  "boiler": "^\\W*(?:Indications?|Comparison|Clinical (?:history|information|data)|Techniques?|Protocol|PROCEDURE)\\b|^(?:RESULT|FINDINGS?|DESCRIPTION|REPORT)\\s*[:：]?\\s*$|\\b(?:shows?|reveals?|demonstrates?)\\s*[:：]\\s*$",
+  "appendix": "The follow(?:ing)? appendix|Imaging Modality"
+ },
+ "dates": [
+  "檢體日期",
+  "發行日期",
+  "報告日期",
+  "檢查日期"
+ ],
+ "noise": [
+  "^=+【.*$",
+  "^ICD_10_PCS代碼.*$",
+  "^開單日期.*(?:\\n+[^\\s\\d].*?[ \\t　]{2,}.*\\d{4}/\\d{1,2}/\\d{1,2}.*)?$",
+  "^影像上傳日期.*$",
+  "^病理報告.*$",
+  "^檢體日期.*$",
+  "^放射線檢查診斷\\s*[:：]?\\s*$",
+  "^.*專科醫師\\s*[:：].*$",
+  "^\\s*Pathologist\\s*[:：].*$",
+  "^\\s*頁碼.*$"
+ ],
+ "rules": [
+  {
+   "id": "bone-neg",
+   "name": "Bone scan（無轉移）",
+   "enabled": true,
+   "match": "^(?=[\\s\\S]*(?:whole\\s*body\\s*(?:bone\\s*)?scan|bone\\s*scan))[\\s\\S]*\\bno\\b(?!\\s+other)[^.]*metasta",
+   "dates": [
+    "報告日期"
+   ],
+   "title": "^PROCEDURE\\s*[:：]\\s*(?:\\d+\\s+)?(.+)$",
+   "titleInline": true,
+   "keep": [
+    "metasta|suspicious|malignan|indeterminate|equivocal|fracture"
+   ],
+   "sections": [],
+   "keepIfMissing": "",
+   "findings": "flag"
+  },
+  {
+   "id": "bone",
+   "name": "Bone scan",
+   "enabled": true,
+   "match": "whole\\s*body\\s*(?:bone\\s*)?scan|bone\\s*scan\\b[\\s\\S]*^\\s*RESULT",
+   "dates": [
+    "報告日期"
+   ],
+   "title": "^PROCEDURE\\s*[:：]\\s*(?:\\d+\\s+)?(.+)$",
+   "titleInline": true,
+   "keep": [],
+   "sections": [
+    {
+     "from": "^(?:RESULT|IMP)",
+     "to": ""
+    }
+   ],
+   "keepIfMissing": "",
+   "findings": ""
+  },
+  {
+   "id": "ria",
+   "name": "檢驗（PSA 等）",
+   "enabled": true,
+   "match": "^ITEM\\b[\\s\\S]*^RESULT\\s*[:：]",
+   "dates": [
+    "檢體日期",
+    "檢查日期"
+   ],
+   "title": "",
+   "titleInline": false,
+   "keep": [],
+   "sections": [
+    {
+     "from": "^ITEM\\b",
+     "to": "^(?:REMARKS?|REFERENCE|備註|參考值)"
+    }
+   ],
+   "keepIfMissing": "",
+   "findings": ""
+  },
+  {
+   "id": "pathology",
+   "name": "病理",
+   "enabled": true,
+   "match": "病理報告|病理編號|^The specimens? submitted|^MICROSCOPIC",
+   "dates": [
+    "發行日期",
+    "報告日期"
+   ],
+   "title": "",
+   "titleInline": false,
+   "keep": [
+    "\\b[yr]{0,2}pT(?:[0-4x]|is)[a-d]?[^a-z]*N[0-3x]"
+   ],
+   "sections": [
+    {
+     "from": "",
+     "to": "specimens? submitted|^MICROSCOPIC|^GROSS|^All for section"
+    },
+    {
+     "from": "^\\W*(?:ADDENDUM|補充報告|修正報告)",
+     "to": ""
+    }
+   ],
+   "keepIfMissing": "Gleason",
+   "findings": "strong"
+  },
+  {
+   "id": "imaging",
+   "name": "影像（MRI／CT 等）",
+   "enabled": true,
+   "match": "^\\W*(?:IMP|IMPRESSION|CONCLUSION)\\b|放射線檢查診斷",
+   "dates": [
+    "報告日期",
+    "檢查日期"
+   ],
+   "title": "^(?=.*(?:M\\.?R\\.?I|\\bC\\.?T\\b|\\bPET\\b|SONO|ULTRASO|X-?RAY|\\bCHEST\\b|\\bKUB\\b))(?:PROCEDURE\\s*[:：]\\s*(?:\\d+\\s+)?)?(.+?)(?:\\s+MEDIUM)?(?:\\s*[一-鿿].*)?$",
+   "titleInline": false,
+   "keep": [
+    "\\bSe(?:r|ries)?\\b[^)\\n]{0,20}\\bIm(?:g|ages?)?\\b|\\bImg?\\s*[:#]\\s*\\d",
+    "\\b[cpyr]{1,2}T(?:[0-4x]|is)[a-d]?[^a-z]*N[0-3x]"
+   ],
+   "sections": [
+    {
+     "from": "^\\W*(?:IMP|IMPRESSION|CONCLUSION)\\b",
+     "to": "The follow(?:ing)? appendix|Imaging Modality|[□■]"
+    },
+    {
+     "from": "^\\W*(?:ADDENDUM|補充報告|修正報告)",
+     "to": ""
+    }
+   ],
+   "keepIfMissing": "",
+   "findings": "keep"
+  }
+ ]
+}

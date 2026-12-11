@@ -650,6 +650,8 @@
       el('p', {}, el('b', { text: 'ICD　' }), (c.icd9 || '—') + ' / ' + (c.icd10 || '—')),
       el('div', { class: 'row-actions' }, ...boostOption(c),
         el('button', { type: 'button', class: 'btn btn-sm btn-primary', 'data-apply': 'plan', text: '帶入 Plan、Indication 與 ICD', onclick: () => applyCode(c, true, chosenRegimen(c)) }),
+        el('button', { type: 'button', class: 'btn btn-sm', 'data-apply': 'plan-icd', text: '只帶入 Plan 與 ICD', title: 'Indication 不改，仍依 Intent 寫成 curative／palliative RT',
+          onclick: () => applyCode(c, true, chosenRegimen(c), false) }),
         el('button', { type: 'button', class: 'btn btn-sm', 'data-apply': 'icd', text: '只帶入 ICD', onclick: () => applyCode(c, false) }),
         el('button', { type: 'button', class: 'btn btn-sm', text: '開啟 NCCN' + (c.link ? '' : '（總目錄）') + ' ↗', title: '用瀏覽器開啟 nccn.org，需自行登入；不會送出病人資料',
           onclick: () => platform.openNccn(c.link || RtCodes.NCCN_INDEX).catch((e) => toast(e.message)) })),
@@ -688,7 +690,7 @@
     return sp && !withBoost ? sp.base : r;
   }
 
-  function applyCode(c, withPlan, regimen) {
+  function applyCode(c, withPlan, regimen, withIndication = true) {
     if (withPlan) {
       const plan = regimen || RtCodes.regimens(c.plan).join('\n');
       const old = (inputs.plan || '').trim();
@@ -698,15 +700,15 @@
       $('textarea[data-id=plan]').value = plan;
       scheduleLLM('plan');
       // Indication 改用代碼的內容；沒帶入代碼時依 Intent 自動產生「curative／palliative RT」
-      if (c.indication && config.template.sections.some((s) => s.id === 'indication')) {
+      if (withIndication && c.indication && config.template.sections.some((s) => s.id === 'indication')) {
         inputs.indication = c.indication;
         manual.indication = true;
-      }
+      } else if (!withIndication) manual.indication = false; // 恢復依 Intent 自動產生
     }
     person.icd9 = c.icd9;
     person.icd10 = c.icd10;
     processAll();
-    toast(withPlan ? '已帶入 Plan、Indication 與 ICD，請依病人情況修改' : '已帶入 ICD');
+    toast(withPlan ? (withIndication ? '已帶入 Plan、Indication 與 ICD' : '已帶入 Plan 與 ICD') + '，請依病人情況修改' : '已帶入 ICD');
   }
 
   // ------------------------------------------------------------------
@@ -1128,6 +1130,7 @@
           el('label', { text: '採用的日期' }),
           el('input', { type: 'text', value: (r.dates || []).join('、'), title: '依序尋找，用第一個找到的', oninput: (e) => { r.dates = e.target.value.split(/[、,，]/).map((x) => x.trim()).filter(Boolean); run(); } }),
           el('label', { text: '標題行' }), inp(r, 'title'),
+          el('label', { text: '固定標題', title: '報告裡沒有檢查名稱可挑時（例如勾選式表單），放在日期後面的文字' }), inp(r, 'heading'),
           el('label', { text: '' }),
           el('label', {}, el('input', { type: 'checkbox', checked: !!r.titleInline, onchange: (e) => { r.titleInline = e.target.checked; run(); } }), ' 標題與日期同一行'),
           el('label', { text: '保留段落' }),

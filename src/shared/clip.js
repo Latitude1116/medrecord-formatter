@@ -110,7 +110,7 @@
     let inAppendix = false;
     for (const l of usable) {
       if (appendix && appendix.test(l.text)) inAppendix = true;
-      if (l.keep) continue;
+      if (l.keep || l.dup) continue;
       if (inAppendix || /[□■]/.test(l.text)) { // 勾選表：只看有勾的重要項目
         const ticked = (l.text.match(/■[^□■]*/g) || []).join(' ; ');
         if (ticked && classify(ticked, words).strong) l.review = true;
@@ -137,7 +137,8 @@
     if (lines.length < 3 || (!rule && !noise.length)) return null; // 手動輸入的短句不裁
 
     const usable = lines.filter((l) => !l.noise);
-    const item = { name: rule ? rule.name : '', full: !rule, lines };
+    // heading：報告裡沒有檢查名稱可挑時（例如勾選式超音波表單），規則設定的固定標題
+    const item = { name: rule ? rule.name : '', heading: (rule && rule.heading) || '', full: !rule, lines };
     item.date = findDate(text, start, end, (rule && rule.dates && rule.dates.length ? rule.dates : null) || cfg.dates || []);
     // 沒有表頭、但第一行就是日期（例如自己整理過的內容）
     const lead = !item.date && usable[0] && new RegExp('^\\*?\\s*(' + DATE + ')\\s*').exec(usable[0].text);
@@ -173,7 +174,17 @@
       if (tl) { tl.keep = true; tl.out = groupRanges(tl, t); tl.inline = !!rule.titleInline; }
     }
     if (item.full) for (const l of usable) l.keep = true;
-    else if (rule.findings) markFindings(rule, usable, cfg.words);
+    else {
+      // 同一份報告重複出現的行（例如病理摘要重抄一次 Lymph node status）只留第一次，其餘裁掉（仍可點回）
+      const kept = new Set();
+      for (const l of usable) {
+        if (!l.keep) continue;
+        const k = l.text.replace(/\s+/g, ' ').trim().toLowerCase();
+        if (kept.has(k) && !l.inline) { l.keep = false; l.dup = true; }
+        kept.add(k);
+      }
+      if (rule.findings) markFindings(rule, usable, cfg.words);
+    }
     return item;
   }
 
@@ -214,7 +225,7 @@
     const get = (l) => l.out.map(([s, e]) => slice(s, e)).join(' ').trim();
     const kept = item.lines.filter((l) => l.keep);
     if (!kept.length) return '';
-    const head = [item.date, ...kept.filter((l) => l.inline).map(get)].filter(Boolean).join(' ');
+    const head = [item.date, item.heading, ...kept.filter((l) => l.inline).map(get)].filter(Boolean).join(' ');
     return [head, ...kept.filter((l) => !l.inline).map(get)].filter(Boolean).join('\n');
   }
 

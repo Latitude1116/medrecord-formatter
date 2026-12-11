@@ -19,7 +19,7 @@ RT initial note 的輸入區分成兩個分頁（輸出順序不變），在預�
 各欄位：
 - **Initial presentation**：標題旁填年齡、性別（勾選男／女／其它，勾「其它」才需要填寫，填的字原樣帶入）、共病、病史。Brief History 不需輸入，會自動產生「A 70-year-old male patient with {Dx}, comorbid {共病}, and a history of {病史}」；共病或病史沒填時，那一段連同連接詞省略。
 - **Dx**：一行高。標題旁的「部位…」選單先選部位（H&N、Breast、Thorax、UGI、LGI、GU、Gyn、CNS、Heme、Skin/Sarcoma、Metastasis），再選癌別，就會帶入最常見的組織型態（例如 GU → Prostate 帶入 `prostate adenocarcinoma`），再接著打分期。已打好分期後換癌別，只會換掉開頭、保留分期。清單可在「設定 → 適應症代碼」修改。
-- **Plan**：標題旁是 Intent（c/p）與適應症參考。代碼有多種 regimen（例如攝護腺根治的 75.6Gy in 42fx、60Gy in 20fx、SBRT）時會列成單選，選一種再帶入；在「設定 → 適應症代碼」的 RT plan 每行寫一種 regimen 即可。regimen 寫成「… + boost …」（例如乳癌 40Gy in 15fx to whole breast + boost 10Gy in 5fx to tumor bed）時，帶入按鈕旁會出現「加 boost」勾選，取消勾選就只帶入全乳房的部分；simultaneous integrated boost 不拆。按「帶入 Plan、Indication 與 ICD」時，Indication 改用該代碼的內容；沒帶入代碼時，Indication 依 Intent 寫成 `curative RT` 或 `palliative RT`。清空 Plan 後，Indication 恢復依 Intent 產生。
+- **Plan**：標題旁是 Intent（c/p）與適應症參考。代碼有多種 regimen（例如攝護腺根治的 75.6Gy in 42fx、60Gy in 20fx、SBRT）時會列成單選，選一種再帶入；在「設定 → 適應症代碼」的 RT plan 每行寫一種 regimen 即可。regimen 寫成「… + boost …」（例如乳癌 40Gy in 15fx to whole breast + boost 10Gy in 5fx to tumor bed）時，帶入按鈕旁會出現「加 boost」勾選，取消勾選就只帶入全乳房的部分；simultaneous integrated boost 不拆。按「帶入 Plan、Indication 與 ICD」時，Indication 改用該代碼的內容；沒帶入代碼時，Indication 依 Intent 寫成 `curative RT` 或 `palliative RT`。清空 Plan 後，Indication 恢復依 Intent 產生。按「只帶入 Plan 與 ICD」則 Indication 不改，維持依 Intent 產生。
 - **PE**：在「病歷」分頁最下方、一行高（只看得到 ECOG），其餘預設內容仍會輸出。Plan 輸入框固定 3 行高。
 - 適應症參考點開後，依序是 regimen 選項、ICD、帶入按鈕；Indication 只顯示前 2 行，點一下看全文。
 
@@ -31,14 +31,18 @@ RT initial note 的輸入區分成兩個分頁（輸出順序不變），在預�
 
 | 報告 | 日期 | 保留 |
 |---|---|---|
-| 影像（MRI／CT 等） | 報告日期 | 檢查名稱、有 Se／Im 影像編號的病灶、IMP 到附錄為止、TNM 分期 |
+| 影像（MRI／CT、核醫淋巴攝影等） | 報告日期 | 檢查名稱、有 Se／Im 影像編號的病灶、IMP 到附錄為止、TNM 分期 |
 | 檢驗（PSA 等 RIA） | 檢體日期 | ITEM 到 RESULT |
 | Bone scan | 報告日期 | 寫明無轉移時只留結論句；否則 RESULT 全留 |
 | 病理 | 發行日期 | 診斷段（折行接回）；診斷沒寫 Gleason 時補上顯微鏡段的 Gleason；pTNM |
+| 手術病理（-ectomy、dissection、resection、excision） | 發行日期 | 診斷段；摘要表的 Histologic type／grade、Tumor size、Margins、LN、LVI、PNI、Extra-…invasion、ER／PR／HER2／Ki-67；寫出距離的 margin 句 |
+| 乳房超音波（外科勾選表單） | 報告日期 | 固定標題「Breast sono」、有填的 A–G 項、有勾 Yes 的淋巴結、Final assessment 到 Diagnosis |
 
 - Exam 每格高度固定，長報告在框內捲動；拖曳左框右下角可調整，右邊會跟著等高。按最後一格下方的「+」增加一格。
 - 中間欄的綠色行會輸出，淡色行被裁掉。**點任一行可切換**；按「不裁切」則輸出全文。
 - 只挑選、不改寫文字。找不到結論段時保留全文並提示。
+- 同一份報告重複的行（例如病理摘要重抄的 Lymph node status）只留一次。
+- 規則的「固定標題」：報告裡沒有檢查名稱可挑時（例如勾選表單），放在日期後面的文字。
 - 一格貼多份報告也會依表頭分開。手動輸入的短句（不到 3 行）不裁切。
 - 規則可在「設定 → 報告裁切」修改，並有測試區。
 - **陽性發現的保護**（純規則，不用 LLM）：沒被上表選到的行，再判斷一次。

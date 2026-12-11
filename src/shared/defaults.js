@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function (RtCodes) {
   'use strict';
 
-  const CONFIG_VERSION = 14;
+  const CONFIG_VERSION = 15;
 
   // ---- 共用片段 ----
   const CJK = String.raw`一-鿿`;
@@ -151,7 +151,7 @@
     {
       id: 'report-staff', label: '醫護人員', enabled: true, group: 0, flags: '', propagate: true,
       description: '報告表頭「開單日期」下一行、日期後面的醫師姓名',
-      pattern: String.raw`(?<=開單日期[^\n]*\n+[^\n]*[0-9]{4}/[0-9]{1,2}/[0-9]{1,2}[^\n]*[ \t　])(?:[${CJK}]{2,4}|[A-Z][a-z]+(?:-[A-Z][a-z]+)+)(?=\s|$)`,
+      pattern: String.raw`(?<=開單日期[^\n]*\n+[^\n]*[0-9]{4}/[0-9]{1,2}/[0-9]{1,2}[^\n]*[ \t　])(?:[${CJK}]{2,4}|[A-Z][a-z]+(?:-[A-Z][a-z]+)+|[A-Z][a-z]+ [A-Z][a-z]+)(?=\s|$)`,
     },
     {
       id: 'report-dr', label: '醫護人員', enabled: true, group: 1, flags: '', propagate: true,
@@ -161,7 +161,7 @@
     {
       id: 'report-license', label: '證書字號', enabled: true, group: 1, flags: 'i',
       description: '專科醫師證書字號、Licence No.',
-      pattern: String.raw`(?:專醫字第|Licen[cs]e\s*No\.?)\s*([0-9]+)`,
+      pattern: String.raw`(?:專醫字第|Licen[cs]e\s*No\.?)[^0-9\n]{0,12}?([0-9]+)`,
     },
     {
       id: 'report-path-no', label: '病理編號', enabled: true, group: 1, flags: '', propagate: true,
@@ -170,6 +170,15 @@
     },
   ];
 
+  // 0.8.7 以前的預設內容：使用者沒改過才換成新版（CONFIG_VERSION 15）
+  const OLD_V14 = {
+    imagingTitle: "^(?=.*(?:M\\.?R\\.?I|\\bC\\.?T\\b|\\bPET\\b|SONO|ULTRASO|X-?RAY|\\bCHEST\\b|\\bKUB\\b))(?:PROCEDURE\\s*[:：]\\s*(?:\\d+\\s+)?)?(.+?)(?:\\s+MEDIUM)?(?:\\s*[一-鿿].*)?$",
+    pathologyTo: "specimens? submitted|^MICROSCOPIC|^GROSS|^All for section",
+    boiler: "^\\W*(?:Indications?|Comparison|Clinical (?:history|information|data)|Techniques?|Protocol|PROCEDURE)\\b|^(?:RESULT|FINDINGS?|DESCRIPTION|REPORT)\\s*[:：]?\\s*$|\\b(?:shows?|reveals?|demonstrates?)\\s*[:：]\\s*$",
+    staff: "(?<=開單日期[^\\n]*\\n+[^\\n]*[0-9]{4}/[0-9]{1,2}/[0-9]{1,2}[^\\n]*[ \\t　])(?:[一-鿿]{2,4}|[A-Z][a-z]+(?:-[A-Z][a-z]+)+)(?=\\s|$)",
+    license: "(?:專醫字第|Licen[cs]e\\s*No\\.?)\\s*([0-9]+)",
+  };
+
   const NAME_RULES_V9 = ['name-full-title', 'name-after-title', 'name-relation', 'name-spaced', 'name-english-label'];
 
   // ---- 檢查報告裁切規則（依 templates/Pca_case 的取捨方式） ----
@@ -177,6 +186,15 @@
   const ADDENDUM = { from: String.raw`^\W*(?:ADDENDUM|補充報告|修正報告)`, to: '' };
   // findings：沒被規則選到的行怎麼處理
   //   keep = 明確陽性自動保留、不確定的標黃；flag = 除了明確陰性都標黃；strong = 只有重要字眼才標黃；空白 = 不檢查
+  // 病理：診斷段到哪裡結束（大體描述、顯微描述、摘要表開始）
+  const PATH_DX_END = String.raw`specimens? submitted|^\W*The specimens?\b[^.\n]*\bsubmitted|^\W*(?:SUMMARY OF GROSS|MICROSCOPIC|GROSS)|^All for section`;
+  // 病理摘要表（synoptic）裡放療會用到的項目：要有填值才留；另留寫出距離的 margin 句
+  const PATH_SYNOPTIC = [
+    String.raw`^\W*(?:Histologic (?:type|grade)|Tumou?r size|(?:Surgical |Closest )?margins?(?: status)?|Lymph ?nodes?|Lymphovascular invasion|Perineural invasion|Extra[\w-]*(?: [\w-]+){0,3} (?:invasion|extension)|Depth of invasion|Estrogen receptor|Progesterone receptor|ER|PR|HER-?2(?:/neu)?|Ki-?67)\b[^:：\n]*[:：][ \t]*\S`,
+    String.raw`^\W*(?:Surgical )?margins?\s*[:：]\s*$|^\W*(?:un)?involved by\b`, // 「Surgical margins:」下一行才寫結果
+    String.raw`\bmargins?\b[^.\n]*\b\d+(?:\.\d+)?\s*(?:cm|mm)\b|\b\d+(?:\.\d+)?\s*(?:cm|mm)\b[^.\n]*\bmargins?\b`,
+  ];
+
   const DEFAULT_CLIP = {
     enabled: true,
     words: {
@@ -185,7 +203,7 @@
       negative: String.raw`\b(?:no|not|nor|none|without|absent|negative|free|nil|neither)\b|無|未見|未發現|沒有`,
       normal: String.raw`\b(?:intact|normal|unremarkable|preserved|patent|clear|symmetric(?:al)?)\b|正常`,
       uncertain: String.raw`\bno\.\s*\d|\bno (?:doubt|more than|less than)|\b(?:no|not|without)\b[^,.]*\b(?:regress|respon|improv|resol|spared|chang)|\bneither\b[^,.]*\bspared|^\W*absent\b|\bfree (?:air|gas|fluid)|\b(?:cannot|can't|could not|not)\b[^,.]*\b(?:exclu|rule|ruling)|\bno\b[^,.]*\bchange|\bnot (?:only|seen (?:on|in) (?:the )?(?:prior|previous)|(?:seen|noted) (?:previously|before))|without[^,.]*\bchange|\bno longer (?:intact|normal|clear|patent)|\bnot (?:intact|normal|clear|patent|preserved|free)|possib|probab|indeterminate|equivocal|無法排除|不能排除|疑似`,
-      boiler: String.raw`^\W*(?:Indications?|Comparison|Clinical (?:history|information|data)|Techniques?|Protocol|PROCEDURE)\b|^(?:RESULT|FINDINGS?|DESCRIPTION|REPORT)\s*[:：]?\s*$|\b(?:shows?|reveals?|demonstrates?)\s*[:：]\s*$`,
+      boiler: String.raw`^\W*(?:Indications?|Comparison|Clinical (?:history|information|data)|Techniques?|Protocol|PROCEDURE)\b|^\W*It is our understanding that|\(pM\)\s*pM[bx]\b|^(?:RESULT|FINDINGS?|DESCRIPTION|REPORT)\s*[:：]?\s*$|\b(?:shows?|reveals?|demonstrates?)\s*[:：]\s*$`,
       appendix: String.raw`The follow(?:ing)? appendix|Imaging Modality`,
     },
     dates: ['檢體日期', '發行日期', '報告日期', '檢查日期'],
@@ -224,19 +242,42 @@
         keep: [], sections: [{ from: String.raw`^ITEM\b`, to: '^(?:REMARKS?|REFERENCE|備註|參考值)' }], keepIfMissing: '', findings: '',
       },
       {
+        // 手術病理（切除、廓清）：診斷段之外，另留摘要表裡放療會用到的項目與 margin 距離；切片病理照舊
+        id: 'pathology-op', name: '手術病理', enabled: true,
+        match: String.raw`(?:病理報告|病理編號)[\s\S]*\b\w*(?:ectomy|dissection|resection|excision)\b`,
+        dates: ['發行日期', '報告日期'],
+        title: '', titleInline: false,
+        keep: [String.raw`\b[yr]{0,2}pT(?:[0-4x]|is)[a-d]?[^a-z]*N[0-3x]`, ...PATH_SYNOPTIC],
+        sections: [{ from: '', to: PATH_DX_END }, ADDENDUM],
+        keepIfMissing: '', findings: 'strong',
+      },
+      {
         id: 'pathology', name: '病理', enabled: true,
         match: String.raw`病理報告|病理編號|^The specimens? submitted|^MICROSCOPIC`,
         dates: ['發行日期', '報告日期'],
         title: '', titleInline: false,
         keep: [String.raw`\b[yr]{0,2}pT(?:[0-4x]|is)[a-d]?[^a-z]*N[0-3x]`],
-        sections: [{ from: '', to: String.raw`specimens? submitted|^MICROSCOPIC|^GROSS|^All for section` }, ADDENDUM],
+        sections: [{ from: '', to: PATH_DX_END }, ADDENDUM],
         keepIfMissing: 'Gleason', findings: 'strong',
+      },
+      {
+        // 外科的乳房超音波勾選表單（A. Masses … H. Final assessment … I. Diagnosis）；表單沒有檢查名稱，用固定標題
+        id: 'breast-sono', name: '乳房超音波（勾選表單）', enabled: true,
+        match: String.raw`^\W*A\.\s*Mass(?:es)?\s*[:：][\s\S]*\bFin\w*\s+assessment`,
+        dates: ['報告日期', '檢查日期'],
+        heading: 'Breast sono', title: '', titleInline: false,
+        keep: [
+          String.raw`^\W*[A-G]\.\s*[^:：\n]+[:：][ \t]*\S`, // 有填內容的 A–G 項（例如 A. Masses : NO）
+          String.raw`\(\s*[VvXx✓√]\s*\)\s*(?:Yes|Axillary|Supraclavicular|Internal|Cervical)`, // 勾了 Yes 的淋巴結
+        ],
+        sections: [{ from: String.raw`^\W*H\.\s*Fin\w*\s+assessment`, to: String.raw`^\W*J\.\s*COMMENTS?` }],
+        keepIfMissing: '', findings: 'strong',
       },
       {
         id: 'imaging', name: '影像（MRI／CT 等）', enabled: true,
         match: String.raw`^\W*(?:IMP|IMPRESSION|CONCLUSION)\b|放射線檢查診斷`,
         dates: ['報告日期', '檢查日期'],
-        title: String.raw`^(?=.*(?:M\.?R\.?I|\bC\.?T\b|\bPET\b|SONO|ULTRASO|X-?RAY|\bCHEST\b|\bKUB\b))(?:PROCEDURE\s*[:：]\s*(?:\d+\s+)?)?(.+?)(?:\s+MEDIUM)?(?:\s*[一-鿿].*)?$`,
+        title: String.raw`^(?=.*(?:M\.?R\.?I|\bC\.?T\b|\bPET\b|SONO|ULTRASO|X-?RAY|\bCHEST\b|\bKUB\b|SCINTI|SPECT|MAMMO))(?:PROCEDURE\s*[:：]\s*(?:\d+\s+)?)?(.+?)(?:\s+MEDIUM)?(?:\s*[一-鿿].*)?$`,
         titleInline: false,
         keep: [
           String.raw`\bSe(?:r|ries)?\b[^)\n]{0,20}\bIm(?:g|ages?)?\b|\bImg?\s*[:#]\s*\d`,
@@ -560,6 +601,26 @@
     // 0.7.0 存過的裁切規則補上陽性判斷
     if (c && Array.isArray(c.rules) && saved.version < 6) {
       for (const r of c.rules) if (r.findings === undefined) r.findings = (base.clip.rules.find((x) => x.id === r.id) || {}).findings || '';
+    }
+    // 0.8.7 以前：新報告格式（核醫、乳房超音波表單、手術病理）的裁切，表頭英文姓名與證書字號的遮蔽；只換沒改過的預設
+    if ((saved.version || 1) < 15) {
+      rules = rules.map((r) => {
+        const def = base.rules.find((x) => x.id === r.id);
+        const old = { 'report-staff': OLD_V14.staff, 'report-license': OLD_V14.license }[r.id];
+        return def && old && r.pattern === old ? { ...r, pattern: def.pattern } : r;
+      });
+      if (c && Array.isArray(c.rules)) {
+        const get = (id) => c.rules.find((r) => r.id === id);
+        const baseRule = (id) => clone(base.clip.rules.find((r) => r.id === id));
+        const img = get('imaging');
+        if (img && img.title === OLD_V14.imagingTitle) img.title = baseRule('imaging').title;
+        const path = get('pathology');
+        if (path && path.sections && path.sections[0] && path.sections[0].to === OLD_V14.pathologyTo) path.sections[0].to = PATH_DX_END;
+        if (c.words && c.words.boiler === OLD_V14.boiler) c.words.boiler = base.clip.words.boiler;
+        const at = path ? c.rules.indexOf(path) : c.rules.length;
+        if (!get('pathology-op')) c.rules.splice(at, 0, baseRule('pathology-op'));
+        if (!get('breast-sono')) c.rules.splice(c.rules.indexOf(path) + 1 || c.rules.length, 0, baseRule('breast-sono'));
+      }
     }
     return {
       version: CONFIG_VERSION,

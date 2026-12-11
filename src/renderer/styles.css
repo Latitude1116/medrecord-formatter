@@ -293,3 +293,24 @@ dialog.llm-dialog::backdrop { background: rgba(0, 0, 0, .35); }
 .ind-text.clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 /* 固定行數的欄位不留下內距，才不會露出下一行的上半截 */
 .pair.by-rows textarea, .pair.by-rows .preview { padding-bottom: 0; }
+
+/* 0.8.7：欄位字體加大、標籤不用淡灰色（看得清楚） */
+:root { --muted: #4a5263; }
+@media (prefers-color-scheme: dark) { :root { --muted: #b9bfcb; } }
+.field-inline, .card-head .auto-field { color: var(--text); font-size: 14px; }
+.auto-field input { font-size: 14px; }
+.col-heads { color: var(--text); font-size: 13px; }
+.code-panel, .code-row select, .dx-picker, #codeDetail .code-detail { font-size: 13px; }
+.code-label { color: var(--text); }
+.roster-fields { font-size: 13px; }
+.roster-fields label span { color: var(--text); }
+::placeholder { color: color-mix(in srgb, var(--text) 50%, transparent); opacity: 1; }
+
+/* 勾選欄位（性別：男／女／其它） */
+.choice-field { gap: 8px; }
+.choice-field .choice { display: inline-flex; align-items: center; gap: 3px; cursor: pointer; }
+.choice-field .choice input { margin: 0; width: 15px; height: 15px; }
+.auto-field input.other-text { width: 90px; }
+
+/* 適應症參考：是否加 boost */
+.boost-opt { display: inline-flex; align-items: center; gap: 5px; margin-right: 6px; cursor: pointer; font-weight: 600; }

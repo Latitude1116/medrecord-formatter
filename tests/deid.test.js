@@ -186,7 +186,9 @@ test('小欄位：性別與 Indication 代碼', () => {
   assert.strictEqual(auto('history', { age: '80', sex: 'm' }, { dx: 'Prostate cancer' }), 'A 80-year-old male patient with Prostate cancer');
   assert.strictEqual(auto('history', { age: '80', sex: 'F' }, { dx: 'X' }), 'A 80-year-old female patient with X');
   assert.strictEqual(auto('history', { age: '80' }, { dx: 'X' }), 'A 80-year-old patient with X');
-  assert.strictEqual(auto('history', { age: '80', sex: 'z' }, { dx: 'X' }), 'A 80-year-old patient with X');
+  // 性別勾「其它」時填的字原樣帶入；沒有「其它」的代碼欄位，打錯就省略
+  assert.strictEqual(auto('history', { age: '80', sex: 'transgender' }, { dx: 'X' }), 'A 80-year-old transgender patient with X');
+  assert.strictEqual(auto('indication', { intent: 'z' }), '');
   // 共病、病史沒填就連接詞一起省略
   assert.strictEqual(auto('history', { age: '70', sex: 'm', comorbid: 'HTN, DM', pmh: 'TURP' }, { dx: 'X' }), 'A 70-year-old male patient with X, comorbid HTN, DM, and a history of TURP');
   assert.strictEqual(auto('history', { age: '70', pmh: 'TURP' }, { dx: 'X' }), 'A 70-year-old patient with X, and a history of TURP');
@@ -293,4 +295,29 @@ test('0.8.5 的 RT 範本升級：Exam 移到獨立分頁、Plan 固定 3 行；
   const up = Defaults.mergeConfig(mine).template.sections;
   assert.strictEqual(up.find((s) => s.id === 'exam').tab, '');
   assert.strictEqual(up.find((s) => s.id === 'pe').tab, '其他');
+});
+
+test('0.8.6 的性別欄位升級成勾選（男／女／其它）；改過標籤的不動', () => {
+  const cur = Defaults.defaultConfig();
+  const old = JSON.parse(JSON.stringify(cur));
+  old.version = 13;
+  old.template.fields.sex = { label: '性別 m/f', map: { m: 'male', f: 'female' }, optional: true };
+  assert.deepStrictEqual(Defaults.mergeConfig(old).template, cur.template);
+  const mine = JSON.parse(JSON.stringify(old));
+  mine.template.fields.sex.label = 'Sex';
+  const up = Defaults.mergeConfig(mine).template.fields.sex;
+  assert.strictEqual(up.label, 'Sex');
+  assert.strictEqual(up.choices, undefined);
+});
+
+test('regimen 的序列 boost 可選擇不帶入（SIB 不拆）', () => {
+  const RtCodes = require('../src/shared/codes.js');
+  const plans = (code) => RtCodes.regimens(RtCodes.DEFAULT_CODES.find((c) => c.code === code).plan);
+  assert.deepStrictEqual(RtCodes.splitBoost(plans('br40')[0]), { base: '40Gy in 15fx to whole breast', boost: 'boost 10Gy in 5fx to tumor bed' });
+  assert.deepStrictEqual(RtCodes.splitBoost(plans('br50')[0]), { base: '50Gy in 25fx to whole breast', boost: 'boost 10Gy in 5fx to tumor bed' });
+  assert.strictEqual(RtCodes.splitBoost(plans('br40')[1]), null);
+  assert.strictEqual(RtCodes.splitBoost(plans('br40')[2]), null); // simultaneous integrated boost
+  // 目前只有乳癌用「+ boost」寫法
+  const withBoost = RtCodes.DEFAULT_CODES.filter((c) => RtCodes.regimens(c.plan).some((r) => RtCodes.splitBoost(r))).map((c) => c.code);
+  assert.deepStrictEqual(withBoost, ['br40', 'br50']);
 });

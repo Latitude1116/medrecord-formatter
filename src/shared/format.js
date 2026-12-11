@@ -43,7 +43,8 @@
     if (!v || !def || !def.map) return v;
     const key = v.toLowerCase();
     if (Object.prototype.hasOwnProperty.call(def.map, key)) return def.map[key];
-    return Object.values(def.map).find((x) => x.toLowerCase() === key) || '';
+    // other：勾選「其它」時填的文字原樣使用（例如性別）
+    return Object.values(def.map).find((x) => x.toLowerCase() === key) || (def.other ? v : '');
   }
 
   /**

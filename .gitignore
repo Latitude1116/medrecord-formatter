@@ -12,3 +12,7 @@ templates/Pca_case/
 *.xls
 CLAUDE.md
 .claude/
+
+# 使用者放的真實報告（含個資），不可上傳
+templates/New/
+templates/Archive/

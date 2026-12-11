@@ -785,6 +785,11 @@
 
   /** Plan 的各種 regimen（每行一種） */
   const regimens = (plan) => String(plan || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+  /** 序列 boost 寫成「… + boost …」時可選擇不加（例如乳癌）；沒有這種寫法回傳 null。SIB 不算（不能拆） */
+  function splitBoost(regimen) {
+    const m = /^(.+?)\s*\+\s*(boost\b.+)$/i.exec(String(regimen || '').trim());
+    return m ? { base: m[1], boost: m[2] } : null;
+  }
 
-  return { regimens, DEFAULT_CODES, NCCN_INDEX, parseStage, matchStage, suggest, icdWarning, isNccnUrl, upgradeCodes };
+  return { regimens, splitBoost, DEFAULT_CODES, NCCN_INDEX, parseStage, matchStage, suggest, icdWarning, isNccnUrl, upgradeCodes };
 });

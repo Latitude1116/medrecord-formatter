@@ -136,6 +136,7 @@
   let config;
   let inputs = {}; // sectionId -> 原始文字
   let autoInputs = {}; // 自動文句的變數，例如 { age: '80' }
+  let otherOpen = {}; // 勾選欄位的「其它」是否勾著（例如性別）
   let boxCount = {}; // 多格欄位（Exam）目前的格數
   let manual = {}; // sectionId -> 使用者已自行修改，不再自動產生
   const filledDefaults = {}; // sectionId -> 目前填入的範本預設內容
@@ -150,6 +151,7 @@
   let visitDate = ''; // 每位病人各自填，換下一位時清空
   let pickedCode = ''; // 適應症參考中展開的代碼
   let pickedRegimen = 0; // 該代碼有多種 regimen 時選的是第幾種
+  let withBoost = true; // regimen 有「+ boost …」時是否帶入 boost
   let indOpen = false; // 適應症參考的 Indication 是否展開全文
   let inputTab = ''; // 輸入區目前的分頁；空白 = 主分頁「病歷」
   let sessionTerms = []; // 本次額外遮蔽 [{text,label}]
@@ -198,6 +200,7 @@
     const ids = config.template.sections.map((s) => s.id);
     const nodes = NoteFormat.autoVars(sec.auto).filter((v) => !ids.includes(v)).map((v) => {
       const def = config.template.fields[v] || { label: v === 'age' ? '年齡' : v };
+      if (def.choices) return choiceField(sec, v, def);
       const input = el('input', {
         type: 'text', 'data-var': v, autocomplete: 'off', spellcheck: 'false', value: autoInputs[v] || '',
         class: def.map ? 'code' : def.wide ? 'wide' : '',
@@ -220,6 +223,52 @@
     });
     if (nodes.length && !sec.attachTo) nodes.push(el('span', { class: 'auto-hint', 'data-hint': sec.id }));
     return nodes;
+  }
+
+  /** 用勾選的小欄位（例如性別：男／女／其它）；一次只能勾一個，再點一次取消；只有「其它」要填字 */
+  function choiceField(sec, v, def) {
+    const cur = String(autoInputs[v] || '').trim();
+    const keys = Object.keys(def.choices);
+    if (cur && !keys.includes(cur.toLowerCase())) otherOpen[v] = true;
+    const boxes = [];
+    const text = el('input', {
+      type: 'text', 'data-var': v, class: 'other-text', autocomplete: 'off', spellcheck: 'false',
+      placeholder: '請填寫', 'aria-label': def.label + '（' + def.other + '）', value: otherOpen[v] ? cur : '',
+    });
+    text.hidden = !otherOpen[v];
+    const set = (value) => {
+      autoInputs[v] = value;
+      processAll();
+      if (!sec.attachTo) scheduleLLM(sec.id);
+    };
+    const sync = () => {
+      const now = String(autoInputs[v] || '').trim().toLowerCase();
+      for (const b of boxes) b.checked = b.value === '\u0000other' ? !!otherOpen[v] : !otherOpen[v] && b.value === now;
+      text.hidden = !otherOpen[v];
+    };
+    const box = (value, label) => {
+      const b = el('input', { type: 'checkbox', value, 'data-choice': v });
+      b.addEventListener('change', () => {
+        if (value === '\u0000other') {
+          otherOpen[v] = b.checked;
+          set(b.checked ? text.value : '');
+          sync();
+          if (b.checked) text.focus();
+        } else {
+          otherOpen[v] = false;
+          text.value = '';
+          set(b.checked ? value : '');
+          sync();
+        }
+      });
+      boxes.push(b);
+      return el('label', { class: 'choice' }, b, label);
+    };
+    text.addEventListener('input', () => set(text.value));
+    const nodes = keys.map((k) => box(k, def.choices[k]));
+    if (def.other) nodes.push(box('\u0000other', def.other), text);
+    sync();
+    return el('span', { class: 'field-inline auto-field choice-field', role: 'group', 'aria-label': def.label }, el('span', { text: def.label }), ...nodes);
   }
 
   /** 一組「原始｜去識別化」輸入框 */
@@ -584,10 +633,10 @@
       return el('button', {
         type: 'button', class: 'code-chip' + (off ? ' off' : '') + (pickedCode === x.code.code ? ' active' : ''), 'data-code': x.code.code,
         title: off || (x.stageOk ? '期別符合' : '期別未設條件或讀不到，請自行判斷'), text: (x.stageOk && !off ? '✓ ' : '') + x.code.name + (off ? '（' + off + '）' : ''),
-        onclick: () => { pickedCode = pickedCode === x.code.code ? '' : x.code.code; pickedRegimen = 0; indOpen = false; renderCodes(); },
+        onclick: () => { pickedCode = pickedCode === x.code.code ? '' : x.code.code; pickedRegimen = 0; withBoost = true; indOpen = false; renderCodes(); },
       });
     };
-    const all = el('select', { title: '從全部代碼選', onchange: (e) => { pickedCode = e.target.value; pickedRegimen = 0; indOpen = false; renderCodes(); } },
+    const all = el('select', { title: '從全部代碼選', onchange: (e) => { pickedCode = e.target.value; pickedRegimen = 0; withBoost = true; indOpen = false; renderCodes(); } },
       el('option', { value: '', text: '全部代碼…' }), ...config.codes.map((c) => el('option', { value: c.code, text: c.code + '｜' + c.name })));
     const c = config.codes.find((x) => x.code === pickedCode);
     all.value = c ? c.code : '';
@@ -599,8 +648,8 @@
     const detail = c ? el('div', { class: 'code-detail' },
       planChoice(c),
       el('p', {}, el('b', { text: 'ICD　' }), (c.icd9 || '—') + ' / ' + (c.icd10 || '—')),
-      el('div', { class: 'row-actions' },
-        el('button', { type: 'button', class: 'btn btn-sm btn-primary', 'data-apply': 'plan', text: '帶入 Plan、Indication 與 ICD', onclick: () => applyCode(c, true, RtCodes.regimens(c.plan)[pickedRegimen]) }),
+      el('div', { class: 'row-actions' }, ...boostOption(c),
+        el('button', { type: 'button', class: 'btn btn-sm btn-primary', 'data-apply': 'plan', text: '帶入 Plan、Indication 與 ICD', onclick: () => applyCode(c, true, chosenRegimen(c)) }),
         el('button', { type: 'button', class: 'btn btn-sm', 'data-apply': 'icd', text: '只帶入 ICD', onclick: () => applyCode(c, false) }),
         el('button', { type: 'button', class: 'btn btn-sm', text: '開啟 NCCN' + (c.link ? '' : '（總目錄）') + ' ↗', title: '用瀏覽器開啟 nccn.org，需自行登入；不會送出病人資料',
           onclick: () => platform.openNccn(c.link || RtCodes.NCCN_INDEX).catch((e) => toast(e.message)) })),
@@ -613,13 +662,30 @@
   /** RT plan：只有一種 regimen 直接顯示；多種時列成單選，帶入選到的那一種 */
   function planChoice(c) {
     const list = RtCodes.regimens(c.plan);
-    if (list.length < 2) return el('p', {}, el('b', { text: 'RT plan　' }), list[0] || '');
     if (pickedRegimen >= list.length) pickedRegimen = 0;
+    if (list.length < 2) return el('p', {}, el('b', { text: 'RT plan　' }), list[0] || '');
     return el('div', { class: 'regimens', role: 'radiogroup', 'aria-label': 'RT plan' },
       el('b', { text: 'RT plan（' + list.length + ' 種，選一種帶入）' }),
       ...list.map((r, i) => el('label', { class: 'regimen' + (i === pickedRegimen ? ' active' : '') },
         el('input', { type: 'radio', name: 'regimen', value: String(i), checked: i === pickedRegimen, onchange: () => { pickedRegimen = i; renderCodes(); } }),
         el('span', { text: r }))));
+  }
+
+  /** 選到的 regimen 有「+ boost …」時，在帶入按鈕旁勾選要不要 boost（放在固定的按鈕列，不會被捲走） */
+  function boostOption(c) {
+    const sel = RtCodes.splitBoost(RtCodes.regimens(c.plan)[pickedRegimen]);
+    if (!sel) return [];
+    return [el('label', { class: 'boost-opt', title: 'boost 依年齡、grade、margin 決定，不是每位都需要' },
+      el('input', { type: 'checkbox', 'data-boost': '', checked: withBoost, onchange: (e) => { withBoost = e.target.checked; renderCodes(); } }),
+      '加 boost（' + sel.boost.replace(/^boost\s*/i, '') + '）')];
+  }
+
+  /** 要帶入的 regimen：多種時是選到的那一種；有 boost 而沒勾時去掉 boost */
+  function chosenRegimen(c) {
+    const list = RtCodes.regimens(c.plan);
+    const r = list[pickedRegimen] || '';
+    const sp = RtCodes.splitBoost(r);
+    return sp && !withBoost ? sp.base : r;
   }
 
   function applyCode(c, withPlan, regimen) {
@@ -729,7 +795,8 @@
     const s = clone(x.snap);
     for (const k in llmSeq) llmSeq[k]++;
     ({ inputs, autoInputs, boxCount, manual, clipPicks, clipOff, llmTerms, sessionTerms, person, visitDate } = s);
-    results = {}; clipped = {}; pickedCode = ''; pickedRegimen = 0;
+    otherOpen = {};
+    results = {}; clipped = {}; pickedCode = ''; pickedRegimen = 0; withBoost = true;
     renderSessionTerms();
     buildSections();
     toast('已載入，修改後請再按一次「加入名單」更新');
@@ -763,7 +830,8 @@
 
   function clearPatient() {
     inputs = {}; autoInputs = {}; boxCount = {}; manual = {}; results = {}; clipped = {}; clipPicks = {}; clipOff = {}; llmTerms = {}; sessionTerms = [];
-    person = {}; pickedCode = ''; pickedRegimen = 0; visitDate = '';
+    person = {}; pickedCode = ''; pickedRegimen = 0; withBoost = true; visitDate = '';
+    otherOpen = {};
     for (const k in llmSeq) llmSeq[k]++;
     renderSessionTerms();
     buildSections();

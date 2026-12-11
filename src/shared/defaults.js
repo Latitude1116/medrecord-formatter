@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function (RtCodes) {
   'use strict';
 
-  const CONFIG_VERSION = 13;
+  const CONFIG_VERSION = 14;
 
   // ---- 共用片段 ----
   const CJK = String.raw`一-鿿`;
@@ -262,7 +262,8 @@
   // 標題旁的小欄位；map = 代碼對照，optional = 沒填就省略（不顯示 ___）
   const DEFAULT_FIELDS = {
     age: { label: '年齡' },
-    sex: { label: '性別 m/f', map: { m: 'male', f: 'female' }, optional: true },
+    // choices = 用勾選的選項（值 → 畫面上的字）；other = 「其它」選項，勾了才填文字，填的字原樣帶入
+    sex: { label: '性別', map: { m: 'male', f: 'female' }, choices: { m: '男', f: '女' }, other: '其它', optional: true },
     comorbid: { label: '共病', optional: true, wide: true },
     pmh: { label: '病史', optional: true, wide: true },
     intent: { label: 'Intent c/p', map: { c: 'curative', p: 'palliative' }, optional: true },
@@ -438,6 +439,10 @@
       if (f.map && typeof f.map === 'object') {
         fields[k].map = Object.fromEntries(Object.entries(f.map).map(([a, b]) => [a.toLowerCase(), String(b)]));
       }
+      if (f.choices && typeof f.choices === 'object') {
+        fields[k].choices = Object.fromEntries(Object.entries(f.choices).map(([a, b]) => [a.toLowerCase(), String(b)]));
+      }
+      if (f.other) fields[k].other = String(f.other);
     }
     return {
       name: String(t.name || '未命名範本'),
@@ -540,6 +545,11 @@
     if ((saved.version || 1) < 13 && template.name === 'RT initial note') {
       const plan = template.sections.find((s) => s.id === 'plan');
       if (plan && !plan.rows && !plan.multi) plan.rows = 3; // Plan 固定 3 行高，主分頁不用捲動
+    }
+    // 0.8.6 以前：性別改成勾選 男／女／其它（使用者改過的不動）
+    if ((saved.version || 1) < 14 && template.fields.sex && template.fields.sex.label === '性別 m/f' && !template.fields.sex.choices) {
+      const sex = template.fields.sex;
+      Object.assign(sex, { label: DEFAULT_FIELDS.sex.label, choices: clone(DEFAULT_FIELDS.sex.choices), other: DEFAULT_FIELDS.sex.other });
     }
     let codes = Array.isArray(saved.codes) ? saved.codes.filter((x) => x && x.code) : base.codes;
     // 0.8.x 以前：代碼表更新（2026-12），沒改過的代碼換新、補上新代碼

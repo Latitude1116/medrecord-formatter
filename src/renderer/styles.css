@@ -353,7 +353,8 @@ body.presenting > :not(#present):not(#toast):not(dialog):not(script) { display: 
 .pv-row.top .pv-text { font-weight: 500; }
 .pv-row.bottom .pv-text { line-height: 1.5; }
 .pv-exam { flex: 1; min-height: 0; overflow: hidden; margin: 14px 28px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5;
-  column-count: 2; column-gap: 40px; column-rule: 1px solid var(--border); column-fill: auto; }
+  column-count: 2; column-gap: 40px; column-rule: 1px solid var(--border); column-fill: balance; }
+.pv-exam-item { margin: 0 0 .7em; padding-left: 12px; border-left: 3px solid var(--border); break-inside: avoid; }
 .fit.overflow { overflow: auto; }
 .pv-exam.overflow { column-count: 1; }
 .pv-foot { display: flex; justify-content: center; align-items: center; gap: 20px; padding: 10px; border-top: 1px solid var(--border); }

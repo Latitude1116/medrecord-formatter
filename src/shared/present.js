@@ -90,14 +90,35 @@
       presentation: [s.presentation, extras].filter(Boolean).join('\n'),
       pe: s.pe,
       exam: s.exam,
+      exams: examItems(s.exam),
       // 切不出段落（例如手動改過標題）就顯示整段 Summary，不漏內容
       raw: s.ok ? '' : String(p.summary || '').trim(),
       palliative: !!p.palliative,
     };
   }
 
+  /**
+   * Exam 段落切成一份一份的報告。名單裡常整段接在同一行：
+   *  - 「* Breast echo …(2026/3/19) * Chest CT …」或「*2026/3/19 MRI: …」：在前面是開頭或空白的 * 斷開（4*3 cm 不算）
+   *  - 沒有 *、整行以日期開頭（「2026/3/19 CT: … 2026/3/25 Path: …」）：在「空白＋日期＋空白」前斷開
+   * 已經分行的（新版範本每份一行）照原本的行。只切不改字。
+   */
+  const DATE = '\\d{4}\\/\\d{1,2}\\/\\d{1,2}(?![\\d/])';
+  const DATE_START = new RegExp('^\\s*' + DATE);
+  const DATE_SPLIT = new RegExp('\\s+(?=' + DATE + '\\s)');
+  function examItems(text) {
+    const out = [];
+    for (const line of String(text || '').split('\n')) {
+      if (!line.trim()) continue;
+      let parts = line.split(/(?:^|\s)\*(?=\s*\S)/);
+      if (parts.length === 1 && DATE_START.test(line)) parts = line.split(DATE_SPLIT);
+      out.push(...parts.map((x) => x.trim()).filter(Boolean));
+    }
+    return out;
+  }
+
   /** 名單抽屜裡顯示的一行簡短診斷 */
   const shortDx = (dx) => String(dx || '').split('\n').map((x) => x.trim()).find(Boolean) || '';
 
-  return { maskName, parseSummary, historyExtras, view, shortDx };
+  return { maskName, parseSummary, historyExtras, examItems, view, shortDx };
 });

@@ -86,3 +86,15 @@ test('網頁版讀取：瀏覽器內建解壓縮結果相同', async () => {
   const r = await Core.readPatients(new Uint8Array(a.buffer), Core.streamCodec);
   assert.strictEqual(r.patients[0].name, '王小明');
 });
+
+test('Exam 切成一份一份：行內 * 項目、*緊接日期、以日期開頭的連續報告；4*3 cm 不切', () => {
+  assert.deepStrictEqual(Present.examItems('* Breast echo: mass 4*3 cm (2026/3/19) * Chest CT: no meta. (2026/3/26)'),
+    ['Breast echo: mass 4*3 cm (2026/3/19)', 'Chest CT: no meta. (2026/3/26)']);
+  assert.deepStrictEqual(Present.examItems('*2026/3/1 MRI: x. *2026/3/5 Bone scan: y'), ['2026/3/1 MRI: x.', '2026/3/5 Bone scan: y']);
+  assert.deepStrictEqual(Present.examItems('Image: *2026/3/1 CT: x'), ['Image:', '2026/3/1 CT: x']);
+  assert.deepStrictEqual(Present.examItems('2026/3/19 CT: mass (comparing 2025/1/2). 2026/3/25 Path: IDC 2026/4/1 PET: no meta'),
+    ['2026/3/19 CT: mass (comparing 2025/1/2).', '2026/3/25 Path: IDC', '2026/4/1 PET: no meta']);
+  assert.deepStrictEqual(Present.examItems('- 2026/11/03 CT chest: ok\n- 2026/11/14 Path: IDC'), ['- 2026/11/03 CT chest: ok', '- 2026/11/14 Path: IDC']);
+  assert.deepStrictEqual(Present.examItems('No exam yet'), ['No exam yet']);
+  assert.deepStrictEqual(Present.examItems(''), []);
+});

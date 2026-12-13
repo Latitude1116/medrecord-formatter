@@ -125,7 +125,8 @@
           : el('div', { class: 'pv-row bottom' }, box('presentation', '病史 Initial presentation', v.presentation), box('pe', 'PE', v.pe, 'right')));
     } else {
       const [max, min] = SIZES.exam;
-      body = el('div', { class: 'pv-exam fit', 'data-max': max, 'data-min': min, text: v.exam || (v.raw ? v.raw : '（這位病人的 Summary 沒有 Exam 段落）') });
+      const items = v.exams.length ? v.exams : [v.raw || '（這位病人的 Summary 沒有 Exam 段落）'];
+      body = el('div', { class: 'pv-exam fit', 'data-max': max, 'data-min': min }, ...items.map((t) => el('p', { class: 'pv-exam-item', text: t })));
     }
     const foot = el('footer', { class: 'pv-foot' },
       el('button', { type: 'button', class: 'btn', text: '‹ 上一位', onclick: () => go(at - 1), disabled: order.length < 2 }),

@@ -69,7 +69,7 @@ RT initial note 的輸入區分成兩個分頁（輸出順序不變），在預�
 工具列按「**展示名單**」→「**開啟名單 Excel…**」（或把檔案拖進畫面），一次展示一位病人。
 
 - 上方一行：姓名（部分遮蔽：王○明；兩個字為王○；四個字以上只留頭尾，如歐○○玲）、性別、年齡、完整病歷號、日期、VS、整理者、Intent（根治／緩和）。
-- 「概要」：上排 Dx、Plan 大字；下排病史（Initial presentation，加上 Brief History 裡的共病與過去病史）與 PE。「Exam」分頁：Summary 的 Exam 段落，分兩欄。
+- 「概要」：上排 Dx、Plan 大字；下排病史（Initial presentation，加上 Brief History 裡的共病與過去病史）與 PE。「Exam」分頁：Summary 的 Exam 段落，一份報告一段、分兩欄。名單裡整段接在同一行的報告會自動分開：在「*」前（前面是空白或開頭；「4*3 cm」不算）分開，沒有「*」而以日期開頭的則在每個「日期＋空白」前分開；只分段，不改任何字。
 - 換人：兩側箭頭、底部按鈕，或鍵盤 ←／→（PageUp／PageDown）、Home／End；⌘1／⌘2（Ctrl）切換概要／Exam。
 - 「☰ 名單」：左側抽屜，分根治與 Palliation（依 Excel 的 Palliation 分隔列或 Intent），可搜尋姓名、病歷號、診斷。
 - 畫面不捲動：每一格大小固定，字放不下時只縮那一格（Dx／Plan 34→24px，一定比姓名大；病史／PE 19→14px；Exam 18→13px）。Dx／Plan 縮到 24px 仍放不下時，才把下方病史／PE 的高度（必要時再加 Plan 的寬度）讓給 Dx；仍放不下的格子才在格內捲動。

@@ -11,7 +11,9 @@
   'use strict';
 
   const FIRST = 3; // 資料從第 3 列開始
-  const HEADERS = { date: '日期', mrn: '病歷號碼', name: '姓名', vs: 'VS', icd9: 'ICD9', icd10: 'ICD10', age: 'Age', prm: 'PRM', summary: 'Summary', dx: '診斷', plan: 'Plan', intent: 'Intent', by: '整理' };
+  const HEADERS = { date: '日期', mrn: '病歷號碼', name: '姓名', vs: 'VS', icd9: 'ICD9', icd10: 'ICD10', age: 'Age', prm: 'PRM', summary: 'Summary', dx: '診斷', plan: 'Plan', intent: 'Intent', by: '整理', sex: '性別' };
+  // 0.9.0 才加的欄位：舊名單沒有也能讀；匯出時自動補在第一個空欄
+  const OPTIONAL = ['sex'];
   const enc = (s) => new TextEncoder().encode(s);
   const dec = (b) => new TextDecoder('utf-8').decode(b);
 
@@ -154,7 +156,7 @@
       const cols = {};
       for (const [k, title] of Object.entries(HEADERS)) for (const [col, c] of head.cells) if (value(c).trim() === title) cols[k] = col;
       if (!cols.mrn || !cols.summary) continue;
-      const lost = Object.keys(HEADERS).filter((k) => !cols[k]);
+      const lost = Object.keys(HEADERS).filter((k) => !cols[k] && !OPTIONAL.includes(k));
       if (lost.length) throw new Error('名單工作表缺少欄位：' + lost.map((k) => HEADERS[k]).join('、'));
       unshare(rows);
       const hasData = (r) => !!r && Object.values(cols).some((col) => value(r.cells.get(col)).trim());
@@ -198,7 +200,8 @@
     const put = (k, v) => {
       v = String(v == null ? '' : v).trim();
       const col = b.cols[k];
-      const s = attr((cells.get(col) || { attrs: '' }).attrs, 's');
+      if (!col) return;
+      const s = attr((cells.get(col) || cells.get(b.cols.by) || { attrs: '' }).attrs, 's');
       const base = 'r="' + col + model.n + '"' + (s ? ' s="' + s + '"' : '');
       const num = k === 'date' ? serial(v) : ['mrn', 'icd9', 'age'].includes(k) && isNum(v) ? v : null;
       if (v.length > 32767) throw new Error('「' + HEADERS[k] + '」超過 Excel 單格上限（32767 字）');
@@ -208,6 +211,59 @@
     };
     for (const k of Object.keys(HEADERS)) put(k, p[k]);
     return { n: model.n, attrs: model.attrs.replace(/\s*thick(?:Bot|Top)="1"/g, ''), cells };
+  }
+
+  const colName = (n) => { let s = ''; for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; };
+
+  /** 舊名單缺少的選用欄位（例如性別）：標題補在標題列右邊第一個整欄空白的欄，格式照「整理」欄 */
+  function addMissingColumns(b) {
+    const head = b.rows.get(FIRST - 1);
+    const used = new Set([...b.rows.values()].flatMap((r) => [...r.cells].filter(([, c]) => c.body).map(([col]) => col)));
+    let n = Math.max(...Object.values(b.cols).map(colNo));
+    for (const k of OPTIONAL) {
+      if (b.cols[k]) continue;
+      do n++; while (used.has(colName(n)));
+      const col = colName(n);
+      const s = attr((head.cells.get(b.cols.by) || { attrs: '' }).attrs, 's');
+      head.cells.set(col, { attrs: 'r="' + col + (FIRST - 1) + '"' + (s ? ' s="' + s + '"' : '') + ' t="inlineStr"', body: '<is><t>' + esc(HEADERS[k]) + '</t></is>' });
+      used.add(col);
+      b.cols[k] = col;
+      // 欄寬：只在沒有任何 <col> 涵蓋、且可以接在最後時才加，避免打亂既有設定
+      b.xml = b.xml.replace(/<cols>([\s\S]*?)<\/cols>/, (m, inner) => {
+        const last = Math.max(0, ...[...inner.matchAll(/\smax="(\d+)"/g)].map((x) => +x[1]));
+        return last < n ? '<cols>' + inner + '<col min="' + n + '" max="' + n + '" width="6" customWidth="1"/></cols>' : m;
+      });
+    }
+  }
+
+  /** Excel 日期序號 → YYYY-MM-DD；其他文字原樣 */
+  const isoDate = (v) => {
+    if (!/^\d{4,6}(?:\.\d+)?$/.test(v)) return v;
+    const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(+v) * 864e5);
+    return d.toISOString().slice(0, 10);
+  };
+
+  /**
+   * 讀出名單裡的病人（展示用，不改檔案）。Palliation 分隔列以下、或 Intent 以 P 開頭者標為緩和。
+   * @returns { sheetName, hasSex, patients: [{ row, date, mrn, name, vs, icd9, icd10, age, prm, summary, dx, plan, intent, by, sex, palliative }] }
+   */
+  async function readPatients(bytes, codec) {
+    const b = await open(bytes, codec);
+    const patients = [];
+    let below = false;
+    for (const n of [...b.rows.keys()].filter((x) => x >= FIRST).sort((x, y) => x - y)) {
+      const r = b.rows.get(n);
+      if (!b.hasData(r)) {
+        if (/palliat/i.test(b.value(r.cells.get('A')))) below = true;
+        continue;
+      }
+      const p = { row: n };
+      for (const k of Object.keys(HEADERS)) p[k] = b.cols[k] ? b.value(r.cells.get(b.cols[k])).trim() : '';
+      p.date = isoDate(p.date);
+      p.palliative = below || /^p/i.test(p.intent);
+      patients.push(p);
+    }
+    return { sheetName: b.sheetName, hasSex: !!b.cols.sex, patients };
   }
 
   /** 打開活頁簿，找到名單工作表並解析各列 */
@@ -221,6 +277,7 @@
    */
   async function addPatients(bytes, patients, codec, isTemplate) {
     const b = await open(bytes, codec);
+    addMissingColumns(b);
     const buf = !isTemplate;
     const max = Math.max(FIRST, ...b.rows.keys());
     const list = [];
@@ -263,7 +320,8 @@
     const before = [...b.rows.values()].filter((r) => r.n < FIRST).map((r) => render(r, r.n));
     const body = [...before, ...final.map((r, i) => (r.cells.size || b.rows.has(r.n) ? render(r, FIRST + i) : ''))].join('');
     let xml = b.xml.replace(/<sheetData>[\s\S]*<\/sheetData>/, () => '<sheetData>' + body + '</sheetData>');
-    xml = xml.replace(/<dimension ref="([A-Z]+\d+):([A-Z]+)\d+"\/>/, (m, a, c) => '<dimension ref="' + a + ':' + c + (FIRST - 1 + final.length) + '"/>');
+    const right = [...b.rows.values()].flatMap((r) => [...r.cells.keys()]).reduce((x, c) => (colNo(c) > colNo(x) ? c : x), 'A');
+    xml = xml.replace(/<dimension ref="([A-Z]+\d+):([A-Z]+)\d+"\/>/, (m, a, c) => '<dimension ref="' + a + ':' + (colNo(right) > colNo(c) ? right : c) + (FIRST - 1 + final.length) + '"/>');
     b.files.set(b.file, enc(xml));
 
     // 讓 Excel 開啟時重算公式；舊的計算順序檔刪除後 Excel 會自動重建
@@ -285,5 +343,5 @@
     deflate: (b) => pipe(b, new CompressionStream('deflate-raw')),
   };
 
-  return { addPatients, existingMrns, open, HEADERS, streamCodec };
+  return { addPatients, existingMrns, readPatients, open, HEADERS, streamCodec };
 });

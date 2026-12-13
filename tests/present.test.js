@@ -1,0 +1,88 @@
+'use strict';
+// 病人資料皆為虛構
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const Xlsx = require('../src/main/xlsx.js');
+const Present = require('../src/shared/present.js');
+
+const SUMMARY = [
+  'Brief History: A 66-year-old female patient with left breast IDC, pT1cN1aM0, comorbid hypertension, and a history of appendectomy',
+  'Initial presentation: Palpable left breast mass for 2 months.',
+  's/p BCS + ALND.',
+  '',
+  'PE:',
+  'ECOG: 0',
+  'Lt breast: wound healed',
+  '',
+  'Exam:',
+  '- 2026/11/03 CT chest: no metastasis.',
+  '- 2026/11/14 Pathology: IDC, 1.8 cm, LN 1/12.',
+  '',
+  'Dx: Left breast IDC, pT1cN1aM0',
+  '',
+  'Plan: 40Gy in 15fx to left whole breast',
+].join('\n');
+const p = (o) => ({ date: '2026-12-01', mrn: '1001', name: '王小明', vs: '陳VS', icd9: '174', icd10: 'C50.4', age: '66', prm: 'P', summary: SUMMARY, dx: 'Dx:\nLeft breast IDC, pT1cN1aM0', plan: '40Gy in 15fx to left whole breast', intent: 'C', by: 'T1', sex: '女', ...o });
+
+test('姓名部分遮蔽：兩字遮第二字、三字遮中間、四字以上只留頭尾', () => {
+  assert.strictEqual(Present.maskName('王明'), '王○');
+  assert.strictEqual(Present.maskName('王小明'), '王○明');
+  assert.strictEqual(Present.maskName('歐陽小明'), '歐○○明');
+  assert.strictEqual(Present.maskName(' 司馬大中華 '), '司○○○華');
+  assert.strictEqual(Present.maskName('王'), '王');
+  assert.strictEqual(Present.maskName(''), '');
+});
+
+test('Summary 切段：標題單獨一行或「標題: 內容」；重複標題接在一起；找不到標題時保留原文', () => {
+  const s = Present.parseSummary(SUMMARY);
+  assert.ok(s.ok);
+  assert.strictEqual(s.presentation, 'Palpable left breast mass for 2 months.\ns/p BCS + ALND.');
+  assert.strictEqual(s.pe, 'ECOG: 0\nLt breast: wound healed');
+  assert.match(s.exam, /^- 2026\/11\/03 CT chest[\s\S]*LN 1\/12\.$/);
+  assert.strictEqual(s.dx, 'Left breast IDC, pT1cN1aM0');
+  assert.strictEqual(Present.parseSummary('Pe: ECOG 1\nPE\nno LAP').pe, 'ECOG 1\nno LAP');
+  // 內文的「ECOG:」「Chest:」不是段落標題
+  assert.strictEqual(Present.parseSummary('PE:\nChest: clear\nExam:\nx').pe, 'Chest: clear');
+  const v = Present.view(p({ summary: '隨手寫的摘要，沒有段落' }));
+  assert.strictEqual(v.raw, '隨手寫的摘要，沒有段落');
+});
+
+test('畫面資料：Dx 去掉標題、共病與病史接在病史下方、性別欄優先，舊名單從內文推斷', () => {
+  const v = Present.view(p());
+  assert.strictEqual(v.name, '王○明');
+  assert.strictEqual(v.dx, 'Left breast IDC, pT1cN1aM0');
+  assert.strictEqual(v.presentation, 'Palpable left breast mass for 2 months.\ns/p BCS + ALND.\nComorbid: hypertension\nHistory: appendectomy');
+  assert.strictEqual(v.sex, '女');
+  assert.strictEqual(Present.view(p({ sex: '' })).sex, '女');
+  assert.strictEqual(Present.view(p({ sex: '', summary: 'Brief History: A 70 year-old case of x' })).sex, '');
+  assert.strictEqual(Present.view(p({ intent: 'P' })).intent.kind, 'pal');
+  assert.strictEqual(Present.view(p({ intent: 'Pm' })).intent.label, '緩和 Palliative（Pm）');
+  assert.strictEqual(Present.view(p({ dx: '' })).dx, 'Left breast IDC, pT1cN1aM0');
+});
+
+test('匯出補上「性別」欄，再讀回來：日期、性別、根治／緩和分組正確；接續匯出不重複加欄', async () => {
+  const tpl = await Xlsx.readPatients(fs.readFileSync(Xlsx.TEMPLATE));
+  assert.strictEqual(tpl.hasSex, false);
+  assert.deepStrictEqual(tpl.patients, []);
+  const a = await Xlsx.addPatients(null, [p(), p({ mrn: '1002', name: '李大同', sex: '男', intent: 'P' }), p({ mrn: '1003', sex: '' })]);
+  const b = await Xlsx.open(a.buffer);
+  assert.strictEqual(b.cols.sex, 'Q');
+  assert.match(b.xml, /<dimension ref="A1:T\d+"\/>/);
+  const r = await Xlsx.readPatients(a.buffer);
+  assert.strictEqual(r.hasSex, true);
+  assert.deepStrictEqual(r.patients.map((x) => [x.mrn, x.sex, x.palliative, x.date]), [
+    ['1001', '女', false, '2026-12-01'], ['1003', '', false, '2026-12-01'], ['1002', '男', true, '2026-12-01']]);
+  const c = await Xlsx.addPatients(a.buffer, [p({ mrn: '1004', sex: '男' })]);
+  const cb = await Xlsx.open(c.buffer);
+  assert.strictEqual(cb.cols.sex, 'Q');
+  assert.strictEqual([...cb.rows.get(2).cells.values()].filter((x) => cb.value(x) === '性別').length, 1);
+  assert.deepStrictEqual((await Xlsx.readPatients(c.buffer)).patients.map((x) => x.mrn + x.sex), ['1001女', '1003', '1004男', '1002男']);
+});
+
+test('網頁版讀取：瀏覽器內建解壓縮結果相同', async () => {
+  const Core = require('../src/shared/xlsx.js');
+  const a = await Xlsx.addPatients(null, [p()]);
+  const r = await Core.readPatients(new Uint8Array(a.buffer), Core.streamCodec);
+  assert.strictEqual(r.patients[0].name, '王小明');
+});

@@ -767,7 +767,9 @@
   function rosterRow() {
     const g = (id) => ((results[id] && results[id].output) || '').trim();
     const row = Object.fromEntries(ROSTER_FIELDS.map(([k]) => [k, String(rosterValue(k) || '').trim()]));
-    return { ...row, age: (autoInputs.age || '').trim(), summary: buildOutput(), dx: g('dx') && 'Dx:\n' + g('dx'), plan: g('plan') };
+    // 性別：勾選的男／女寫成中文，「其它」填的字原樣寫入
+    const sex = String(autoInputs.sex || '').trim();
+    return { ...row, age: (autoInputs.age || '').trim(), sex: { m: '男', f: '女' }[sex.toLowerCase()] || sex, summary: buildOutput(), dx: g('dx') && 'Dx:\n' + g('dx'), plan: g('plan') };
   }
 
   function addToRoster() {
@@ -1384,7 +1386,7 @@
   window.addEventListener('keydown', (e) => {
     if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || !/^[1-9]$/.test(e.key)) return;
     const names = ['', ...tabNames()];
-    if (names.length < 2 || $('dialog[open]')) return;
+    if (names.length < 2 || $('dialog[open]') || !$('#present').hidden) return;
     const t = names[Number(e.key) - 1];
     if (t === undefined) return;
     e.preventDefault();

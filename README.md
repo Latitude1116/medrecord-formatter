@@ -62,6 +62,19 @@ RT initial note 的輸入區分成兩個分頁（輸出順序不變），在預�
 - 加入前會提醒：空白欄位、黃色行未確認、報告屬於不同病人、ICD 與 Dx 可能不符。
 - ⚠ **匯出的 Excel 含真實姓名與病歷號**（Summary、診斷、Plan 仍是遮蔽後的文字），請依院內規定保管。
 - 名單只在記憶體，關閉程式就消失；還沒匯出時關閉會先提醒。
+- 0.9.0 起多一欄「**性別**」（男／女／勾「其它」時填的字）。舊名單沒有這欄時，會自動加在標題列右邊第一個空欄（科內名單是 Q 欄），其他欄位不動。
+
+## 展示名單（開會時取代直接開 Excel）
+
+工具列按「**展示名單**」→「**開啟名單 Excel…**」（或把檔案拖進畫面），一次展示一位病人。
+
+- 上方一行：姓名（部分遮蔽：王○明；兩個字為王○；四個字以上只留頭尾，如歐○○玲）、性別、年齡、完整病歷號、日期、VS、整理者、Intent（根治／緩和）。
+- 「概要」：上排 Dx、Plan 大字；下排病史（Initial presentation，加上 Brief History 裡的共病與過去病史）與 PE。「Exam」分頁：Summary 的 Exam 段落，分兩欄。
+- 換人：兩側箭頭、底部按鈕，或鍵盤 ←／→（PageUp／PageDown）、Home／End；⌘1／⌘2（Ctrl）切換概要／Exam。
+- 「☰ 名單」：左側抽屜，分根治與 Palliation（依 Excel 的 Palliation 分隔列或 Intent），可搜尋姓名、病歷號、診斷。
+- 畫面不捲動：每一格大小固定，字放不下時只縮那一格（Dx／Plan 34→24px，一定比姓名大；病史／PE 19→14px；Exam 18→13px）。Dx／Plan 縮到 24px 仍放不下時，才把下方病史／PE 的高度（必要時再加 Plan 的寬度）讓給 Dx；仍放不下的格子才在格內捲動。
+- 舊名單沒有性別欄時，能從 Brief History（「… male patient …」）判斷的才顯示，否則顯示「性別 —」。Summary 找不到段落標題時，改顯示整段原文，不會漏內容。
+- 檔案只在記憶體讀取，不會上傳也不存檔；「全螢幕」按鈕可投影用。
 
 ## 適應症參考與 NCCN
 
@@ -220,6 +233,8 @@ src/main/xlsx.js        Excel 名單讀寫（直接修改 XML，保留原格式�
 src/assets/             空白名單範本（不含病人資料）
 src/shared/codes.js     適應症代碼表與候選比對
 src/shared/roster.js    名單共用邏輯
+src/shared/present.js   展示名單：切段、姓名部分遮蔽（純函式）
+src/renderer/present-view.js  展示名單畫面
 src/shared/clip.js      檢查報告裁切（純函式）
 src/shared/format.js    依範本組成輸出文字（純函式）
 src/shared/llm.js       本機 LLM（Ollama）介面

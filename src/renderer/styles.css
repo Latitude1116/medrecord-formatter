@@ -314,3 +314,69 @@ dialog.llm-dialog::backdrop { background: rgba(0, 0, 0, .35); }
 
 /* 適應症參考：是否加 boost */
 .boost-opt { display: inline-flex; align-items: center; gap: 5px; margin-right: 6px; cursor: pointer; font-weight: 600; }
+
+/* ---- 展示名單（一次一位，畫面不捲動；字放不下時只縮該欄） ---- */
+body.presenting > :not(#present):not(#toast):not(dialog):not(script) { display: none !important; }
+.present { display: flex; flex-direction: column; height: 100vh; overflow: hidden; background: var(--bg); position: relative; }
+.present[hidden] { display: none; }
+.present.drop::after { content: '放開以讀取名單'; position: absolute; inset: 12px; border: 3px dashed var(--accent); border-radius: 12px;
+  display: flex; align-items: center; justify-content: center; font-size: 24px; color: var(--accent); background: color-mix(in srgb, var(--panel) 85%, transparent); pointer-events: none; }
+.present-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--border); }
+.present-bar strong { font-size: 16px; }
+.present-tools { margin-left: auto; display: flex; gap: 8px; }
+.present-main { flex: 1; min-height: 0; display: flex; gap: 12px; padding: 12px; }
+.pv-side { flex: 0 0 56px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); font-size: 40px; line-height: 1; cursor: pointer; color: var(--text); }
+.pv-side:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.pv-side:disabled { opacity: .35; cursor: default; }
+.pv-card { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.pv-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 20px; }
+.pv-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 24px; padding: 12px 28px; border-bottom: 1px solid var(--border); }
+.pv-who { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 20px; font-size: 18px; color: var(--muted); }
+.pv-who b { color: var(--text); font-variant-numeric: tabular-nums; }
+.pv-name { font-size: 22px; font-weight: 700; color: var(--text); letter-spacing: 1px; }
+.pv-sexage { font-size: 20px; color: var(--text); }
+.pv-intent { align-self: center; font-weight: 700; padding: 3px 14px; border-radius: 999px; color: var(--text); background: var(--bg); }
+.pv-intent.cur { background: #e8f0fe; color: #174ea6; }
+.pv-intent.pal { background: #fff1d6; color: #7a4f00; }
+.pv-tabs { display: flex; gap: 4px; padding: 0 20px; border-bottom: 1px solid var(--border); }
+.pv-tab { border: 0; background: none; padding: 9px 18px; font-size: 17px; color: var(--muted); border-bottom: 3px solid transparent; cursor: pointer; }
+.pv-tab.active { color: var(--accent); font-weight: 700; border-bottom-color: var(--accent); }
+.pv-summary { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 66fr) minmax(0, 34fr); padding: 14px 28px 12px; }
+.pv-row { min-height: 0; display: grid; grid-template-columns: minmax(0, 64fr) minmax(0, 36fr); gap: 28px; }
+.pv-row.one { grid-template-columns: minmax(0, 1fr); }
+.pv-row.top { padding-bottom: 12px; }
+.pv-row.bottom { padding-top: 12px; border-top: 1px solid var(--border); }
+.pv-box { min-height: 0; display: flex; flex-direction: column; gap: 4px; }
+.pv-box.right { padding-left: 24px; border-left: 1px solid var(--border); }
+.pv-box h3 { margin: 0; font-size: 14px; font-weight: 700; color: var(--muted); letter-spacing: .5px; }
+.pv-text { flex: 1; min-height: 0; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.4; }
+.pv-row.top .pv-text { font-weight: 500; }
+.pv-row.bottom .pv-text { line-height: 1.5; }
+.pv-exam { flex: 1; min-height: 0; overflow: hidden; margin: 14px 28px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5;
+  column-count: 2; column-gap: 40px; column-rule: 1px solid var(--border); column-fill: auto; }
+.fit.overflow { overflow: auto; }
+.pv-exam.overflow { column-count: 1; }
+.pv-foot { display: flex; justify-content: center; align-items: center; gap: 20px; padding: 10px; border-top: 1px solid var(--border); }
+.pv-foot .btn { font-size: 16px; padding: 8px 20px; }
+.pv-pos { font-size: 18px; font-variant-numeric: tabular-nums; color: var(--muted); min-width: 120px; text-align: center; }
+.pv-drawer { position: absolute; inset: 0; display: flex; z-index: 5; }
+.pv-drawer[hidden] { display: none; }
+.pv-drawer-panel { width: 360px; max-width: 90%; display: flex; flex-direction: column; background: var(--panel); border-right: 1px solid var(--border); box-shadow: 0 8px 30px rgba(20, 24, 33, .2); }
+.pv-shade { flex: 1; border: 0; background: rgba(20, 24, 33, .28); cursor: pointer; }
+.pv-drawer-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--border); font-size: 17px; }
+.pv-search { display: flex; flex-direction: column; gap: 4px; padding: 10px 14px; font-size: 13px; color: var(--muted); }
+.pv-search input { font-size: 15px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); }
+.pv-items { flex: 1; overflow: auto; padding: 0 8px 12px; }
+.pv-group h4 { margin: 10px 8px 4px; font-size: 13px; color: var(--muted); }
+.pv-item { width: 100%; display: flex; gap: 10px; align-items: baseline; text-align: left; padding: 8px 10px; border: 0; border-radius: 6px; background: none; cursor: pointer; }
+.pv-item:hover { background: var(--bg); }
+.pv-item.active { background: #e8f0fe; }
+.pv-no { width: 24px; flex: none; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pv-item-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pv-item-name { font-size: 16px; font-weight: 600; }
+.pv-item-dx { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (prefers-color-scheme: dark) {
+  .pv-intent.cur, .pv-item.active { background: #1d3b6e; color: #dbe7ff; }
+  .pv-intent.pal { background: #5a4100; color: #ffe9a8; }
+}
+body.presenting .toast { bottom: auto; top: 64px; } /* 不蓋住底部的「上一位／下一位」 */

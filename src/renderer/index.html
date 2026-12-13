@@ -29,6 +29,7 @@
       <button id="btnMaskSel" class="btn" title="在原始或結果欄選取文字後按此鈕，本次全部欄位都會遮蔽該字串">遮蔽選取文字</button>
       <button id="btnClear" class="btn btn-danger">清除全部</button>
       <button id="btnSettings" class="btn">設定</button>
+      <button id="btnPresent" class="btn" title="讀取已完成的名單 Excel，一次展示一位病人">展示名單</button>
     </div>
   </header>
 
@@ -77,6 +78,32 @@
     </aside>
   </main>
 
+  <section id="present" class="present" hidden aria-label="展示名單">
+    <header class="present-bar">
+      <button id="pvList" class="btn" type="button" aria-expanded="false" aria-controls="pvDrawer">☰ 名單</button>
+      <strong>展示名單</strong>
+      <span id="pvFile" class="status"></span>
+      <span class="present-tools">
+        <button id="pvOpen" class="btn btn-primary" type="button">開啟名單 Excel…</button>
+        <button id="pvFull" class="btn" type="button">全螢幕</button>
+        <button id="pvClose" class="btn" type="button">返回整理</button>
+      </span>
+    </header>
+    <div class="present-main">
+      <button id="pvPrev" class="pv-side" type="button" aria-label="上一位（←）">‹</button>
+      <article id="pvCard" class="pv-card" aria-live="polite"></article>
+      <button id="pvNext" class="pv-side" type="button" aria-label="下一位（→）">›</button>
+    </div>
+    <div id="pvDrawer" class="pv-drawer" hidden>
+      <aside class="pv-drawer-panel" aria-label="完整名單">
+        <div class="pv-drawer-head"><strong>完整名單</strong><button id="pvDrawerClose" class="btn" type="button" aria-label="關閉名單">✕</button></div>
+        <label class="pv-search">搜尋姓名、病歷號或診斷<input id="pvSearch" type="search" autocomplete="off" spellcheck="false"></label>
+        <div id="pvItems" class="pv-items"></div>
+      </aside>
+      <button id="pvDrawerShade" class="pv-shade" type="button" aria-label="關閉名單" tabindex="-1"></button>
+    </div>
+  </section>
+
   <dialog id="settingsDialog" class="settings">
     <form method="dialog" class="settings-inner" id="settingsForm">
       <header class="settings-head">
@@ -116,8 +143,10 @@
   <script src="../shared/defaults.js"></script>
   <script src="../shared/clip.js"></script>
   <script src="../shared/format.js"></script>
+  <script src="../shared/present.js"></script>
   <script src="../shared/llm.js"></script>
   <script src="llm-setup.js"></script>
   <script src="app.js"></script>
+  <script src="present-view.js"></script>
 </body>
 </html>

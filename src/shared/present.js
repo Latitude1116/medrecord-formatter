@@ -1,0 +1,103 @@
+/*
+ * 展示名單：把 Excel 名單的一列整理成畫面要顯示的欄位（純函式，瀏覽器與 Node 測試共用）。
+ * 不改寫內容，只切段落、去掉段落標題、遮蔽部分姓名。
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.Present = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  /** 王小明 → 王○明；王明 → 王○；四個字以上只留頭尾（歐陽小明 → 歐○○明） */
+  function maskName(name) {
+    const c = [...String(name || '').trim()];
+    if (c.length < 2) return c.join('');
+    if (c.length === 2) return c[0] + '○';
+    return c[0] + '○'.repeat(c.length - 2) + c[c.length - 1];
+  }
+
+  // RT initial note 的段落標題：單獨一行，或「標題: 內容」
+  const HEADS = [['brief', 'Brief History'], ['presentation', 'Initial presentation'], ['pe', 'PE'], ['exam', 'Exam'], ['dx', 'Dx'], ['indication', 'Indication'], ['plan', 'Plan']];
+  const HEAD_RE = new RegExp('^\\s*(' + HEADS.map((h) => h[1].replace(/ /g, '\\s+')).join('|') + ')\\s*(?:[:：]\\s*(.*))?$', 'i');
+  const keyOf = (t) => HEADS.find((h) => h[1].toLowerCase() === t.replace(/\s+/g, ' ').toLowerCase())[0];
+
+  /**
+   * Summary → { brief, presentation, pe, exam, dx, indication, plan }；同一標題出現兩次就接在一起。
+   * 找不到任何標題時 ok = false（畫面改顯示整段原文）。
+   */
+  function parseSummary(text) {
+    const out = { ok: false };
+    for (const [k] of HEADS) out[k] = '';
+    let cur = null;
+    const buf = {};
+    for (const line of String(text || '').replace(/\r\n?/g, '\n').split('\n')) {
+      const m = HEAD_RE.exec(line);
+      if (m) {
+        cur = keyOf(m[1]);
+        out.ok = true;
+        buf[cur] = buf[cur] || [];
+        if (m[2]) buf[cur].push(m[2]);
+      } else if (cur) buf[cur].push(line);
+    }
+    for (const k in buf) out[k] = buf[k].join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    return out;
+  }
+
+  /** 去掉開頭重複的段落標題（Excel 的診斷欄是「Dx:\n…」） */
+  const stripHead = (s, head) => String(s || '').replace(new RegExp('^\\s*' + head + '\\s*[:：]?[ \\t]*\\n?', 'i'), '').trim();
+
+  /** Brief History 裡的共病與過去病史（新版範本才有） */
+  function historyExtras(brief) {
+    const b = String(brief || '').replace(/\s+/g, ' ');
+    const out = [];
+    const c = /,\s*comorbid\s+(.+?)(?:,\s*and a history of\s|\.?$)/i.exec(b);
+    if (c) out.push('Comorbid: ' + c[1].trim());
+    const h = /,\s*and a history of\s+(.+?)\.?$/i.exec(b);
+    if (h) out.push('History: ' + h[1].trim());
+    return out.join('\n');
+  }
+
+  /** 性別欄優先；舊名單沒有這欄時，從 Brief History「… male patient …」推斷，推不出來就空白 */
+  function sexOf(p, brief) {
+    const s = String(p.sex || '').trim();
+    if (s) return { m: '男', male: '男', f: '女', female: '女' }[s.toLowerCase()] || s;
+    const m = /\b(male|female)\b/i.exec(brief || '');
+    return m ? (m[1].toLowerCase() === 'male' ? '男' : '女') : '';
+  }
+
+  function intentOf(p) {
+    const i = String(p.intent || '').trim();
+    if (/^p/i.test(i) || (!i && p.palliative)) return { label: '緩和 Palliative' + (i.length > 1 ? '（' + i + '）' : ''), kind: 'pal' };
+    if (/^c/i.test(i)) return { label: '根治 Curative' + (i.length > 1 ? '（' + i + '）' : ''), kind: 'cur' };
+    return { label: i, kind: i ? 'other' : '' };
+  }
+
+  /** 名單一列 → 畫面用的資料 */
+  function view(p) {
+    const s = parseSummary(p.summary);
+    const extras = historyExtras(s.brief);
+    return {
+      name: maskName(p.name),
+      sex: sexOf(p, s.brief),
+      age: String(p.age || '').trim(),
+      mrn: String(p.mrn || '').trim(),
+      date: p.date || '',
+      vs: p.vs || '',
+      by: p.by || '',
+      intent: intentOf(p),
+      dx: stripHead(p.dx, 'Dx') || s.dx,
+      plan: stripHead(p.plan, 'Plan') || s.plan,
+      presentation: [s.presentation, extras].filter(Boolean).join('\n'),
+      pe: s.pe,
+      exam: s.exam,
+      // 切不出段落（例如手動改過標題）就顯示整段 Summary，不漏內容
+      raw: s.ok ? '' : String(p.summary || '').trim(),
+      palliative: !!p.palliative,
+    };
+  }
+
+  /** 名單抽屜裡顯示的一行簡短診斷 */
+  const shortDx = (dx) => String(dx || '').split('\n').map((x) => x.trim()).find(Boolean) || '';
+
+  return { maskName, parseSummary, historyExtras, view, shortDx };
+});

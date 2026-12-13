@@ -15,5 +15,6 @@ async function addPatients(buf, patients) {
 }
 const existingMrns = (buf) => Core.existingMrns(buf, codec);
 const open = (buf) => Core.open(buf, codec);
+const readPatients = (buf) => Core.readPatients(buf, codec);
 
-module.exports = { addPatients, existingMrns, open, TEMPLATE, codec };
+module.exports = { addPatients, existingMrns, open, readPatients, TEMPLATE, codec };

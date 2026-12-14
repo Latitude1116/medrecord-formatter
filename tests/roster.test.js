@@ -16,9 +16,9 @@ const view = async (buf) => {
 test('匯出：根治在上、緩和在 Palliation 分隔列下方；可再接著加', async () => {
   const a = await Xlsx.addPatients(null, [p(), p({ mrn: '1002', intent: 'P' }), p({ mrn: '0003' })]);
   assert.deepStrictEqual(await view(a.buffer), ['1001', '0003', 'Palliation', '1002']);
-  const b = await Xlsx.addPatients(a.buffer, [p({ mrn: '1005', intent: 'Pm' }), p({ mrn: '1004' })]);
-  assert.deepStrictEqual(await view(b.buffer), ['1001', '0003', '1004', 'Palliation', '1002', '1005']);
-  assert.deepStrictEqual(await Xlsx.existingMrns(b.buffer), ['1001', '0003', '1004', '1002', '1005']);
+  const b = await Xlsx.addPatients(a.buffer, [p({ mrn: '1005', intent: 'Pm' }), p({ mrn: '1004' }), p({ mrn: '1006', intent: 'Ph' }), p({ mrn: '1007', intent: 'Pl' })]);
+  assert.deepStrictEqual(await view(b.buffer), ['1001', '0003', '1004', 'Palliation', '1002', '1005', '1006', '1007']);
+  assert.deepStrictEqual(await Xlsx.existingMrns(b.buffer), ['1001', '0003', '1004', '1002', '1005', '1006', '1007']);
 });
 
 test('匯出：只有緩和或只有根治也正確；日期為 Excel 序號、公式列號正確、特殊字元安全', async () => {

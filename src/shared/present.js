@@ -67,7 +67,11 @@
 
   function intentOf(p) {
     const i = String(p.intent || '').trim();
-    if (/^p/i.test(i) || (!i && p.palliative)) return { label: '緩和 Palliative' + (i.length > 1 ? '（' + i + '）' : ''), kind: 'pal' };
+    if (/^p/i.test(i) || (!i && p.palliative)) {
+      // 國內定義（非 NCCN）：Pl／Pm／Ph＝低／中／高風險；其他寫法原樣附上
+      const risk = { l: '低風險', m: '中風險', h: '高風險' }[i.slice(1).toLowerCase()];
+      return { label: '緩和 Palliative' + (i.length > 1 ? '（' + i + (risk ? ' ' + risk : '') + '）' : ''), kind: 'pal' };
+    }
     if (/^c/i.test(i)) return { label: '根治 Curative' + (i.length > 1 ? '（' + i + '）' : ''), kind: 'cur' };
     return { label: i, kind: i ? 'other' : '' };
   }

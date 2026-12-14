@@ -57,7 +57,10 @@ test('畫面資料：Dx 去掉標題、共病與病史接在病史下方、性�
   assert.strictEqual(Present.view(p({ sex: '' })).sex, '女');
   assert.strictEqual(Present.view(p({ sex: '', summary: 'Brief History: A 70 year-old case of x' })).sex, '');
   assert.strictEqual(Present.view(p({ intent: 'P' })).intent.kind, 'pal');
-  assert.strictEqual(Present.view(p({ intent: 'Pm' })).intent.label, '緩和 Palliative（Pm）');
+  assert.strictEqual(Present.view(p({ intent: 'Pm' })).intent.label, '緩和 Palliative（Pm 中風險）');
+  assert.strictEqual(Present.view(p({ intent: 'Pl' })).intent.label, '緩和 Palliative（Pl 低風險）');
+  assert.strictEqual(Present.view(p({ intent: 'PH' })).intent.label, '緩和 Palliative（PH 高風險）');
+  assert.strictEqual(Present.view(p({ intent: 'Px' })).intent.label, '緩和 Palliative（Px）');
   assert.strictEqual(Present.view(p({ dx: '' })).dx, 'Left breast IDC, pT1cN1aM0');
 });
 

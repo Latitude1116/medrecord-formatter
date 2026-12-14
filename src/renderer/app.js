@@ -716,7 +716,7 @@
   // ------------------------------------------------------------------
   const ROSTER_FIELDS = [
     ['mrn', '病歷號碼'], ['name', '姓名'], ['date', '日期'], ['vs', 'VS'], ['icd9', 'ICD9'], ['icd10', 'ICD10'],
-    ['prm', 'PRM', 'Primary／Recurrent／Metastatic：P、R、M'], ['intent', 'Intent', '由 Indication c/p 帶入，可修改'], ['by', '整理', '整理者代號'],
+    ['prm', 'PRM', 'Primary／Recurrent／Metastatic：P、R、M'], ['intent', 'Intent', 'C＝根治；P＝緩和，可依國內定義加風險：Pl 低、Pm 中、Ph 高。由 Indication c/p 帶入 C 或 P，可修改'], ['by', '整理', '整理者代號'],
   ];
 
   const found = () => Roster.identities(Object.values(inputs));

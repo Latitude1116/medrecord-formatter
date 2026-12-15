@@ -19,7 +19,7 @@ RT initial note 的輸入區分成兩個分頁（輸出順序不變），在預�
 各欄位：
 - **Initial presentation**：標題旁填年齡、性別（勾選男／女／其它，勾「其它」才需要填寫，填的字原樣帶入）、共病、病史。Brief History 不需輸入，會自動產生「A 70-year-old male patient with {Dx}, comorbid {共病}, and a history of {病史}」；共病或病史沒填時，那一段連同連接詞省略。
 - **Dx**：一行高。標題旁的「部位…」選單先選部位（H&N、Breast、Thorax、UGI、LGI、GU、Gyn、CNS、Heme、Skin/Sarcoma、Metastasis），再選癌別，就會帶入最常見的組織型態（例如 GU → Prostate 帶入 `prostate adenocarcinoma`），再接著打分期。已打好分期後換癌別，只會換掉開頭、保留分期。清單可在「設定 → 適應症代碼」修改。
-- **Plan**：標題旁是 Intent（c/p）與適應症參考。代碼有多種 regimen（例如攝護腺根治的 75.6Gy in 42fx、60Gy in 20fx、SBRT）時會列成單選，選一種再帶入；在「設定 → 適應症代碼」的 RT plan 每行寫一種 regimen 即可。regimen 寫成「… + boost …」（例如乳癌 40Gy in 15fx to whole breast + boost 10Gy in 5fx to tumor bed）時，帶入按鈕旁會出現「加 boost」勾選，取消勾選就只帶入全乳房的部分；simultaneous integrated boost 不拆。按「帶入 Plan、Indication 與 ICD」時，Indication 改用該代碼的內容；沒帶入代碼時，Indication 依 Intent 寫成 `curative RT` 或 `palliative RT`。清空 Plan 後，Indication 恢復依 Intent 產生。按「只帶入 Plan 與 ICD」則 Indication 不改，維持依 Intent 產生。
+- **Plan**：標題旁是 Intent（勾選根治／緩和）與適應症參考。代碼有多種 regimen（例如攝護腺根治的 75.6Gy in 42fx、60Gy in 20fx、SBRT）時會列成單選，選一種再帶入；在「設定 → 適應症代碼」的 RT plan 每行寫一種 regimen 即可。regimen 寫成「… + boost …」（例如乳癌 40Gy in 15fx to whole breast + boost 10Gy in 5fx to tumor bed）時，帶入按鈕旁會出現「加 boost」勾選，取消勾選就只帶入全乳房的部分；simultaneous integrated boost 不拆。按「帶入 Plan、Indication 與 ICD」時，Indication 改用該代碼的內容；沒帶入代碼時，Indication 依 Intent 寫成 `curative RT` 或 `palliative RT`。清空 Plan 後，Indication 恢復依 Intent 產生。按「只帶入 Plan 與 ICD」則 Indication 不改，維持依 Intent 產生。
 - **PE**：在「病歷」分頁最下方、一行高（只看得到 ECOG），其餘預設內容仍會輸出。Plan 輸入框固定 3 行高。
 - 適應症參考點開後，依序是 regimen 選項、ICD、帶入按鈕；Indication 只顯示前 2 行，點一下看全文。
 
@@ -56,7 +56,7 @@ RT initial note 的輸入區分成兩個分頁（輸出順序不變），在預�
 
 也可以**先匯入名單再一位一位整理**：按「**匯入名單…**」選一份科內格式的名單 Excel（可以只填病歷號、姓名、日期、VS），名單上 ○＝還沒整理、✓＝已整理。工具會自動帶入第一位還沒整理的病人；整理完按「加入並換下一位」會接著帶入下一位。點名字可以隨時切換。全部完成後按「**存回匯入的名單…**」另存新檔（檔名加「_整理」，原檔不動）：原本就在名單上的病人就地更新，新加的病人照根治／緩和接在後面。
 
-1. 完成一位病人後，在右下「Excel 名單」確認欄位，按「**加入並換下一位**」。病歷號、姓名由報告表頭帶入；Intent 由 c/p 帶入 C 或 P（緩和可依國內定義改成 Pl／Pm／Ph＝低／中／高風險）；整理者代號沿用上一位；日期、VS 每位病人各自填，換下一位時清空。
+1. 完成一位病人後，在右下「Excel 名單」確認欄位，按「**加入並換下一位**」。病歷號、姓名由報告表頭帶入；PRM 依 Dx 自動判斷（M1 或遠端轉移＝M、recurrence＝R、其他＝P，可修改）；Intent、PRM、VS 可從選單點選（VS 選單是這次用過的名字，關閉就清除）；Intent 由 Plan 旁勾選的根治／緩和帶入 C 或 P（帶入適應症代碼時若還沒勾，會依代碼自動勾）（緩和可依國內定義改成 Pl／Pm／Ph＝低／中／高風險）；整理者代號沿用上一位；日期、VS 每位病人各自填，換下一位時清空。
 2. 全部完成後按「**匯出新 Excel**」，或「**接在既有 Excel 後面**」（另存新檔，不改原檔；重複病歷號會先詢問）。
 3. 點名單上的姓名可載回修改，再按「加入名單」更新。
 

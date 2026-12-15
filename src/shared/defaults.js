@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function (RtCodes) {
   'use strict';
 
-  const CONFIG_VERSION = 18;
+  const CONFIG_VERSION = 19;
 
   // ---- 共用片段 ----
   const CJK = String.raw`一-鿿`;
@@ -307,7 +307,7 @@
     sex: { label: '性別', map: { m: 'male', f: 'female' }, choices: { m: '男', f: '女' }, other: '其它', optional: true },
     comorbid: { label: '共病', optional: true, wide: true },
     pmh: { label: '病史', optional: true, wide: true },
-    intent: { label: 'Intent c/p', map: { c: 'curative', p: 'palliative' }, optional: true },
+    intent: { label: 'Intent', map: { c: 'curative', p: 'palliative' }, choices: { c: '根治', p: '緩和' }, optional: true },
   };
 
   // Dx 旁的部位選單：每行「部位 | 癌別 | 帶入 Dx 的文字（該癌別最常見的組織型態）」
@@ -587,6 +587,11 @@
     if ((saved.version || 1) < 13 && template.name === 'RT initial note') {
       const plan = template.sections.find((s) => s.id === 'plan');
       if (plan && !plan.rows && !plan.multi) plan.rows = 3; // Plan 固定 3 行高，主分頁不用捲動
+    }
+    // 0.9.5 以前：Plan 的 Intent c/p 改成勾選 根治／緩和（使用者改過的不動）
+    if ((saved.version || 1) < 19 && template.fields.intent && template.fields.intent.label === 'Intent c/p' && !template.fields.intent.choices &&
+      JSON.stringify(template.fields.intent.map) === JSON.stringify(DEFAULT_FIELDS.intent.map)) {
+      Object.assign(template.fields.intent, { label: DEFAULT_FIELDS.intent.label, choices: clone(DEFAULT_FIELDS.intent.choices) });
     }
     // 0.8.6 以前：性別改成勾選 男／女／其它（使用者改過的不動）
     if ((saved.version || 1) < 14 && template.fields.sex && template.fields.sex.label === '性別 m/f' && !template.fields.sex.choices) {

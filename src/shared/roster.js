@@ -30,5 +30,19 @@
     return '新治療病人名單_' + [...new Set([roc(dates[0]), roc(dates[dates.length - 1])])].join('_') + '.xlsx';
   }
 
-  return { identities, identityTerms, fileName };
+  /**
+   * PRM 預設值（可修改）：M1、遠端器官轉移、mets、stage M、extensive stage＝M（優先，復發合併遠端轉移也算 M）；recurrence 或 rcT／rpT＝R；其他有寫 Dx＝P。
+   * 淋巴結轉移不算 M。
+   */
+  function guessPrm(dx) {
+    const t = String(dx || '');
+    if (!t.trim()) return '';
+    if (/(?<![A-WYZa-wyz])(?:[cpy]|yp)?M1[a-c]?(?!\w)/.test(t) ||
+      /\b(?:bones?|brain|liver|hepatic|lungs?|pulmonary|adrenal|peritoneal|distant|spinal|spine|osseous|multiple)\s+(?:meta|metz|mets)/i.test(t) ||
+      /\bmet[sz]\b/i.test(t) || /\bstage\s+M\b/.test(t) || /\bextensive[\s-]+stage\b/i.test(t)) return 'M';
+    if (/\brecurr/i.test(t) || /(?<![A-Za-z])r[cp]T/.test(t)) return 'R';
+    return 'P';
+  }
+
+  return { identities, identityTerms, fileName, guessPrm };
 });

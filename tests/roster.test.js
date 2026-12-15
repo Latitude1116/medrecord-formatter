@@ -224,3 +224,32 @@ test('0.9.2 存過的代碼表：多劑量改由高到低，沒改過才換新�
   assert.strictEqual(Defaults.defaultConfig().settings.theme, 'light');
   assert.strictEqual(Defaults.mergeConfig({ version: 17, settings: { mode: 'mask' } }).settings.theme, 'light');
 });
+
+test('PRM 依 Dx 自動判斷；Plan 的 Intent 改成勾選（0.9.6）', () => {
+  const Roster = require('../src/shared/roster.js');
+  const Defaults = require('../src/shared/defaults.js');
+  const g = Roster.guessPrm;
+  assert.strictEqual(g(''), '');
+  assert.strictEqual(g('Prostate adenocarcinoma, cT3aN0M0'), 'P');
+  assert.strictEqual(g('Prostate adenocarcinoma, cT3aN1M1b'), 'M');
+  assert.strictEqual(g('Left breast IDC with bone metastases'), 'M');
+  assert.strictEqual(g('NSCLC with LN metastasis, cT2N2M0'), 'P'); // 淋巴結轉移不算 M
+  assert.strictEqual(g('Rectal cancer, local recurrence'), 'R');
+  assert.strictEqual(g('Lung cancer, cM1c'), 'M');
+  assert.strictEqual(g('ypT2N0M1'), 'M');
+  assert.strictEqual(g('MM10 something'), 'P');
+  assert.strictEqual(g('SCLC, cT4N3M0, extensive stage'), 'M');
+  assert.strictEqual(g('breast cancer, now with multiple metz'), 'M');
+  assert.strictEqual(g('Neuroblastoma stage M, multiple bones metastases'), 'M');
+  assert.strictEqual(g('Thyroid carcinoma, rcT4N1'), 'R');
+  assert.strictEqual(g('recurrence with liver metastasis'), 'M'); // 復發合併遠端轉移算 M
+  assert.strictEqual(g('Metformin use, cT1N0M0'), 'P');
+  const t = Defaults.defaultConfig().template;
+  assert.deepStrictEqual(t.fields.intent.choices, { c: '根治', p: '緩和' });
+  const old = JSON.parse(JSON.stringify(t));
+  old.fields.intent = { label: 'Intent c/p', map: { c: 'curative', p: 'palliative' }, optional: true };
+  assert.deepStrictEqual(Defaults.mergeConfig({ version: 18, template: old }).template.fields.intent.choices, { c: '根治', p: '緩和' });
+  const mine = JSON.parse(JSON.stringify(old));
+  mine.fields.intent.label = '我的 Intent';
+  assert.strictEqual(Defaults.mergeConfig({ version: 18, template: mine }).template.fields.intent.choices, undefined); // 改過的不動
+});

@@ -710,6 +710,12 @@
     }
     person.icd9 = c.icd9;
     person.icd10 = c.icd10;
+    // Intent 還沒勾：依代碼自動勾（緩和代碼＝緩和；根治、術後、術前代碼＝根治；未標示的不動）
+    const guess = c.timing === 'p' ? 'p' : ['d', 'a', 'n'].includes(c.timing) ? 'c' : '';
+    if (guess && !String(autoInputs.intent || '').trim()) {
+      autoInputs.intent = guess;
+      for (const b of document.querySelectorAll('[data-choice=intent]')) b.checked = b.value === guess;
+    }
     processAll();
     toast(withPlan ? (withIndication ? '已帶入 Plan、Indication 與 ICD' : '已帶入 Plan 與 ICD') + '，請依病人情況修改' : '已帶入 ICD');
   }
@@ -719,8 +725,12 @@
   // ------------------------------------------------------------------
   const ROSTER_FIELDS = [
     ['mrn', '病歷號碼'], ['name', '姓名'], ['date', '日期'], ['vs', 'VS'], ['icd9', 'ICD9'], ['icd10', 'ICD10'],
-    ['prm', 'PRM', 'Primary／Recurrent／Metastatic：P、R、M'], ['intent', 'Intent', 'C＝根治；P＝緩和，可依國內定義加風險：Pl 低、Pm 中、Ph 高。由 Indication c/p 帶入 C 或 P，可修改'], ['by', '整理', '整理者代號'],
+    ['prm', 'PRM', 'Primary／Recurrent／Metastatic：P、R、M。依 Dx 自動判斷（M1 或遠端轉移＝M、recurrence＝R、其他＝P），可修改'], ['intent', 'Intent', 'C＝根治；P＝緩和，可依國內定義加風險：Pl 低、Pm 中、Ph 高。由 Plan 旁的根治／緩和帶入 C 或 P，可修改'], ['by', '整理', '整理者代號'],
   ];
+  // 可直接點選的常用值（仍可自行輸入）；VS 為這次用過的名字，只在記憶體
+  const ROSTER_OPTIONS = { prm: ['P', 'R', 'M'], intent: ['C', 'P', 'Pl', 'Pm', 'Ph'] };
+  const vsUsed = new Set();
+
 
   const found = () => Roster.identities(Object.values(inputs));
   /** 使用者填的優先，否則用自動帶入的值 */
@@ -731,12 +741,15 @@
     if (k === 'date') return visitDate;
     if (k === 'by') return config.settings.roster.by;
     if (k === 'intent') return { c: 'C', p: 'P' }[(autoInputs.intent || '').trim().toLowerCase()] || '';
+    if (k === 'prm') return Roster.guessPrm(inputs.dx);
     return '';
   }
 
   function buildRoster() {
-    $('#rosterFields').replaceChildren(...ROSTER_FIELDS.map(([k, label, title]) => el('label', { title }, el('span', { text: label }),
-      el('input', { type: k === 'date' ? 'date' : 'text', 'data-roster': k, autocomplete: 'off', spellcheck: 'false', oninput: (e) => {
+    const lists = Object.entries(ROSTER_OPTIONS).map(([k, opts]) => el('datalist', { id: 'opt-' + k }, ...opts.map((v) => el('option', { value: v }))));
+    lists.push(el('datalist', { id: 'opt-vs' }));
+    $('#rosterFields').replaceChildren(...lists, ...ROSTER_FIELDS.map(([k, label, title]) => el('label', { title }, el('span', { text: label }),
+      el('input', { type: k === 'date' ? 'date' : 'text', 'data-roster': k, list: ROSTER_OPTIONS[k] || k === 'vs' ? 'opt-' + k : null, autocomplete: 'off', spellcheck: 'false', oninput: (e) => {
         const v = e.target.value;
         if (k === 'date') visitDate = v;
         else if (k === 'by') config.settings.roster.by = v;
@@ -799,6 +812,7 @@
     else roster.push({ row, snap });
     rosterDirty = true;
     inputsUnsaved = false;
+    rememberVs([row.vs]);
     renderRoster();
     toast((at >= 0 ? '已更新名單中的 ' : '已加入名單：') + (row.name || row.mrn || '未命名'));
     return true;
@@ -907,6 +921,7 @@
       if (!r.patients.length) return alert('這份名單沒有病人資料');
       imported = { name: file.name, bytes };
       roster = r.patients.map((p) => ({ row: rowOf(p), snap: null, src: p.row, orig: p }));
+      rememberVs(r.patients.map((p) => p.vs));
       rosterDirty = false;
       renderRoster();
       const left = roster.filter(pending).length;
@@ -916,6 +931,13 @@
     } catch (e) {
       alert('匯入失敗：' + e.message);
     }
+  }
+
+  /** VS 選單：這次用過的名字（只在記憶體，關閉就清除） */
+  function rememberVs(names) {
+    for (const n of names) if (String(n || '').trim()) vsUsed.add(String(n).trim());
+    const dl = $('#opt-vs');
+    if (dl) dl.replaceChildren(...[...vsUsed].sort().map((v) => el('option', { value: v })));
   }
 
   /** Excel 的一列 → 名單項目的欄位（與 rosterRow 相同的鍵） */

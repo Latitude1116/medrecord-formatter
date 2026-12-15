@@ -398,3 +398,4 @@ body.presenting .toast { bottom: auto; top: 64px; } /* 不蓋住底部的「上�
 .link-bar[hidden] { display: none; }
 .link-bar span { flex: 1; }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
+.chip .chip-name.todo { color: var(--muted); }

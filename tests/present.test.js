@@ -156,3 +156,17 @@ test('展示模式另存：只改指定列的指定格，其他列、格式、�
   assert.strictEqual(s(after, 'plan'), s(before, 'plan'));
   await assert.rejects(Xlsx.updatePatients(a.buffer, [{ row: 999, values: { plan: 'x' } }]), /找不到病人資料/);
 });
+
+test('匯入名單後存回：原本的列就地更新、新病人接在後面，沒動到的列不變', async () => {
+  const todo = (mrn) => p({ mrn, summary: '', dx: '', plan: '', intent: '', icd10: '', age: '' });
+  const a = await Xlsx.addPatients(null, [p(), todo('1002'), todo('1003'), p({ mrn: '1009', intent: 'P' })]);
+  const list = (await Xlsx.readPatients(a.buffer)).patients;
+  const t = list.find((x) => x.mrn === '1002');
+  const up = await Xlsx.updatePatients(a.buffer, [{ row: t.row, values: { ...t, plan: '60Gy in 20fx to prostate', summary: NOTE, intent: 'C' } }]);
+  const done = await Xlsx.addPatients(up.buffer, [p({ mrn: '2001', name: '新病人' })]);
+  const back = (await Xlsx.readPatients(done.buffer)).patients;
+  assert.deepStrictEqual(back.map((x) => x.mrn), ['1001', '1002', '1003', '2001', '1009']); // 新的根治病人排在 Palliation 上方
+  assert.strictEqual(back.find((x) => x.mrn === '1002').plan, '60Gy in 20fx to prostate');
+  assert.strictEqual(back.find((x) => x.mrn === '1003').summary, '');
+  assert.strictEqual(back.find((x) => x.mrn === '1009').palliative, true);
+});

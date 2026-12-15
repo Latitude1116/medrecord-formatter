@@ -745,7 +745,14 @@
         processAll();
       }, onchange: () => { if (k === 'by') persistConfig(); } }))));
     $('#btnRosterAdd').addEventListener('click', () => addToRoster());
-    $('#btnRosterNext').addEventListener('click', () => { if (addToRoster()) clearPatient(); });
+    $('#btnRosterNext').addEventListener('click', () => {
+      if (!addToRoster()) return;
+      clearPatient();
+      const next = roster.find(pending); // 匯入的名單：接著帶入下一位還沒整理的
+      if (next) loadEntry(next, true);
+    });
+    $('#btnRosterImport').addEventListener('click', importRoster);
+    $('#btnXlsxImported').addEventListener('click', saveImported);
     $('#btnXlsxNew').addEventListener('click', () => exportRoster(false));
     $('#btnXlsxAppend').addEventListener('click', () => exportRoster(true));
     // 名單還沒匯出、或正在整理的病歷還沒加入名單：關閉／重新整理前先問（只提醒，不寫入硬碟）
@@ -765,7 +772,7 @@
       if (i && i !== document.activeElement) i.value = rosterValue(k);
     }
     const p = identityProblem() || RtCodes.icdWarning(inputs.dx, rosterValue('icd10'), config.codes);
-    setStatus($('#rosterHint'), p ? '⚠ ' + p : '', 'err');
+    setStatus($('#rosterHint'), p ? '⚠ ' + p : imported ? $('#rosterHint').dataset.imported || '' : '', p ? 'err' : '');
   }
 
   function rosterRow() {
@@ -788,7 +795,7 @@
     if (warn.length && !confirm('請確認：\n\n• ' + warn.join('\n• ') + '\n\n仍要加入名單嗎？')) return false;
     const snap = clone({ inputs, autoInputs, boxCount, manual, clipPicks, clipOff, llmTerms, sessionTerms, person: { ...person, mrn: row.mrn, name: row.name, icd9: row.icd9, icd10: row.icd10, intent: row.intent }, visitDate });
     const at = row.mrn ? roster.findIndex((x) => x.row.mrn === row.mrn) : -1;
-    if (at >= 0) roster[at] = { row, snap };
+    if (at >= 0) roster[at] = { ...roster[at], row, snap }; // 匯入的病人保留原本在 Excel 的列號
     else roster.push({ row, snap });
     rosterDirty = true;
     inputsUnsaved = false;
@@ -818,6 +825,14 @@
     if (hasWork() && inputsUnsaved && !confirm('整理頁目前有還沒加入名單的內容，帶入「' + (p.name || p.mrn) + '」會取代它們。要繼續嗎？')) return false;
     if (linked) endLink();
     clearPatient();
+    fillFromRow(p);
+    linked = { name: p.name || p.mrn || '這位病人', done, cancel };
+    renderLink();
+    return true;
+  }
+
+  /** 名單的一列（Excel 讀出來的欄位）放回整理頁各欄；已整理過的 Summary 切段放回，未整理的只帶名單欄位 */
+  function fillFromRow(p) {
     const s = Present.parseSummary(p.summary);
     const strip = (t, h) => String(t || '').replace(new RegExp('^\\s*' + h + '\\s*[:：]?[ \\t]*\\n?', 'i'), '').trim();
     const put = (k, v) => { v = String(v || '').trim(); if (v) { inputs[k] = v; manual[k] = true; } };
@@ -830,7 +845,7 @@
       const items = Present.examItems(s.exam);
       items.forEach((t, i) => { inputs['exam#' + (i + 1)] = t; clipOff['exam#' + (i + 1)] = true; });
       boxCount.exam = items.length;
-    } else put('presentation', p.summary); // 找不到段落標題：整段放在 Initial presentation，請使用者自行整理
+    } else if (String(p.summary || '').trim()) put('presentation', p.summary); // 找不到段落標題：整段放在 Initial presentation，請使用者自行整理
     put('dx', strip(p.dx, 'Dx') || s.dx);
     put('plan', strip(p.plan, 'Plan') || s.plan);
     const sex = String(p.sex || '').trim();
@@ -844,11 +859,8 @@
     };
     for (const k of ['mrn', 'name', 'vs', 'icd9', 'icd10', 'prm', 'intent', 'by']) if (String(p[k] || '').trim()) person[k] = String(p[k]).trim();
     visitDate = p.date || '';
-    linked = { name: p.name || p.mrn || '這位病人', done, cancel };
     inputsUnsaved = false;
     buildSections();
-    renderLink();
-    return true;
   }
 
   function renderLink() {
@@ -878,9 +890,79 @@
     done(row);
   }
 
+  // ------------------------------------------------------------------
+  // 先匯入名單再一位一位整理：名單只在記憶體；存回時另存新檔，原檔不動
+  // ------------------------------------------------------------------
+  let imported = null; // { name, bytes } 匯入的名單檔
+  /** 匯入的病人還沒整理：Excel 裡沒有 Summary，這次也還沒加入過 */
+  const pending = (x) => x.src && !x.snap && !String(x.orig.summary || '').trim();
+
+  async function importRoster() {
+    if (roster.length && rosterDirty && !confirm('目前名單有 ' + roster.length + ' 位還沒匯出，匯入新名單會取代它們。要繼續嗎？')) return;
+    const file = await pickFile('.xlsx');
+    if (!file) return;
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const r = await Xlsx.readPatients(bytes, Xlsx.streamCodec);
+      if (!r.patients.length) return alert('這份名單沒有病人資料');
+      imported = { name: file.name, bytes };
+      roster = r.patients.map((p) => ({ row: rowOf(p), snap: null, src: p.row, orig: p }));
+      rosterDirty = false;
+      renderRoster();
+      const left = roster.filter(pending).length;
+      toast('已匯入 ' + roster.length + ' 位' + (left ? '，' + left + ' 位還沒整理' : ''));
+      const next = roster.find(pending);
+      if (next && !(hasWork() && inputsUnsaved)) loadEntry(next, true);
+    } catch (e) {
+      alert('匯入失敗：' + e.message);
+    }
+  }
+
+  /** Excel 的一列 → 名單項目的欄位（與 rosterRow 相同的鍵） */
+  const rowOf = (p) => Object.fromEntries(Object.keys(Xlsx.HEADERS).map((k) => [k, String(p[k] == null ? '' : p[k])]));
+
+  /** 點名單上的人：這次整理過的載回快照；匯入但還沒動過的從 Excel 內容帶入 */
+  function loadEntry(x, quiet) {
+    if (x.snap) return loadFromRoster(x);
+    if (!quiet && hasWork() && inputsUnsaved && !confirm('載入「' + (x.row.name || x.row.mrn) + '」會取代目前欄位的內容，繼續嗎？')) return;
+    if (linked) endLink();
+    clearPatient();
+    fillFromRow(x.orig);
+    toast((pending(x) ? '開始整理：' : '已帶入：') + (x.row.name || x.row.mrn) + '（整理完按「加入名單」）');
+  }
+
+  /** 存回匯入的名單：原本的列就地更新、新加的病人接在後面；另存新檔 */
+  async function saveImported() {
+    if (!imported) return;
+    try {
+      const codec = Xlsx.streamCodec;
+      const changed = roster.filter((x) => x.src && x.snap);
+      const added = roster.filter((x) => !x.src);
+      let bytes = imported.bytes;
+      if (changed.length) bytes = (await Xlsx.updatePatients(bytes, changed.map((x) => ({ row: x.src, values: x.row })), codec)).buffer;
+      if (added.length) bytes = (await Xlsx.addPatients(bytes, added.map((x) => x.row), codec, false)).buffer;
+      const name = imported.name.replace(/\.xlsx$/i, '') + '_整理.xlsx';
+      let r;
+      if (platform.name === 'desktop') r = await api.saveXlsx(name, bytes);
+      else { download(name, new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); r = { saved: true, path: name + '（已下載）' }; }
+      if (!r || !r.saved) return;
+      // 存好的檔成為新的底稿（新加的病人有了列號，之後可以繼續改）
+      const snaps = new Map(roster.filter((x) => x.snap && x.row.mrn).map((x) => [x.row.mrn, x.snap]));
+      const back = await Xlsx.readPatients(bytes, codec);
+      imported = { name: imported.name, bytes };
+      roster = back.patients.map((p) => ({ row: rowOf(p), snap: snaps.get(String(p.mrn).trim()) || null, src: p.row, orig: p }));
+      rosterDirty = false;
+      renderRoster();
+      toast('已另存：' + r.path + '（更新 ' + changed.length + ' 位、新增 ' + added.length + ' 位）');
+    } catch (e) {
+      alert('存檔失敗：' + e.message);
+    }
+  }
+
   function renderRoster() {
     $('#rosterList').replaceChildren(...roster.map((x, i) => el('span', { class: 'chip' },
-      el('button', { type: 'button', class: 'chip-name', title: '點一下載回來修改', text: (i + 1) + '. ' + (x.row.name || x.row.mrn || '未命名') + (/^p/i.test(x.row.intent) ? '（緩和）' : ''), onclick: () => loadFromRoster(x) }),
+      el('button', { type: 'button', class: 'chip-name' + (pending(x) ? ' todo' : ''), title: pending(x) ? '還沒整理，點一下帶入' : '點一下載回來修改',
+        text: (imported ? (pending(x) ? '○ ' : '✓ ') : '') + (i + 1) + '. ' + (x.row.name || x.row.mrn || '未命名') + (/^p/i.test(x.row.intent) ? '（緩和）' : ''), onclick: () => loadEntry(x) }),
       el('button', { type: 'button', title: '從名單移除', 'aria-label': '移除 ' + x.row.name, text: '×', onclick: () => {
         if (!confirm('從名單移除「' + (x.row.name || x.row.mrn) + '」？')) return;
         roster.splice(i, 1);
@@ -889,6 +971,13 @@
       } }))));
     $('#rosterExport').hidden = !roster.length;
     $('#btnXlsxNew').textContent = '匯出新 Excel（' + roster.length + ' 位）';
+    $('#btnXlsxImported').hidden = !imported;
+    if (imported) {
+      const left = roster.filter(pending).length;
+      $('#btnXlsxImported').textContent = '存回匯入的名單…（另存）';
+      $('#rosterHint').dataset.imported = '匯入 ' + roster.length + ' 位，' + (left ? '還有 ' + left + ' 位沒整理' : '都整理過了');
+    }
+    refreshRoster();
   }
 
   async function exportRoster(append) {
@@ -898,7 +987,7 @@
       if (!r.saved) return;
       rosterDirty = false;
       toast('已匯出 ' + rows.length + ' 位：' + r.path + (r.grouped ? '' : '（此檔無法分區，已接在最後）'));
-      if (confirm('已匯出 ' + rows.length + ' 位。要清空名單嗎？\n（不清空的話，下次匯出會再包含這些病人）')) { roster = []; renderRoster(); }
+      if (confirm('已匯出 ' + rows.length + ' 位。要清空名單嗎？\n（不清空的話，下次匯出會再包含這些病人）')) { roster = []; imported = null; renderRoster(); }
     } catch (e) {
       alert('匯出失敗：' + e.message);
     }

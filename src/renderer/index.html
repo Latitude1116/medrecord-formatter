@@ -68,9 +68,11 @@
         <div class="roster-actions">
           <button id="btnRosterNext" class="btn btn-primary" title="加入名單，然後清空所有欄位">加入並換下一位</button>
           <button id="btnRosterAdd" class="btn" title="加入名單，保留目前內容">加入名單</button>
+          <button id="btnRosterImport" class="btn" title="先匯入名單 Excel，再一位一位整理（只在記憶體，存回時另存新檔）">匯入名單…</button>
         </div>
         <div id="rosterList" class="roster-list"></div>
         <div class="roster-actions" id="rosterExport" hidden>
+          <button id="btnXlsxImported" class="btn btn-primary" hidden>存回匯入的名單…</button>
           <button id="btnXlsxNew" class="btn">匯出新 Excel</button>
           <button id="btnXlsxAppend" class="btn">接在既有 Excel 後面…</button>
         </div>

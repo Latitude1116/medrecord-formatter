@@ -83,11 +83,15 @@
 
   /**
    * 每格一項檢查：整格併成一段並加上前綴，各項換行；空格略過。
-   * { text } 是已裁切好的項目，保留分行。sort='desc' 由新到舊，沒有日期的排最後。
+   * { text } 是已裁切好的項目，保留分行。sort='asc' 由舊到新、'desc' 由新到舊；沒有日期的排最後。
    */
   function formatBoxes(list, prefix, sort) {
     const textOf = (x) => String((x && typeof x === 'object' ? x.text : x) || '').trim();
-    if (sort === 'desc') list = list.slice().sort((a, b) => leadingDate(textOf(b)) - leadingDate(textOf(a)));
+    if (sort === 'asc' || sort === 'desc') {
+      const key = (x) => leadingDate(textOf(x)) || Infinity; // 沒有日期的排最後
+      const dir = sort === 'asc' ? 1 : -1;
+      list = list.slice().sort((a, b) => (key(a) === key(b) ? 0 : key(a) === Infinity ? 1 : key(b) === Infinity ? -1 : dir * (key(a) - key(b))));
+    }
     const items = list.map((x) => {
       const t = textOf(x);
       if (x && typeof x === 'object') return t;

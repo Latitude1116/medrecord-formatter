@@ -118,11 +118,107 @@
       if (parts.length === 1 && DATE_START.test(line)) parts = line.split(DATE_SPLIT);
       out.push(...parts.map((x) => x.trim()).filter(Boolean));
     }
+    return sortByDate(out);
+  }
+
+  /** 項目裡第一個日期（西元或民國年，/ . - 分隔）轉成數字；沒有回傳 0 */
+  function firstDate(t) {
+    const m = /(?:^|[^\d/.-])(\d{4}|1\d\d)[/.-](\d{1,2})[/.-](\d{1,2})(?![\d/])/.exec(t);
+    if (!m) return 0;
+    const y = Number(m[1]) + (m[1].length === 3 ? 1911 : 0);
+    return Number(m[2]) <= 12 && Number(m[3]) <= 31 ? y * 10000 + Number(m[2]) * 100 + Number(m[3]) : 0;
+  }
+
+  /**
+   * 依日期由舊到新（使用者 2026-12-15 指定）。沒有日期的項目跟著鄰近的報告走：
+   * 短的（像「Image:」小標題）跟下一份，其他跟上一份；整組都沒有日期的排最後。只調順序、不改字。
+   */
+  function sortByDate(items) {
+    if (items.length < 2) return items;
+    const groups = [];
+    let carry = [];
+    items.forEach((t, i) => {
+      const d = firstDate(t);
+      if (d) { groups.push({ d, items: [...carry, t] }); carry = []; return; }
+      const prev = groups[groups.length - 1];
+      if (t.length > 20 && prev && !carry.length) prev.items.push(t);
+      else carry.push(t);
+      if (i === items.length - 1 && carry.length) {
+        if (prev) prev.items.push(...carry);
+        else groups.push({ d: 0, items: carry });
+      }
+    });
+    const key = (g) => g.d || Infinity;
+    return groups.map((g, i) => ({ g, i }))
+      .sort((a, b) => (key(a.g) === key(b.g) ? a.i - b.i : key(a.g) === Infinity ? 1 : key(b.g) === Infinity ? -1 : key(a.g) - key(b.g)))
+      .flatMap((x) => x.g.items);
+  }
+
+  /**
+   * 把 Summary 裡某一段換成新內容（展示模式修改用）。只動該段，其他行原樣保留。
+   * 原本是「標題: 內容」一行且新內容也只有一行，就維持同一行；同一段出現兩次時合併成一段。
+   * 找不到該段就加在最後。
+   */
+  function replaceSection(summary, key, text) {
+    const title = (HEADS.find((h) => h[0] === key) || [])[1];
+    if (!title) throw new Error('未知的段落：' + key);
+    text = String(text || '').replace(/\r\n?/g, '\n').trim();
+    const lines = String(summary || '').replace(/\r\n?/g, '\n').split('\n');
+    const out = [];
+    let cur = null;
+    let done = false;
+    for (let i = 0; i < lines.length; i++) {
+      const m = HEAD_RE.exec(lines[i]);
+      if (m) cur = keyOf(m[1]);
+      if (cur !== key) { out.push(lines[i]); continue; }
+      if (!m) continue; // 舊內容不要
+      if (done) continue; // 同一段第二次出現：已合併到第一次
+      done = true;
+      // 段落結尾的空行保留（段與段之間的間隔）
+      let j = i + 1;
+      while (j < lines.length && !HEAD_RE.exec(lines[j])) j++;
+      let blanks = 0;
+      while (j - blanks - 1 > i && !lines[j - blanks - 1].trim()) blanks++;
+      const sep = (/[:：]/.exec(lines[i].slice(lines[i].indexOf(m[1]) + m[1].length)) || [':'])[0];
+      if (m[2] !== undefined && m[2] !== '' && !text.includes('\n')) out.push(lines[i].replace(/[:：].*$/, sep + ' ' + text));
+      else out.push(lines[i].replace(/[:：].*$/, '').replace(/\s+$/, '') + (/[:：]/.test(lines[i]) ? sep : ''), ...(text ? text.split('\n') : []));
+      for (let k = 0; k < blanks; k++) out.push('');
+    }
+    if (!done) {
+      while (out.length && !out[out.length - 1].trim()) out.pop();
+      out.push('', title + ':', ...(text ? text.split('\n') : []));
+    }
+    return out.join('\n');
+  }
+
+  /** 診斷／Plan 欄原本若以「Dx:」「Plan:」開頭，改完照樣加回 */
+  function withHead(old, head, text) {
+    const m = new RegExp('^\\s*' + head + '\\s*[:：]?[ \\t]*(\\n?)', 'i').exec(String(old || ''));
+    return m && String(old).trim() ? m[0].trim() + (m[1] ? '\n' : ' ') + String(text || '').trim() : String(text || '').trim();
+  }
+
+  /**
+   * 展示模式的修改套回名單的一列。edits 的鍵：dx、plan、presentation、pe、exam（Summary 裡的段落）、
+   * raw（找不到段落標題時的整段 Summary）、intent、vs。回傳要寫回 Excel 的欄位值。
+   */
+  function applyEdits(p, edits) {
+    const out = {};
+    let summary = String(p.summary || '');
+    const s = parseSummary(summary);
+    for (const [k, v] of Object.entries(edits)) {
+      if (k === 'raw') summary = String(v || '').trim();
+      else if (k === 'dx' || k === 'plan') {
+        out[k] = withHead(p[k], k === 'dx' ? 'Dx' : 'Plan', v);
+        if (s.ok && s[k]) summary = replaceSection(summary, k, v); // Summary 裡也有這段就一起改，兩邊一致
+      } else if (['presentation', 'pe', 'exam'].includes(k)) summary = replaceSection(summary, k, v);
+      else if (k === 'intent' || k === 'vs') out[k] = String(v || '').trim();
+    }
+    if (summary !== String(p.summary || '')) out.summary = summary;
     return out;
   }
 
   /** 名單抽屜裡顯示的一行簡短診斷 */
   const shortDx = (dx) => String(dx || '').split('\n').map((x) => x.trim()).find(Boolean) || '';
 
-  return { maskName, parseSummary, historyExtras, examItems, view, shortDx };
+  return { maskName, parseSummary, historyExtras, examItems, sortByDate, replaceSection, applyEdits, view, shortDx };
 });

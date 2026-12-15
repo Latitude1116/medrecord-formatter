@@ -147,6 +147,7 @@
   let llmTerms = {}; // sectionId -> [{text,label}]
   let roster = []; // 待匯出的病人 [{ row, snap }]，只在記憶體
   let rosterDirty = false; // 有病人還沒匯出
+  let inputsUnsaved = false; // 正在整理的病歷改過、還沒加入名單（關閉前提醒；不自動存檔）
   let person = {}; // 目前病人的名單欄位（使用者填過的）
   let visitDate = ''; // 每位病人各自填，換下一位時清空
   let pickedCode = ''; // 適應症參考中展開的代碼
@@ -283,6 +284,7 @@
       // 換貼另一份報告時，上一份的點選不可沿用
       if (e.inputType === 'insertFromPaste' || !ta.value.trim()) { delete clipPicks[key]; delete clipOff[key]; }
       inputs[key] = ta.value;
+      inputsUnsaved = true;
       manual[key] = true;
       // Plan 清空：Indication 恢復依 Intent 自動產生
       if (key === 'plan' && !ta.value.trim()) manual.indication = false;
@@ -745,7 +747,8 @@
     $('#btnRosterNext').addEventListener('click', () => { if (addToRoster()) clearPatient(); });
     $('#btnXlsxNew').addEventListener('click', () => exportRoster(false));
     $('#btnXlsxAppend').addEventListener('click', () => exportRoster(true));
-    window.addEventListener('beforeunload', (e) => { if (rosterDirty) { e.preventDefault(); e.returnValue = ''; } });
+    // 名單還沒匯出、或正在整理的病歷還沒加入名單：關閉／重新整理前先問（只提醒，不寫入硬碟）
+    window.addEventListener('beforeunload', (e) => { if (rosterDirty || (inputsUnsaved && hasWork())) { e.preventDefault(); e.returnValue = ''; } });
   }
 
   function identityProblem() {
@@ -787,6 +790,7 @@
     if (at >= 0) roster[at] = { row, snap };
     else roster.push({ row, snap });
     rosterDirty = true;
+    inputsUnsaved = false;
     renderRoster();
     toast((at >= 0 ? '已更新名單中的 ' : '已加入名單：') + (row.name || row.mrn || '未命名'));
     return true;
@@ -833,6 +837,7 @@
   }
 
   function clearPatient() {
+    inputsUnsaved = false;
     inputs = {}; autoInputs = {}; boxCount = {}; manual = {}; results = {}; clipped = {}; clipPicks = {}; clipOff = {}; llmTerms = {}; sessionTerms = [];
     person = {}; pickedCode = ''; pickedRegimen = 0; withBoost = true; visitDate = '';
     otherOpen = {};
@@ -1158,7 +1163,8 @@
         el('label', {}, el('input', { type: 'checkbox', checked: c.enabled !== false, onchange: (e) => { c.enabled = e.target.checked; } }), ' 啟用自動裁切'),
         el('p', { class: 'note' }, '套用的欄位：', ...t.sections.filter((s) => s.multi).map((s) =>
           el('label', { class: 'clip-sec' }, el('input', { type: 'checkbox', checked: !!s.clip, onchange: (e) => { s.clip = e.target.checked; } }), ' ' + s.title,
-            '　', el('input', { type: 'checkbox', checked: s.sort === 'desc', onchange: (e) => { s.sort = e.target.checked ? 'desc' : ''; } }), ' 依日期由新到舊'))),
+            '　排序 ', el('select', { onchange: (e) => { s.sort = e.target.value; } },
+              ...[['asc', '依日期由舊到新'], ['desc', '依日期由新到舊'], ['', '照貼上順序']].map(([v, t]) => el('option', { value: v, text: t, selected: (s.sort || '') === v })))))),
         el('h3', { text: '裁切規則（由上往下，用第一個符合的）' }),
         el('p', { class: 'note', text: '「保留段落」每行一段，格式為「開始 ~~ 結束」：從符合開始的行（含）留到符合結束的行（不含）；開始空白＝從頭，結束空白＝到最後。「標題行」「另外保留的行」有括號群組時只留括號內的文字。' }),
         ...c.rules.map(ruleCard),
@@ -1292,6 +1298,11 @@
       const pathLine = el('span', { class: 'mono', text: '…' });
       platform.configPath().then((p) => { pathLine.textContent = p; });
       return el('div', {},
+        el('h3', { text: '外觀' }),
+        el('div', { class: 'grid-form' },
+          el('label', { text: '顏色' }),
+          el('select', { onchange: (e) => { s.theme = e.target.value; } },
+            ...[['light', '淺色'], ['dark', '深色'], ['system', '跟隨系統']].map(([v, t]) => el('option', { value: v, text: t, selected: (s.theme || 'light') === v })))),
         el('h3', { text: '遮蔽顯示' }),
         el('div', { class: 'grid-form' },
           el('label', { text: '遮蔽符號' }),
@@ -1363,6 +1374,7 @@
     const needSetup = now.enabled && (!old.enabled || old.model !== now.model || old.url !== now.url);
     if (needSetup) now.enabled = false;
     config = Defaults.mergeConfig(d);
+    applyTheme();
     if (!config.settings.llm.enabled) llmTerms = {};
     await persistConfig();
     $('#settingsDialog').close();
@@ -1393,10 +1405,19 @@
     showInputTab(t);
   });
 
+  /** 淺色（預設）／深色／跟隨系統 */
+  const darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  function applyTheme() {
+    const t = (config && config.settings.theme) || 'light';
+    document.documentElement.dataset.theme = t === 'system' ? (darkQuery && darkQuery.matches ? 'dark' : 'light') : t === 'dark' ? 'dark' : 'light';
+  }
+  if (darkQuery) darkQuery.addEventListener('change', applyTheme);
+
   async function init() {
     let saved = null;
     try { saved = await platform.loadConfig(); } catch (e) { /* 用預設 */ }
     config = Defaults.mergeConfig(saved);
+    applyTheme();
     // 網頁版不提供本機 LLM（無法安裝 Ollama，網頁也禁止連到任何其他位址）
     if (platform.name === 'browser') {
       config.settings.llm.enabled = false;

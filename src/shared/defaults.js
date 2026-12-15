@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function (RtCodes) {
   'use strict';
 
-  const CONFIG_VERSION = 17;
+  const CONFIG_VERSION = 18;
 
   // ---- 共用片段 ----
   const CJK = String.raw`一-鿿`;
@@ -399,7 +399,7 @@
         ].join('\n'),
       },
       {
-        id: 'exam', title: 'Exam', format: '{title}:\n{content}', itemPrefix: '*', multi: 2, clip: true, sort: 'desc', order: 4, tab: 'Exam',
+        id: 'exam', title: 'Exam', format: '{title}:\n{content}', itemPrefix: '*', multi: 2, clip: true, sort: 'asc', order: 4, tab: 'Exam',
         placeholder: EXAM_HINT,
       },
       { id: 'dx', title: 'Dx', rows: 1, order: 2, format: '{title}: \n{content}', placeholder: '診斷、分期、risk group（可用左上的部位選單帶入）' },
@@ -421,6 +421,7 @@
     maskChar: '○',
     maskLength: 3,
     keepLength: false,
+    theme: 'light', // 'light'＝淺色（預設）、'dark'＝深色、'system'＝跟隨系統
     roster: { by: '' }, // Excel 名單：記住整理者代號（VS、日期每位病人各自填）
     llm: {
       enabled: false,
@@ -462,7 +463,7 @@
         top: !!s.top, // 輸入框排到最上面（不影響輸出順序）
         order: Math.min(99, Math.max(0, Math.floor(Number(s.order)) || 0)), // 輸入框的排列順序（小的在上；0 = 依 top 與範本順序）；不影響輸出順序
         clip: !!s.clip, // 貼上的檢查報告自動裁切
-        sort: s.sort === 'desc' ? 'desc' : '', // desc = 各項依日期由新到舊
+        sort: ['asc', 'desc'].includes(s.sort) ? s.sort : '', // asc = 各項依日期由舊到新；desc = 由新到舊
         attachTo: String(s.attachTo || ''), // 不顯示輸入框，小欄位改放在這個欄位的標題旁
         tab: String(s.tab || '').trim().slice(0, 20), // 輸入框放在另一個分頁（例如 Exam）；空白 = 主分頁「病歷」
       };
@@ -539,7 +540,7 @@
     if ((saved.version || 1) < 5) {
       const exam = template.name === 'RT initial note' && template.sections.find((s) => s.id === 'exam' && s.multi);
       if (exam) {
-        Object.assign(exam, { clip: true, sort: 'desc' });
+        Object.assign(exam, { clip: true, sort: 'asc' });
         if (/^每格貼一項檢查/.test(exam.placeholder)) exam.placeholder = EXAM_HINT;
       }
       rules = [...rules, ...base.rules.filter((r) => r.id.startsWith('report-') && !rules.some((x) => x.id === r.id))];
@@ -592,12 +593,18 @@
       const sex = template.fields.sex;
       Object.assign(sex, { label: DEFAULT_FIELDS.sex.label, choices: clone(DEFAULT_FIELDS.sex.choices), other: DEFAULT_FIELDS.sex.other });
     }
+    // 0.9.2 以前：Exam 預設由新到舊，改為由舊到新（使用者 2026-12-15 指定）
+    if ((saved.version || 1) < 18 && template.name === 'RT initial note') {
+      const exam = template.sections.find((s) => s.id === 'exam');
+      if (exam && exam.sort === 'desc') exam.sort = 'asc';
+    }
     let codes = Array.isArray(saved.codes) ? saved.codes.filter((x) => x && x.code) : base.codes;
     // 0.8.x 以前：代碼表更新（2026-12），沒改過的代碼換新、補上新代碼
     // 0.8.3：適應症引用改成只寫試驗名
     // 0.8.4：多種 regimen 改成每行一種
     // 0.8.9：攝護腺高風險改 45/68Gy、加 PCS5；0.8.10：prodef 文字精簡、prohr 加 45/75.6Gy
-    if (Array.isArray(saved.codes) && (saved.version || 1) < 17) codes = RtCodes.upgradeCodes(codes, saved.version).codes;
+    // 0.9.3：多劑量改由高到低（如 48/43.2Gy in 24fx），target 順序跟著反轉
+    if (Array.isArray(saved.codes) && (saved.version || 1) < 18) codes = RtCodes.upgradeCodes(codes, saved.version).codes;
     const c = clone(saved.clip || null);
     // 0.7.0 存過的裁切規則補上陽性判斷
     if (c && Array.isArray(c.rules) && saved.version < 6) {

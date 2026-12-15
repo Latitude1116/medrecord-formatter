@@ -53,11 +53,12 @@ function createWindow() {
   });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
-  // 名單還沒匯出就要關閉
+  // 有內容還沒存就要關閉（名單沒匯出、展示名單的修改沒另存、正在整理的病歷沒加入名單）
   win.webContents.on('will-prevent-unload', (e) => {
     const choice = dialog.showMessageBoxSync(win, {
-      type: 'warning', buttons: ['回去匯出', '不匯出，直接關閉'], defaultId: 0, cancelId: 0,
-      message: 'Excel 名單還有病人沒有匯出', detail: '名單只在記憶體中，關閉後就會消失。',
+      type: 'warning', buttons: ['回去', '不存，直接關閉'], defaultId: 0, cancelId: 0,
+      message: '還有內容沒有存起來',
+      detail: '可能是：Excel 名單還沒匯出、展示名單的修改還沒另存，或正在整理的病歷還沒加入名單。這些只在記憶體中，關閉後就會消失。',
     });
     if (choice === 1) e.preventDefault();
   });
@@ -143,6 +144,19 @@ app.whenReady().then(() => {
     if (s.canceled || !s.filePath) return { saved: false };
     await fs.writeFile(s.filePath, buffer);
     return { saved: true, path: s.filePath, grouped };
+  }));
+  // 展示模式修改後另存：一定跳出存檔視窗由使用者選位置；先確認是名單格式才寫
+  ipcMain.handle('xlsx:saveEdited', result(async (win, { defaultName, bytes }) => {
+    const buf = Buffer.from(bytes);
+    await Xlsx.open(buf);
+    const s = await dialog.showSaveDialog(win, {
+      title: '另存修改後的名單',
+      defaultPath: path.join(app.getPath('documents'), path.basename(String(defaultName || '名單_修改.xlsx'))),
+      filters: [{ name: 'Excel 活頁簿', extensions: ['xlsx'] }],
+    });
+    if (s.canceled || !s.filePath) return { saved: false };
+    await fs.writeFile(s.filePath, buf);
+    return { saved: true, path: s.filePath };
   }));
   // 只開 NCCN 網站，用系統瀏覽器；網址固定，不帶病人資料
   ipcMain.handle('nccn:open', result(async (win, url) => {

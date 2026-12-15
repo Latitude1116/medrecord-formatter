@@ -1,7 +1,7 @@
 /* global Xlsx, Present */
 /*
  * 展示名單：讀取已完成的名單 Excel，一次展示一位病人。
- * 檔案只在記憶體讀取（不上傳、不寫入硬碟）；關閉程式或重新整理後就不見了。
+ * 檔案只在記憶體讀取（不上傳）；可以就地修改，但只有按「另存 Excel」才寫檔，原檔不會被覆蓋。
  */
 (function () {
   'use strict';
@@ -35,6 +35,9 @@
   let at = 0;
   let tab = 'summary';
   let fileName = '';
+  let bytes = null; // 讀進來的原始檔（記憶體），另存時以它為底只改有修改的格子
+  let editing = null; // 編輯中：{ 欄位: 輸入框 }
+  const edited = new Map(); // 列號 -> 要寫回 Excel 的欄位值（尚未另存）
 
   const present = $('#present');
   const isOpen = () => !present.hidden;
@@ -51,10 +54,15 @@
 
   async function load(file) {
     if (!file) return;
+    if (edited.size && !confirm('目前名單有 ' + edited.size + ' 位的修改還沒另存，開啟新檔會放棄這些修改。要繼續嗎？')) return;
     if (!/\.xlsx$/i.test(file.name)) return alert('請選擇 .xlsx 檔（舊版 .xls 請先用 Excel 另存成 .xlsx）');
     try {
-      const r = await Xlsx.readPatients(new Uint8Array(await file.arrayBuffer()), Xlsx.streamCodec);
+      const data = new Uint8Array(await file.arrayBuffer());
+      const r = await Xlsx.readPatients(data, Xlsx.streamCodec);
       if (!r.patients.length) return alert('這份名單沒有病人資料');
+      bytes = data;
+      edited.clear();
+      editing = null;
       list = r.patients.map((p) => ({ p, v: Present.view(p) }));
       order = [...list.filter((x) => !x.v.palliative), ...list.filter((x) => x.v.palliative)];
       fileName = file.name;
@@ -75,6 +83,7 @@
 
   function go(i) {
     if (!order.length) return;
+    if (editing) commitEdit(); // 換人前先保留正在改的內容
     at = (i + order.length) % order.length;
     tab = 'summary';
     render();
@@ -97,10 +106,12 @@
     if (!order.length) {
       card.replaceChildren(el('div', { class: 'pv-empty' },
         el('p', { text: '按「開啟名單 Excel…」或把名單檔拖到這裡' }),
-        el('p', { class: 'status', text: '檔案只在這台電腦的記憶體裡讀取，不會上傳，也不會存檔。' })));
+        el('p', { class: 'status', text: '檔案只在這台電腦的記憶體裡讀取，不會上傳；修改後要按「另存 Excel…」才會寫檔。' })));
+      renderSaveState();
       return;
     }
     const v = order[at].v;
+    if (editing) return renderEdit();
     const head = el('header', { class: 'pv-head' },
       el('div', { class: 'pv-who' },
         el('span', { class: 'pv-name', text: v.name || '（無姓名）' }),
@@ -135,6 +146,140 @@
     card.replaceChildren(head, tabs, body, foot);
     fitAll();
     renderItems();
+    renderSaveState();
+  }
+
+  // ------------------------------------------------------------------ 就地修改（只改記憶體；按「另存 Excel」才寫檔）
+  /** 目前病人各欄位編輯前的原文（Summary 段落取原文，不含畫面上另外加的共病／病史） */
+  function originals(x) {
+    const s = Present.parseSummary(x.p.summary);
+    const strip = (t, h) => String(t || '').replace(new RegExp('^\\s*' + h + '\\s*[:：]?[ \\t]*\\n?', 'i'), '').trim();
+    const o = { intent: x.p.intent || '', vs: x.p.vs || '' };
+    if (x.v.raw) o.raw = String(x.p.summary || '').trim();
+    else Object.assign(o, { presentation: s.presentation, pe: s.pe, exam: s.exam });
+    o.dx = strip(x.p.dx, 'Dx') || s.dx;
+    o.plan = strip(x.p.plan, 'Plan') || s.plan;
+    return o;
+  }
+
+  function startEdit() {
+    if (!order.length || editing) return;
+    editing = {};
+    render();
+  }
+
+  function renderEdit() {
+    const x = order[at];
+    const o = originals(x);
+    const card = $('#pvCard');
+    const input = (k, label, rows, cls) => {
+      const ta = el('textarea', { class: 'pv-edit-text', rows: String(rows || 3), spellcheck: 'false', 'aria-label': label });
+      ta.value = o[k] || '';
+      editing[k] = ta;
+      return el('label', { class: 'pv-box pv-edit ' + (cls || '') }, el('h3', { text: label }), ta);
+    };
+    const small = (k, label, width) => {
+      const i = el('input', { type: 'text', class: 'pv-edit-small ' + width, spellcheck: 'false', 'aria-label': label });
+      i.value = o[k] || '';
+      editing[k] = i;
+      return el('label', {}, label + ' ', i);
+    };
+    const head = el('header', { class: 'pv-head' },
+      el('div', { class: 'pv-who' },
+        el('span', { class: 'pv-name', text: x.v.name || '（無姓名）' }),
+        el('span', {}, '病歷號 ', el('b', { text: dash(x.v.mrn) })),
+        el('span', { class: 'pv-editing', text: '編輯中' })),
+      el('div', { class: 'pv-who' }, small('vs', 'VS', 'w-vs'), small('intent', 'Intent', 'w-intent')));
+    const tabs = el('nav', { class: 'pv-tabs', role: 'tablist' },
+      ...[['summary', '概要'], ['exam', 'Exam']].map(([k, label]) => el('button', {
+        type: 'button', role: 'tab', class: 'pv-tab' + (tab === k ? ' active' : ''), 'aria-selected': String(tab === k),
+        text: label, onclick: () => { keepDrafts(); tab = k; render(); },
+      })));
+    let body;
+    if (tab === 'summary') {
+      body = el('div', { class: 'pv-summary pv-editing-body' },
+        el('div', { class: 'pv-row top' }, input('dx', 'Dx', 4), input('plan', 'Plan', 4, 'right')),
+        o.raw !== undefined
+          ? el('div', { class: 'pv-row bottom one' }, input('raw', 'Summary（找不到段落標題，修改整段原文）', 8))
+          : el('div', { class: 'pv-row bottom' }, input('presentation', '病史 Initial presentation', 6), input('pe', 'PE', 6, 'right')));
+    } else {
+      body = el('div', { class: 'pv-summary pv-editing-body one' },
+        o.raw !== undefined ? input('raw', 'Summary（找不到段落標題，修改整段原文）', 16) : input('exam', 'Exam（一行一份報告；完成後依日期由舊到新顯示）', 16));
+    }
+    // 切換分頁時保留另一頁已改的內容
+    for (const [k, val] of Object.entries(drafts)) if (editing[k]) editing[k].value = val;
+    const foot = el('footer', { class: 'pv-foot' },
+      el('span', { class: 'status', text: '⌘/Ctrl+Enter 完成，Esc 取消；改完按右上「另存 Excel…」才會寫檔' }),
+      el('button', { type: 'button', class: 'btn', text: '取消', onclick: cancelEdit }),
+      el('button', { type: 'button', class: 'btn btn-primary', text: '完成修改', onclick: () => { commitEdit(); render(); } }));
+    card.replaceChildren(head, tabs, body, foot);
+    renderSaveState();
+    const first = body.querySelector('textarea');
+    if (first && !card.contains(document.activeElement)) first.focus();
+  }
+
+  let drafts = {}; // 編輯中切換分頁時暫存的內容
+  function keepDrafts() {
+    for (const [k, n] of Object.entries(editing || {})) drafts[k] = n.value;
+  }
+
+  function cancelEdit() {
+    editing = null;
+    drafts = {};
+    render();
+  }
+
+  /** 有改的欄位才套用；寫回 Excel 的值累積在 edited，等另存 */
+  function commitEdit() {
+    keepDrafts();
+    const x = order[at];
+    const o = originals(x);
+    const changed = {};
+    for (const [k, val] of Object.entries(drafts)) if (String(val).trim() !== String(o[k] || '').trim()) changed[k] = val;
+    editing = null;
+    drafts = {};
+    if (!Object.keys(changed).length) return;
+    const values = Present.applyEdits(x.p, changed);
+    Object.assign(x.p, values);
+    x.p.palliative = !!x.p.below || /^p/i.test(x.p.intent || '');
+    x.v = Present.view(x.p);
+    edited.set(x.p.row, { ...(edited.get(x.p.row) || {}), ...values });
+    toast('已修改（尚未存檔）：按右上「另存 Excel…」');
+  }
+
+  function renderSaveState() {
+    const b = $('#pvSave');
+    b.hidden = !edited.size;
+    b.textContent = '另存 Excel…（' + edited.size + ' 位已修改）';
+    $('#pvEdit').disabled = !order.length;
+    $('#pvEdit').textContent = editing ? '編輯中…' : '編輯';
+  }
+
+  async function saveEdited() {
+    if (editing) { commitEdit(); render(); }
+    if (!edited.size || !bytes) return;
+    try {
+      const edits = [...edited].map(([row, values]) => ({ row, values }));
+      const { buffer } = await Xlsx.updatePatients(bytes, edits, Xlsx.streamCodec);
+      const name = fileName.replace(/\.xlsx$/i, '') + '_修改.xlsx';
+      let r;
+      if (window.medApi && window.medApi.saveXlsx) r = await window.medApi.saveXlsx(name, buffer);
+      else {
+        const a = el('a', { href: URL.createObjectURL(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })), download: name });
+        document.body.append(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        r = { saved: true, path: name + '（已下載）' };
+      }
+      if (!r || !r.saved) return;
+      bytes = buffer;
+      edited.clear();
+      renderSaveState();
+      toast('已另存：' + r.path);
+    } catch (e) {
+      alert('另存失敗：' + e.message);
+    }
   }
 
   // ------------------------------------------------------------------ 字放不下就縮小（每一格各自處理）
@@ -216,7 +361,11 @@
 
   // ------------------------------------------------------------------ 事件
   $('#btnPresent').addEventListener('click', () => show(true));
-  $('#pvClose').addEventListener('click', () => show(false));
+  $('#pvClose').addEventListener('click', () => { if (editing) { commitEdit(); render(); } show(false); });
+  $('#pvEdit').addEventListener('click', startEdit);
+  $('#pvSave').addEventListener('click', saveEdited);
+  // 有修改還沒另存就關閉或重新整理：瀏覽器會先詢問（不自動存檔）
+  window.addEventListener('beforeunload', (e) => { if (edited.size || editing) { e.preventDefault(); e.returnValue = ''; } });
   $('#pvOpen').addEventListener('click', pick);
   $('#pvPrev').addEventListener('click', () => go(at - 1));
   $('#pvNext').addEventListener('click', () => go(at + 1));
@@ -248,6 +397,12 @@
   window.addEventListener('keydown', (e) => {
     if (!isOpen() || document.querySelector('dialog[open]')) return;
     if (e.key === 'Escape' && !$('#pvDrawer').hidden) { e.preventDefault(); closeDrawer(); return; }
+    if (editing) {
+      if (e.key === 'Escape') { e.preventDefault(); cancelEdit(); }
+      else if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); commitEdit(); render(); }
+      else if ((e.metaKey || e.ctrlKey) && /^[12]$/.test(e.key)) { e.preventDefault(); keepDrafts(); tab = e.key === '1' ? 'summary' : 'exam'; render(); }
+      return; // 編輯中方向鍵用來移動游標，不換人
+    }
     if ((e.metaKey || e.ctrlKey) && /^[12]$/.test(e.key)) {
       e.preventDefault();
       tab = e.key === '1' ? 'summary' : 'exam';
@@ -257,6 +412,7 @@
     if (e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     const step = { ArrowLeft: -1, PageUp: -1, ArrowRight: 1, PageDown: 1 }[e.key];
     if (step) { e.preventDefault(); go(at + step); }
+    else if (e.key === 'e' || e.key === 'E') { e.preventDefault(); startEdit(); }
     else if (e.key === 'Home') { e.preventDefault(); go(0); }
     else if (e.key === 'End') { e.preventDefault(); go(order.length - 1); }
   }, true);

@@ -201,7 +201,11 @@ test('小欄位：性別與 Indication 代碼', () => {
 test('Exam 分格：每格一項、各自換行，空格略過', () => {
   const exam = (list) => buildNote(RT, { ...rtDefaults, exam: list }).split('Exam:\n')[1].split('\nDx:')[0];
   assert.strictEqual(exam(['2026/01/02 MRI\nfinding\n\n2025/12/01 compared', '', '*2026/01/05 Bone scan\nnegative']),
-    '*2026/01/05 Bone scan negative\n*2026/01/02 MRI finding 2025/12/01 compared'); // 由新到舊
+    '*2026/01/02 MRI finding 2025/12/01 compared\n*2026/01/05 Bone scan negative'); // 由舊到新（0.9.3）
+  // 由新到舊、照貼上順序仍可在設定選；沒有日期的排最後
+  const RTd = { ...RT, sections: RT.sections.map((s) => (s.id === 'exam' ? { ...s, sort: 'desc' } : s)) };
+  assert.strictEqual(buildNote(RTd, { ...rtDefaults, exam: ['no date', '2026/01/02 A', '2026/01/05 B'] }).split('Exam:\n')[1].split('\nDx:')[0], '*2026/01/05 B\n*2026/01/02 A\n*no date');
+  assert.strictEqual(exam(['no date', '2026/01/05 B', '115/01/02 A']), '*115/01/02 A\n*2026/01/05 B\n*no date');
   assert.strictEqual(exam(['', '']), '*');
 });
 

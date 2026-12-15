@@ -23,7 +23,7 @@
     "icd9": "1543",
     "icd10": "C210",
     "indication": "locoregional anal canal cancer is indicated for definitive CCRT to preserve organ and improve LC over RT alone (UKCCCCR=ACT I, EORTC); standard concurrent chemotherapy regimen: 5-FU/MMC or capecitabine/MMC (RTOG 87-04, RTOG 98-11, ACT II); cisplatin is used as the alternative of MMC when metastasis (followed by IO) or considering hemotoxicity (ex. HIV+ w/CD4#<200); IMRT is superior to conventional RT in side-effects (RTOG 05-29)",
-    "plan": "IMRT (based on RTOG 05-29): for T2N0, 42/50.4Gy in 28fx to nodal region (mesorectum + presacral + bil external iliac + internal iliac + inguinal)/primary tumor\nIMRT (based on RTOG 05-29): for >=T3N+, 45/50.4/54Gy in 30fx to nodal region/LN <= 3cm/primary tumor and LN > 3cm",
+    "plan": "IMRT (based on RTOG 05-29): for T2N0, 50.4/42Gy in 28fx to primary tumor/nodal region (mesorectum + presacral + bil external iliac + internal iliac + inguinal)\nIMRT (based on RTOG 05-29): for >=T3N+, 54/50.4/45Gy in 30fx to primary tumor and LN > 3cm/LN <= 3cm/nodal region",
     "link": ""
   },
   {
@@ -35,7 +35,7 @@
     "icd9": "1889",
     "icd10": "C679",
     "indication": "Bladder cancer, >=T1, is indicated for definitive CCRT as an alternative to surgery with comparable DFS; concurrent 5-FU + mitomycin C improves locoregional control over RT alone (BC2001)",
-    "plan": "45/54/64.8Gy at 1.8Gy/fx to pelvic/whole bladder/tumor boost\n55Gy in 20fx to whole bladder",
+    "plan": "64.8/54/45Gy at 1.8Gy/fx to tumor boost/whole bladder/pelvic\n55Gy in 20fx to whole bladder",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1417"
   },
   {
@@ -71,7 +71,7 @@
     "icd9": "1749",
     "icd10": "C50919",
     "indication": "Breast cancer is indicated for adjuvant RT post breast-conserving surgery to decrease recurrence by ~1/2 (DCIS, IDC) and breast cancer mortality by ~1/6 (IDC) (DCIS: NSABP B-17, EORTC 10853, UKCCR, SWEDCIS; IDC: NSABP B06, EORTC 10801, EBCTCG meta-analysis); hypofractionation RT is non-inferior to conventional regimen (Canadian regimen; START A and B trial, British regimen); boost is decided by age, grade and margin, not given to every patient (BIG 3-07); 26Gy in 5fx is non-inferior to 40Gy in 15fx (FAST-Forward); simultaneous integrated boost 48Gy in 15fx is non-inferior to sequential boost (IMPORT HIGH; whole breast 36Gy in the trial, 40Gy in our department)",
-    "plan": "40Gy in 15fx to whole breast + boost 10Gy in 5fx to tumor bed\n26Gy in 5fx to whole breast\nsimultaneous integrated boost 40/48Gy in 15fx to whole breast/tumor bed",
+    "plan": "40Gy in 15fx to whole breast + boost 10Gy in 5fx to tumor bed\n26Gy in 5fx to whole breast\nsimultaneous integrated boost 48/40Gy in 15fx to tumor bed/whole breast",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1419"
   },
   {
@@ -119,7 +119,7 @@
     "icd9": "1809",
     "icd10": "C539",
     "indication": "Cervical cancer, FIGO stage IB-IIA, is indicated for definitive RT with non-inferior survival and local control to surgery+RT (Landoni); for large tumor size (>4cm) or FIGO stage >=IIB, is indicated for definitive cisplatin-based CCRT to improve OS/LC than RT alone (RTOG 9001); extended-field RT is indicated for PALN+ or common iliac LN+ (RTOG 7920); induction weekly carboplatin + paclitaxel for 6 weeks before CCRT improves PFS and OS (INTERLACE); for FIGO 2014 stage III-IVA high-risk disease, pembrolizumab added to CCRT improves OS (KEYNOTE-A18)",
-    "plan": "CCRT 45/50.4/59.4Gy at 1.8Gy/fx to para-aortic region/pelvic/parametrium boost + brachytherapy 30Gy in 6fx",
+    "plan": "CCRT 59.4/50.4/45Gy at 1.8Gy/fx to parametrium boost/pelvic/para-aortic region + brachytherapy 30Gy in 6fx",
     "link": ""
   },
   {
@@ -167,7 +167,7 @@
     "icd9": "1509",
     "icd10": "C159",
     "indication": "Esohageal cancer, >=T3 or N1, and T2 with high risk (>3cm, poorly differentiated, LVI+) is indicated for neoadjuvant-intent CCRT to improve LRC and survival (CALGB 9781, FFCD 9901, CROSS); CROSS regimen: 41.4Gy in 23fx with weekly carboplatin/paclitaxel (CROSS); adjuvant nivolumab for patients without pCR after neoadjuvant CCRT and surgery (CheckMate 577)",
-    "plan": "pre-op CCRT 43.2/48Gy in 24fx to risky nodal region including CTV48+margin(cranial-caudal 1-2cm; transverse 0.5cm)/GTV+margin(cranial-caudal 3-4cm; transverse 1cm)",
+    "plan": "pre-op CCRT 48/43.2Gy in 24fx to GTV+margin(cranial-caudal 3-4cm; transverse 1cm)/risky nodal region including CTV48+margin(cranial-caudal 1-2cm; transverse 0.5cm)",
     "link": ""
   },
   {
@@ -179,7 +179,7 @@
     "icd9": "1509",
     "icd10": "C159",
     "indication": "definitive CCRT is indicated for inoperable esophageal cancer to improve survival than RT alone (RTOG 8501); also as an alternative to surgery with comparable survival (FFCD 9102); higher dose (>60Gy) can be considered for cervical esophageal SCC (Zenda); dose escalation to 61.6Gy for thoracic esophageal cancer showed no benefit in local control (ARTDECO)",
-    "plan": "CCRT 45/50.4Gy in 25fx to risky nodal region including CTV50.4+margin(cranial-caudal 1-2cm; transverse 0.5cm)/GTV+margin(cranial-caudal 3-4cm; transverse 1cm), consider boost to 64.8Gy for cervical esophgeal cancer",
+    "plan": "CCRT 50.4/45Gy in 25fx to GTV+margin(cranial-caudal 3-4cm; transverse 1cm)/risky nodal region including CTV50.4+margin(cranial-caudal 1-2cm; transverse 0.5cm), consider boost to 64.8Gy for cervical esophgeal cancer",
     "link": ""
   },
   {
@@ -203,7 +203,7 @@
     "icd9": "1919",
     "icd10": "C719",
     "indication": "high grade glioma, post-op RT improves MS than observation; for patients aged >=65, short-course 40Gy in 15fx with concurrent temozolomide improves OS over RT alone (Perry)",
-    "plan": "46/60Gy in 23/30fx to tumor or surgical bed+perifocal edema/tumor or surgical bed (guided by MRI T1/T2W)\nfor age >=65: 40Gy in 15fx with concurrent temozolomide",
+    "plan": "60/46Gy in 30/23fx to tumor or surgical bed (guided by MRI T1/T2W)/tumor or surgical bed+perifocal edema\nfor age >=65: 40Gy in 15fx with concurrent temozolomide",
     "link": ""
   },
   {
@@ -227,7 +227,7 @@
     "icd9": "1489",
     "icd10": "C139",
     "indication": "hypopharyngeal cancer, >=T2 or N1, is indicated for: \n(1) induction CHT followed by adjuvant RT+/-CHT based on response to indCHT (EORTC 24891)\n(2) definitive CCRT to preserve organ with non-inferior result compared with Sg+adj.RT (NCCN, Singapore study)",
-    "plan": "CCRT 56/63/70Gy in 35fx to contralat. II-V+bilat. SCF/PPS+RPN+ipsilat. Ib-V/GTV+0.5~1cm margin",
+    "plan": "CCRT 70/63/56Gy in 35fx to GTV+0.5~1cm margin/PPS+RPN+ipsilat. Ib-V/contralat. II-V+bilat. SCF",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1437"
   },
   {
@@ -239,7 +239,7 @@
     "icd9": "1489",
     "icd10": "C139",
     "indication": "hypopharyngeal cancer, T1-2 N0, is indicated for definitive RT alone to preserve organ with good LRC and voice quality (Aaltonen)",
-    "plan": "56/63/70Gy in 35fx to contralat. II-V+bilat. SCF/PPS+RPN+ipsilat. Ib-V/GTV+0.5~1cm margin",
+    "plan": "70/63/56Gy in 35fx to GTV+0.5~1cm margin/PPS+RPN+ipsilat. Ib-V/contralat. II-V+bilat. SCF",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1437"
   },
   {
@@ -251,7 +251,7 @@
     "icd9": "1619",
     "icd10": "C329",
     "indication": "laryngeal cancer, >=T2 or N1, is indicated for:\n(1) definitive CCRT to preserve organ with good LRC (RTOG 91-11)\n(2) induction CHT followed by adjuvant RT+/-CHT based on response to indCHT with less acute toxicity (VALSG, RTOG 91-11)",
-    "plan": "56/63/70Gy in 35fx to bil V+SCF/bil Ib-IV/GTV+0.5~1cm margin, if subglottic or soft tissue extension then consider to include VI",
+    "plan": "70/63/56Gy in 35fx to GTV+0.5~1cm margin/bil Ib-IV/bil V+SCF, if subglottic or soft tissue extension then consider to include VI",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1437"
   },
   {
@@ -311,7 +311,7 @@
     "icd9": "1479",
     "icd10": "C119",
     "indication": "NPC is indicated for definite RT; if >=T2 or N1, then definitive CCRT is indiacted for survival benefit (Int 0099; SQMP01); induction chemotherapy followed by CCRT can also be considered (Sun); induction gemcitabine + cisplatin for 3 cycles followed by CCRT improves RFS and OS (Zhang)",
-    "plan": "56/63/70Gy in 35fx to bil Ib+IV+Vb/bil. RPN+II-III+Va+NP+PPF+At least 5 mm from choana and Maxillary sinuses+ foramina ovale, rotundum, lacerum+Sphenoid sinus+Clivus/GTV+0.5~1cm margin; plus 1-2 level below involved LN(+) level; include Ib in 63Gy for any of the following: Ib+, ENE or bulky level II LN(>2cm), ipsilateral >4 nodes, structure drain to Ib as first echelon site",
+    "plan": "70/63/56Gy in 35fx to GTV+0.5~1cm margin/bil. RPN+II-III+Va+NP+PPF+At least 5 mm from choana and Maxillary sinuses+ foramina ovale, rotundum, lacerum+Sphenoid sinus+Clivus/bil Ib+IV+Vb; plus 1-2 level below involved LN(+) level; include Ib in 63Gy for any of the following: Ib+, ENE or bulky level II LN(>2cm), ipsilateral >4 nodes, structure drain to Ib as first echelon site",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1437"
   },
   {
@@ -323,7 +323,7 @@
     "icd9": "1479",
     "icd10": "C119",
     "indication": "metastatic NPC is indicated for induction chemotherapy followed by CCRT to improve LRC and survival (You)",
-    "plan": "induction platinum-based chemotherapy followed by CCRT 56/63/70Gy in 35fx to bil SCF/RPN+bil Ib-V/GTV+0.5~1cm margin",
+    "plan": "induction platinum-based chemotherapy followed by CCRT 70/63/56Gy in 35fx to GTV+0.5~1cm margin/RPN+bil Ib-V/bil SCF",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1437"
   },
   {
@@ -371,7 +371,7 @@
     "icd9": "",
     "icd10": "",
     "indication": "H&N SCC s/p operation with adverse pathological risk factors, is indicated for post-op RT to improve LRC (Ang), post-op CCRT for ECE or postitive margin to improve LRC and survival (EORTC 22931; RTOG 95-01); concurrent cisplatin can be 100 mg/m² every 3 weeks or 40 mg/m² weekly (JCOG1008)",
-    "plan": "54/60/66Gy in 33fx to ipsilat. IV+V+SCF+contralat. Ib-III/ipsilat. Ib-III/surgical bed+0.5~1cm margin; contralat. Ib-III only if ≧ T3 , N+ , or oral tongue/FOM lesion",
+    "plan": "66/60/54Gy in 33fx to surgical bed+0.5~1cm margin/ipsilat. Ib-III/ipsilat. IV+V+SCF+contralat. Ib-III; contralat. Ib-III only if ≧ T3 , N+ , or oral tongue/FOM lesion",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1437"
   },
   {
@@ -383,7 +383,7 @@
     "icd9": "",
     "icd10": "",
     "indication": "head and neck cancer, inoperable,  is indicated for definitive CCRT",
-    "plan": "56/63/70Gy in 35fx to contralat. II-III of LN(-) side/ipsilat. Ib-III/GTV+0.5~1cm margin; contralat. II-III only if ≧ T3 , N+ , or oral tongue/FOM lesion; include level Ib-IV in 63Gy for LN(+) side",
+    "plan": "70/63/56Gy in 35fx to GTV+0.5~1cm margin/ipsilat. Ib-III/contralat. II-III of LN(-) side; contralat. II-III only if ≧ T3 , N+ , or oral tongue/FOM lesion; include level Ib-IV in 63Gy for LN(+) side",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1437"
   },
   {
@@ -407,7 +407,7 @@
     "icd9": "1469",
     "icd10": "C109",
     "indication": "Oropharyngeal cancer, >=T3 or N+, is indicated for definitive CCRT to improve OS (GORTEC 94-01; Intergroup)",
-    "plan": "CCRT 56/63/70Gy in 35fx to contralat. II-V +bilat. SCF/PPS+RPN+ipsilat. Ib-V/GTV+0.5~1cm margin",
+    "plan": "CCRT 70/63/56Gy in 35fx to GTV+0.5~1cm margin/PPS+RPN+ipsilat. Ib-V/contralat. II-V +bilat. SCF",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1437"
   },
   {
@@ -419,7 +419,7 @@
     "icd9": "1469",
     "icd10": "C109",
     "indication": "Oropharyngeal cancer, T1-2 N0, is indicated for definitive RT alone to preserve organ with good LRC",
-    "plan": "56/63/70Gy in 35fx to contralat. II-V+bilat. SCF/PPS+RPN+ipsilat. Ib-V/GTV+0.5~1cm margin, if T1N0 tonsil then consider to exclude level IV, V and SCF",
+    "plan": "70/63/56Gy in 35fx to GTV+0.5~1cm margin/PPS+RPN+ipsilat. Ib-V/contralat. II-V+bilat. SCF, if T1N0 tonsil then consider to exclude level IV, V and SCF",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1437"
   },
   {
@@ -491,7 +491,7 @@
     "icd9": "185",
     "icd10": "C61",
     "indication": "high-risk prostate cancer with LN risk >=20% is indicated for whole pelvic RT with ADT to improve biochemical failure-free survival, DFS and DMFS, without OS difference (POP-RT); hypofractionated 45/68Gy in 25fx to pelvic LN/prostate is non-inferior to conventional 46/76Gy in 23/38fx (PCS5)",
-    "plan": "45/68Gy in 25fx to pelvic LN/prostate, with ADT >=2 years\n45/75.6Gy in 25/42fx to pelvic LN/P+SV, with long-term ADT",
+    "plan": "68/45Gy in 25fx to prostate/pelvic LN, with ADT >=2 years\n75.6/45Gy in 42/25fx to P+SV/pelvic LN, with long-term ADT",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1459"
   },
   {
@@ -515,7 +515,7 @@
     "icd9": "185",
     "icd10": "C61",
     "indication": "cN1M0 prostate cancer: RT with long-term ADT improved failure-free survival in a non-randomized analysis (STAMPEDE N+)",
-    "plan": "45/59.4/75.6Gy in 25/33/42fx to pelvic LN/gross LNs/P+SV, with long-term ADT",
+    "plan": "75.6/59.4/45Gy in 42/33/25fx to P+SV/gross LNs/pelvic LN, with long-term ADT",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1459"
   },
   {
@@ -539,7 +539,7 @@
     "icd9": "1541",
     "icd10": "C20",
     "indication": "locally advanced rectal adenocarcinoma, >=cT3orN1, is indicated for pre-op CCRT for better LC, sphincter preservation rate, and reduce Gr.III-IV acute/late toxicity over post-op CCRT (German rectal cancer study group); concurrent chemotherapy benefit is proved by FFCD 9203 and EORTC 22921; standard concurrent chemotherapy regimen is infusion 5-FU or capecitabine, and oxaliplatin is related to more severe Gr.III-IV GI toxicity (NSABP-04); total neoadjuvant therapy (TNT) improves DFS or disease-related treatment failure (RAPIDO; PRODIGE 23); watch-and-wait after clinical complete response achieves organ preservation in about half of patients (OPRA)",
-    "plan": "CCRT 45/50.4Gy in 25/28fx to pelvic LN area(presacral+bil int iliac; include external iliac if T4)/gross rectal tumor with 2-5cm margin + mesorectum + LAP",
+    "plan": "CCRT 50.4/45Gy in 28/25fx to gross rectal tumor with 2-5cm margin + mesorectum + LAP/pelvic LN area(presacral+bil int iliac; include external iliac if T4)",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1461"
   },
   {
@@ -575,7 +575,7 @@
     "icd9": "1429",
     "icd10": "C089",
     "indication": "Salivary gland tumor, post-op with adverse features is indicated for adjuvant RT to improve LC and survival; adverse features: >=T3 or N1, int./high grade, close margin, PNI, LVSI, or bony invasion (MSKCC data; Dutch NWHHT)",
-    "plan": "54/60/66Gy in 33fx to SCF/Ib + II-IV +V/surgical bed+0.5~1cm margin, consider ipsil for oral cavity or salivary gland, level V in 60Gy if N+",
+    "plan": "66/60/54Gy in 33fx to surgical bed+0.5~1cm margin/Ib + II-IV +V/SCF, consider ipsil for oral cavity or salivary gland, level V in 60Gy if N+",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1437"
   },
   {
@@ -691,7 +691,8 @@
   const LEGACY_V15 = {"anal":"4mx69n","bla":"t6aqrj","bmsrs":"1uzhwbo","bmwb":"1ksicfk","br40":"1v7fbm7","br50":"15cjdla","brpbi":"3u8udp","brpmrt":"1pfkl3","ccdef":"16lskg2","ccop":"19tt8jh","end":"npcxy3","endsar":"1nnd4re","eso":"1qnr97","esodef":"14xhoq1","fl":"k1fbua","gbm":"1m6plof","hcc":"1y39c6r","hpc":"xhht6d","hpcn0":"kcmhpf","lar":"1t1bot","larn0":"1wav6rd","lgg":"4aodni","mm":"m814q5","mscc":"1gu9tk8","npc":"1w14e6q","npcm1":"1hnds8w","nsclcdef":"xqqwd1","nsclcop":"xcv8fl","nsclcsbrt":"f4xyoy","oc":"lrm09","ocdef":"jjqbb4","oligo":"n2bxkm","opc":"oj0ssu","opcn0":"1rp9rj","pal30":"v3oai8","pal35":"hg6o05","pal8":"1gmwmfp","panc":"1kpczbd","prodef":"14l5z9y","prohr":"rvou89","prom1":"1553e5h","pron1":"17b755r","proop":"zv09me","rec":"189lo01","recop":"23wfsl","recsh":"1qrt5r7","sal":"4e260y","sar":"gsczdl","sclc":"jzu0av","sclces":"sf5ztn","sclcpci":"18h4cw1","sem":"24dt49","spsbrt":"19hr7jj","vul":"1qz5pod"};
   // 0.8.9（CONFIG_VERSION 16）的預設代碼指紋
   const LEGACY_V16 = {"anal":"4mx69n","bla":"t6aqrj","bmsrs":"1uzhwbo","bmwb":"1ksicfk","br40":"1v7fbm7","br50":"15cjdla","brpbi":"3u8udp","brpmrt":"1pfkl3","ccdef":"16lskg2","ccop":"19tt8jh","end":"npcxy3","endsar":"1nnd4re","eso":"1qnr97","esodef":"14xhoq1","fl":"k1fbua","gbm":"1m6plof","hcc":"1y39c6r","hpc":"xhht6d","hpcn0":"kcmhpf","lar":"1t1bot","larn0":"1wav6rd","lgg":"4aodni","mm":"m814q5","mscc":"1gu9tk8","npc":"1w14e6q","npcm1":"1hnds8w","nsclcdef":"xqqwd1","nsclcop":"xcv8fl","nsclcsbrt":"f4xyoy","oc":"lrm09","ocdef":"jjqbb4","oligo":"n2bxkm","opc":"oj0ssu","opcn0":"1rp9rj","pal30":"v3oai8","pal35":"hg6o05","pal8":"1gmwmfp","panc":"1kpczbd","prodef":"14l5z9y","prohr":"3h31t6","prom1":"1553e5h","pron1":"17b755r","proop":"zv09me","rec":"189lo01","recop":"23wfsl","recsh":"1qrt5r7","sal":"4e260y","sar":"gsczdl","sclc":"jzu0av","sclces":"sf5ztn","sclcpci":"18h4cw1","sem":"24dt49","spsbrt":"19hr7jj","vul":"1qz5pod"};
-  const LEGACY = [LEGACY_V9, LEGACY_V10, LEGACY_V11, LEGACY_V15, LEGACY_V16];
+  const LEGACY_V17 = {"anal":"4mx69n","bla":"t6aqrj","bmsrs":"1uzhwbo","bmwb":"1ksicfk","br40":"1v7fbm7","br50":"15cjdla","brpbi":"3u8udp","brpmrt":"1pfkl3","ccdef":"16lskg2","ccop":"19tt8jh","end":"npcxy3","endsar":"1nnd4re","eso":"1qnr97","esodef":"14xhoq1","fl":"k1fbua","gbm":"1m6plof","hcc":"1y39c6r","hpc":"xhht6d","hpcn0":"kcmhpf","lar":"1t1bot","larn0":"1wav6rd","lgg":"4aodni","mm":"m814q5","mscc":"1gu9tk8","npc":"1w14e6q","npcm1":"1hnds8w","nsclcdef":"xqqwd1","nsclcop":"xcv8fl","nsclcsbrt":"f4xyoy","oc":"lrm09","ocdef":"jjqbb4","oligo":"n2bxkm","opc":"oj0ssu","opcn0":"1rp9rj","pal30":"v3oai8","pal35":"hg6o05","pal8":"1gmwmfp","panc":"1kpczbd","prodef":"1fa5v8i","prohr":"1fvz1yk","prom1":"1553e5h","pron1":"17b755r","proop":"zv09me","rec":"189lo01","recop":"23wfsl","recsh":"1qrt5r7","sal":"4e260y","sar":"gsczdl","sclc":"jzu0av","sclces":"sf5ztn","sclcpci":"18h4cw1","sem":"24dt49","spsbrt":"19hr7jj","vul":"1qz5pod"};
+  const LEGACY = [LEGACY_V9, LEGACY_V10, LEGACY_V11, LEGACY_V15, LEGACY_V16, LEGACY_V17];
   const fingerprint = (c) => {
     let x = 0x811c9dc5;
     for (const ch of JSON.stringify(c)) { x ^= ch.codePointAt(0); x = Math.imul(x, 0x01000193) >>> 0; }
@@ -713,7 +714,7 @@
       return c;
     });
     // 只補真正新增的代碼；使用者刪掉的舊代碼不會被加回來
-    const own = (version || 1) < 10 ? LEGACY_V9 : version < 11 ? LEGACY_V10 : version < 12 ? LEGACY_V11 : version < 16 ? LEGACY_V15 : LEGACY_V16;
+    const own = (version || 1) < 10 ? LEGACY_V9 : version < 11 ? LEGACY_V10 : version < 12 ? LEGACY_V11 : version < 16 ? LEGACY_V15 : version < 17 ? LEGACY_V16 : LEGACY_V17;
     const added = DEFAULT_CODES.filter((c) => !have.has(c.code) && !own[c.code]).map((c) => c.code);
     for (const k of added) codes.push(JSON.parse(JSON.stringify(fresh[k])));
     return { codes, kept, added };

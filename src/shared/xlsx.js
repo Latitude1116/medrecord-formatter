@@ -197,20 +197,57 @@
       const f = /<f>([\s\S]*?)<\/f>/.exec(c.body); // 例如 T 欄的合併公式；清掉舊的計算結果
       cells.set(col, { attrs: 'r="' + col + model.n + '"' + (s ? ' s="' + s + '"' : ''), body: f ? f[0] : '' });
     }
-    const put = (k, v) => {
-      v = String(v == null ? '' : v).trim();
-      const col = b.cols[k];
-      if (!col) return;
-      const s = attr((cells.get(col) || cells.get(b.cols.by) || { attrs: '' }).attrs, 's');
-      const base = 'r="' + col + model.n + '"' + (s ? ' s="' + s + '"' : '');
-      const num = k === 'date' ? serial(v) : ['mrn', 'icd9', 'age'].includes(k) && isNum(v) ? v : null;
-      if (v.length > 32767) throw new Error('「' + HEADERS[k] + '」超過 Excel 單格上限（32767 字）');
-      if (!v) cells.set(col, { attrs: base, body: '' });
-      else if (num != null) cells.set(col, { attrs: base, body: '<v>' + num + '</v>' });
-      else cells.set(col, { attrs: base + ' t="inlineStr"', body: '<is><t xml:space="preserve">' + esc(v) + '</t></is>' });
-    };
-    for (const k of Object.keys(HEADERS)) put(k, p[k]);
+    for (const k of Object.keys(HEADERS)) putCell(b, cells, model.n, k, p[k]);
     return { n: model.n, attrs: model.attrs.replace(/\s*thick(?:Bot|Top)="1"/g, ''), cells };
+  }
+
+  /** 把欄位 k 的值寫進這一列（沿用原儲存格格式；日期、純數字的病歷號／ICD9／年齡存成數字） */
+  function putCell(b, cells, n, k, v) {
+    v = String(v == null ? '' : v).trim();
+    const col = b.cols[k];
+    if (!col) return;
+    const s = attr((cells.get(col) || cells.get(b.cols.by) || { attrs: '' }).attrs, 's');
+    const base = 'r="' + col + n + '"' + (s ? ' s="' + s + '"' : '');
+    const num = k === 'date' ? serial(v) : ['mrn', 'icd9', 'age'].includes(k) && isNum(v) ? v : null;
+    if (v.length > 32767) throw new Error('「' + HEADERS[k] + '」超過 Excel 單格上限（32767 字）');
+    if (!v) cells.set(col, { attrs: base, body: '' });
+    else if (num != null) cells.set(col, { attrs: base, body: '<v>' + num + '</v>' });
+    else cells.set(col, { attrs: base + ' t="inlineStr"', body: '<is><t xml:space="preserve">' + esc(v) + '</t></is>' });
+  }
+
+  /** 寫回工作表並讓 Excel 開啟時重算公式（舊的計算順序檔刪除後 Excel 會自動重建） */
+  function finish(b, xml) {
+    b.files.set(b.file, enc(xml));
+    const calc = /<calcPr\b[^>]*>/.test(b.wb) ? b.wb.replace(/<calcPr\b(?![^>]*fullCalcOnLoad)/, '<calcPr fullCalcOnLoad="1"') : b.wb;
+    b.files.set('xl/workbook.xml', enc(calc));
+    if (b.files.delete('xl/calcChain.xml')) {
+      b.files.set('xl/_rels/workbook.xml.rels', enc(b.rels.replace(/<Relationship\s[^>]*calcChain[^>]*\/>/, '')));
+      const ct = dec(b.files.get('[Content_Types].xml'));
+      b.files.set('[Content_Types].xml', enc(ct.replace(/<Override\s[^>]*calcChain[^>]*\/>/, '')));
+    }
+  }
+
+  /**
+   * 展示模式修改後另存：只改指定列的指定欄位，列的位置、其他儲存格與格式都不動。
+   * @param edits [{ row: 列號（readPatients 給的 row）, values: { dx, plan, summary, intent, … } }]
+   */
+  async function updatePatients(bytes, edits, codec) {
+    const b = await open(bytes, codec);
+    for (const { row, values } of edits) {
+      const r = b.rows.get(row);
+      if (!r || !b.hasData(r)) throw new Error('名單第 ' + row + ' 列找不到病人資料，檔案可能已被改過');
+      for (const [k, v] of Object.entries(values)) {
+        if (!HEADERS[k]) continue;
+        if (!b.cols[k]) {
+          if (!OPTIONAL.includes(k) || !String(v || '').trim()) continue;
+          addMissingColumns(b);
+        }
+        putCell(b, r.cells, r.n, k, v);
+      }
+    }
+    const body = [...b.rows.values()].sort((x, y) => x.n - y.n).map((r) => render(r, r.n)).join('');
+    finish(b, b.xml.replace(/<sheetData>[\s\S]*<\/sheetData>/, () => '<sheetData>' + body + '</sheetData>'));
+    return { buffer: await zip(b.files, codec) };
   }
 
   const colName = (n) => { let s = ''; for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; };
@@ -260,6 +297,7 @@
       const p = { row: n };
       for (const k of Object.keys(HEADERS)) p[k] = b.cols[k] ? b.value(r.cells.get(b.cols[k])).trim() : '';
       p.date = isoDate(p.date);
+      p.below = below; // 在 Palliation 分隔列下方
       p.palliative = below || /^p/i.test(p.intent);
       patients.push(p);
     }
@@ -322,16 +360,7 @@
     let xml = b.xml.replace(/<sheetData>[\s\S]*<\/sheetData>/, () => '<sheetData>' + body + '</sheetData>');
     const right = [...b.rows.values()].flatMap((r) => [...r.cells.keys()]).reduce((x, c) => (colNo(c) > colNo(x) ? c : x), 'A');
     xml = xml.replace(/<dimension ref="([A-Z]+\d+):([A-Z]+)\d+"\/>/, (m, a, c) => '<dimension ref="' + a + ':' + (colNo(right) > colNo(c) ? right : c) + (FIRST - 1 + final.length) + '"/>');
-    b.files.set(b.file, enc(xml));
-
-    // 讓 Excel 開啟時重算公式；舊的計算順序檔刪除後 Excel 會自動重建
-    const calc = /<calcPr\b[^>]*>/.test(b.wb) ? b.wb.replace(/<calcPr\b(?![^>]*fullCalcOnLoad)/, '<calcPr fullCalcOnLoad="1"') : b.wb;
-    b.files.set('xl/workbook.xml', enc(calc));
-    if (b.files.delete('xl/calcChain.xml')) {
-      b.files.set('xl/_rels/workbook.xml.rels', enc(b.rels.replace(/<Relationship\s[^>]*calcChain[^>]*\/>/, '')));
-      const ct = dec(b.files.get('[Content_Types].xml'));
-      b.files.set('[Content_Types].xml', enc(ct.replace(/<Override\s[^>]*calcChain[^>]*\/>/, '')));
-    }
+    finish(b, xml);
     return { buffer: await zip(b.files, codec), grouped: canInsert };
   }
 
@@ -343,5 +372,5 @@
     deflate: (b) => pipe(b, new CompressionStream('deflate-raw')),
   };
 
-  return { addPatients, existingMrns, readPatients, open, HEADERS, streamCodec };
+  return { addPatients, updatePatients, existingMrns, readPatients, open, HEADERS, streamCodec };
 });

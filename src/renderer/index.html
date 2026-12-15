@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -84,7 +84,9 @@
       <strong>展示名單</strong>
       <span id="pvFile" class="status"></span>
       <span class="present-tools">
-        <button id="pvOpen" class="btn btn-primary" type="button">開啟名單 Excel…</button>
+        <button id="pvEdit" class="btn" type="button" title="修改這位病人的內容（E）；只改記憶體，按「另存 Excel…」才寫檔" disabled>編輯</button>
+        <button id="pvSave" class="btn btn-primary" type="button" hidden>另存 Excel…</button>
+        <button id="pvOpen" class="btn" type="button">開啟名單 Excel…</button>
         <button id="pvFull" class="btn" type="button">全螢幕</button>
         <button id="pvClose" class="btn" type="button">返回整理</button>
       </span>

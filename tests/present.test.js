@@ -101,3 +101,58 @@ test('Exam 切成一份一份：行內 * 項目、*緊接日期、以日期開�
   assert.deepStrictEqual(Present.examItems('No exam yet'), ['No exam yet']);
   assert.deepStrictEqual(Present.examItems(''), []);
 });
+
+test('Exam 依日期由舊到新（0.9.3）：第一個日期為準、民國年換算；沒日期的小標題跟下一份、長段跟上一份；字不變', () => {
+  assert.deepStrictEqual(Present.examItems('* 2026/3/25 CT: b * Breast echo (2026/3/19): a * Image: * 2026/1/2 MRI: c * no date long report text here'),
+    ['Image:', '2026/1/2 MRI: c', 'no date long report text here', 'Breast echo (2026/3/19): a', '2026/3/25 CT: b']);
+  assert.deepStrictEqual(Present.examItems('115/3/25 CT: x\n2026/03/20 PET: y'), ['2026/03/20 PET: y', '115/3/25 CT: x']);
+  assert.deepStrictEqual(Present.examItems('* only text a * only text b'), ['only text a', 'only text b']); // 都沒有日期：順序不動
+  const src = '*2026/5/1 A *2026/1/1 B *2026/3/1 C';
+  assert.strictEqual(Present.examItems(src).join('').length, src.replace(/\*| /g, '').length + 3);
+});
+
+const NOTE = '<RT initial note>\nBrief History: A 66-year-old female\n\nInitial presentation:\nlump 2m\n\nPE: ECOG 1\n\nExam:\n*2026/3/1 CT: a\n\nDx:\nLeft breast IDC\n\nPlan:\n40Gy in 15fx';
+test('展示模式修改：只換該段，其他行不動；一行的「PE: …」維持一行；缺的段落加在最後', () => {
+  const r = Present.replaceSection(NOTE, 'pe', 'ECOG 0');
+  assert.strictEqual(r, NOTE.replace('PE: ECOG 1', 'PE: ECOG 0'));
+  const r2 = Present.replaceSection(NOTE, 'exam', '*2026/2/1 MRI: b\n*2026/3/1 CT: a');
+  assert.strictEqual(r2, NOTE.replace('*2026/3/1 CT: a', '*2026/2/1 MRI: b\n*2026/3/1 CT: a'));
+  assert.strictEqual(Present.parseSummary(Present.replaceSection(NOTE, 'pe', 'a\nb')).pe, 'a\nb');
+  assert.strictEqual(Present.replaceSection('Dx:\nx', 'pe', 'ECOG 0'), 'Dx:\nx\n\nPE:\nECOG 0');
+  // 同一段出現兩次：合併成一段
+  assert.strictEqual(Present.replaceSection('PE: a\nDx: x\nPE: b', 'pe', 'c'), 'PE: c\nDx: x');
+  const v = Present.applyEdits({ summary: NOTE, dx: 'Dx:\nLeft breast IDC', plan: '40Gy in 15fx' }, { dx: 'Left breast IDC, pT1N0', plan: '26Gy in 5fx', intent: ' Pm ' });
+  assert.deepStrictEqual(Object.keys(v).sort(), ['dx', 'intent', 'plan', 'summary']);
+  assert.strictEqual(v.dx, 'Dx:\nLeft breast IDC, pT1N0'); // 診斷欄原本的「Dx:」保留
+  assert.strictEqual(v.plan, '26Gy in 5fx');
+  assert.strictEqual(v.intent, 'Pm');
+  assert.strictEqual(Present.parseSummary(v.summary).dx, 'Left breast IDC, pT1N0'); // Summary 裡的 Dx 一起改
+  assert.strictEqual(Present.parseSummary(v.summary).plan, '26Gy in 5fx');
+  assert.deepStrictEqual(Present.applyEdits({ summary: 'free text', dx: '', plan: '' }, { raw: 'new text' }), { summary: 'new text' });
+});
+
+test('展示模式另存：只改指定列的指定格，其他列、格式、公式、列號都不動', async () => {
+  const a = await Xlsx.addPatients(null, [p(), p({ mrn: '1002', name: '李大同', sex: '男', intent: 'P' })]);
+  const before = await Xlsx.open(a.buffer);
+  const list = (await Xlsx.readPatients(a.buffer)).patients;
+  const t = list.find((x) => x.mrn === '1001');
+  const vals = Present.applyEdits(t, { plan: '26Gy in 5fx to whole breast', pe: 'ECOG 0', intent: 'Pm' });
+  const { buffer } = await Xlsx.updatePatients(a.buffer, [{ row: t.row, values: vals }]);
+  const after = await Xlsx.open(buffer);
+  const back = (await Xlsx.readPatients(buffer)).patients;
+  const u = back.find((x) => x.mrn === '1001');
+  assert.strictEqual(u.row, t.row);
+  assert.strictEqual(u.plan, '26Gy in 5fx to whole breast');
+  assert.strictEqual(u.intent, 'Pm');
+  assert.strictEqual(Present.parseSummary(u.summary).pe, 'ECOG 0');
+  assert.strictEqual(u.dx, t.dx);
+  assert.deepStrictEqual(back.find((x) => x.mrn === '1002'), list.find((x) => x.mrn === '1002'));
+  // 其他列的 XML 完全相同；改的列沿用原本的儲存格格式
+  for (const [n, r] of before.rows) {
+    if (n === t.row) continue;
+    assert.deepStrictEqual([...after.rows.get(n).cells], [...r.cells], 'row ' + n);
+  }
+  const s = (b, col) => / s="(\d+)"/.exec(b.rows.get(t.row).cells.get(b.cols[col]).attrs)[1];
+  assert.strictEqual(s(after, 'plan'), s(before, 'plan'));
+  await assert.rejects(Xlsx.updatePatients(a.buffer, [{ row: 999, values: { plan: 'x' } }]), /找不到病人資料/);
+});

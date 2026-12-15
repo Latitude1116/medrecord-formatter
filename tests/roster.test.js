@@ -104,14 +104,16 @@ test('代碼表 2026-12 更新：劑量寫法、新代碼、舊設定升級', ()
   for (const c of C) {
     for (const k of ['name', 'plan', 'indication']) {
       assert.doesNotMatch(c[k], /\d\s+Gy|\dGy\s*\/\s*\d+fx|Gy\s*[x*×]\s*\d|\d\s+fx/, c.code + ' ' + k);
-      for (const m of c[k].matchAll(/((?:\d+(?:\.\d+)?\/)+\d+(?:\.\d+)?)Gy/g)) {
-        const n = m[1].split('/').map(Number);
-        assert.ok(n.every((x, i) => !i || x >= n[i - 1]), c.code + ' 劑量由小到大：' + m[0]);
-      }
+    }
+    // 0.9.3：Plan 的多劑量由高到低（如 48/43.2Gy in 24fx）
+    for (const m of c.plan.matchAll(/((?:\d+(?:\.\d+)?\/)+\d+(?:\.\d+)?)Gy/g)) {
+      const n = m[1].split('/').map(Number);
+      assert.ok(n.every((x, i) => !i || x <= n[i - 1]), c.code + ' 劑量由高到低：' + m[0]);
     }
     if (c.site) new RegExp(c.site, 'i');
   }
-  assert.match(get('pron1').plan, /^45\/59\.4\/75\.6Gy in 25\/33\/42fx/);
+  assert.match(get('pron1').plan, /^75\.6\/59\.4\/45Gy in 42\/33\/25fx to P\+SV\/gross LNs\/pelvic LN/);
+  assert.match(get('eso').plan, /48\/43\.2Gy in 24fx to GTV/);
   assert.match(get('proop').plan, /待核對/);
   // gbm 不再比對低惡性度，改由 lgg
   const top = (dx) => RtCodes.suggest(dx, C).items.map((x) => x.code.code);
@@ -178,7 +180,7 @@ test('攝護腺高風險改 45/68Gy 並加 PCS5；0.8.8 存過的代碼表沒改
   const RtCodes = require('../src/shared/codes.js');
   const Defaults = require('../src/shared/defaults.js');
   const prohr = RtCodes.DEFAULT_CODES.find((c) => c.code === 'prohr');
-  assert.deepStrictEqual(RtCodes.regimens(prohr.plan), ['45/68Gy in 25fx to pelvic LN/prostate, with ADT >=2 years', '45/75.6Gy in 25/42fx to pelvic LN/P+SV, with long-term ADT']);
+  assert.deepStrictEqual(RtCodes.regimens(prohr.plan), ['68/45Gy in 25fx to prostate/pelvic LN, with ADT >=2 years', '75.6/45Gy in 42/25fx to P+SV/pelvic LN, with long-term ADT']);
   assert.match(prohr.indication, /\(PCS5\)/);
   const v15 = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, 'fixtures/codes_v15.json'), 'utf8'));
   const up = Defaults.mergeConfig({ version: 15, codes: JSON.parse(JSON.stringify(v15)) }).codes;
@@ -199,5 +201,26 @@ test('0.8.9 存過的代碼表：prodef、prohr 沒改過才換新', () => {
   mine.find((c) => c.code === 'prodef').plan = 'my plan';
   const up = Defaults.mergeConfig({ version: 16, codes: mine }).codes;
   assert.strictEqual(up.find((c) => c.code === 'prodef').plan, 'my plan');
-  assert.match(up.find((c) => c.code === 'prohr').plan, /45\/75\.6Gy/);
+  assert.match(up.find((c) => c.code === 'prohr').plan, /75\.6\/45Gy/);
+});
+
+test('0.9.2 存過的代碼表：多劑量改由高到低，沒改過才換新；Exam 由新到舊改成由舊到新', () => {
+  const RtCodes = require('../src/shared/codes.js');
+  const Defaults = require('../src/shared/defaults.js');
+  const v17 = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, 'fixtures/codes_v17.json'), 'utf8'));
+  assert.deepStrictEqual(Defaults.mergeConfig({ version: 17, codes: JSON.parse(JSON.stringify(v17)) }).codes, RtCodes.DEFAULT_CODES);
+  const mine = JSON.parse(JSON.stringify(v17)).filter((c) => c.code !== 'sal');
+  mine.find((c) => c.code === 'eso').plan = 'my eso plan 43.2/48Gy';
+  const up = Defaults.mergeConfig({ version: 17, codes: mine }).codes;
+  assert.strictEqual(up.find((c) => c.code === 'eso').plan, 'my eso plan 43.2/48Gy'); // 使用者改過的不動
+  assert.ok(!up.some((c) => c.code === 'sal')); // 刪掉的不加回
+  assert.match(up.find((c) => c.code === 'bla').plan, /^64\.8\/54\/45Gy/);
+  const t = Defaults.defaultConfig().template;
+  assert.strictEqual(t.sections.find((s) => s.id === 'exam').sort, 'asc');
+  const old = JSON.parse(JSON.stringify(t));
+  old.sections.find((s) => s.id === 'exam').sort = 'desc';
+  assert.strictEqual(Defaults.mergeConfig({ version: 17, template: old }).template.sections.find((s) => s.id === 'exam').sort, 'asc');
+  assert.strictEqual(Defaults.mergeConfig({ version: 18, template: old }).template.sections.find((s) => s.id === 'exam').sort, 'desc');
+  assert.strictEqual(Defaults.defaultConfig().settings.theme, 'light');
+  assert.strictEqual(Defaults.mergeConfig({ version: 17, settings: { mode: 'mask' } }).settings.theme, 'light');
 });

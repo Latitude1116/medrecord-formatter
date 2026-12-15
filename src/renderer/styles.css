@@ -17,8 +17,10 @@
   color: var(--text);
   background: var(--bg);
 }
-@media (prefers-color-scheme: dark) {
-  :root {
+/* 主題由設定決定（預設淺色）：app.js 在 <html> 設 data-theme="light|dark" */
+:root { color-scheme: light; }
+:root[data-theme="dark"] {
+    color-scheme: dark;
     --bg: #15181e;
     --panel: #1e232b;
     --text: #e4e7ec;
@@ -29,7 +31,6 @@
     --mask-text: #ffe9a8;
     --ok: #57c26f;
     --warn: #e3b341;
-  }
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
@@ -296,7 +297,7 @@ dialog.llm-dialog::backdrop { background: rgba(0, 0, 0, .35); }
 
 /* 0.8.7：欄位字體加大、標籤不用淡灰色（看得清楚） */
 :root { --muted: #4a5263; }
-@media (prefers-color-scheme: dark) { :root { --muted: #b9bfcb; } }
+:root[data-theme="dark"] { --muted: #b9bfcb; }
 .field-inline, .card-head .auto-field { color: var(--text); font-size: 14px; }
 .auto-field input { font-size: 14px; }
 .col-heads { color: var(--text); font-size: 13px; }
@@ -376,8 +377,18 @@ body.presenting > :not(#present):not(#toast):not(dialog):not(script) { display: 
 .pv-item-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .pv-item-name { font-size: 16px; font-weight: 600; }
 .pv-item-dx { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@media (prefers-color-scheme: dark) {
-  .pv-intent.cur, .pv-item.active { background: #1d3b6e; color: #dbe7ff; }
-  .pv-intent.pal { background: #5a4100; color: #ffe9a8; }
-}
+[data-theme="dark"] .pv-intent.cur, [data-theme="dark"] .pv-item.active { background: #1d3b6e; color: #dbe7ff; }
+[data-theme="dark"] .pv-intent.pal { background: #5a4100; color: #ffe9a8; }
 body.presenting .toast { bottom: auto; top: 64px; } /* 不蓋住底部的「上一位／下一位」 */
+
+/* 0.9.3 展示模式就地修改 */
+.pv-edit { gap: 6px; }
+.pv-edit-text { flex: 1; min-height: 0; width: 100%; resize: none; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); font-size: 17px; line-height: 1.45; }
+.pv-row.top .pv-edit-text { font-size: 22px; }
+.pv-edit-small.w-vs { width: 7em; }
+.pv-edit-small.w-intent { width: 4em; }
+.pv-edit-small { padding: 3px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); font-size: 16px; }
+.pv-editing { padding: 2px 10px; border-radius: 999px; background: var(--mask-bg); color: var(--mask-text); font-size: 14px; font-weight: 600; }
+.pv-editing-body.one { display: flex; flex-direction: column; }
+.pv-editing-body.one > .pv-edit { flex: 1; }
+.pv-foot .status { margin-right: auto; }

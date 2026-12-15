@@ -392,3 +392,9 @@ body.presenting .toast { bottom: auto; top: 64px; } /* 不蓋住底部的「上�
 .pv-editing-body.one { display: flex; flex-direction: column; }
 .pv-editing-body.one > .pv-edit { flex: 1; }
 .pv-foot .status { margin-right: auto; }
+
+/* 從展示名單帶回整理頁修改時的提示列 */
+.link-bar { display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: var(--mask-bg); color: var(--mask-text); font-weight: 600; }
+.link-bar[hidden] { display: none; }
+.link-bar span { flex: 1; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }

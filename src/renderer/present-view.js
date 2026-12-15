@@ -247,11 +247,37 @@
     toast('已修改（尚未存檔）：按右上「另存 Excel…」');
   }
 
+  /** 帶回整理頁修改；更新回來時只記下有變的欄位 */
+  function toEditor() {
+    if (!order.length || !window.MedEditor) return;
+    if (editing) commitEdit();
+    const x = order[at];
+    const back = () => { show(true); go(order.indexOf(x)); };
+    const ok = window.MedEditor.editFromPresent({ ...x.p }, (row) => {
+      const values = {};
+      for (const k of Object.keys(Xlsx.HEADERS)) {
+        if (row[k] === undefined) continue;
+        const v = String(row[k] == null ? '' : row[k]).trim();
+        if (v !== String(x.p[k] == null ? '' : x.p[k]).trim()) values[k] = v;
+      }
+      if (Object.keys(values).length) {
+        Object.assign(x.p, values);
+        x.p.palliative = !!x.p.below || /^p/i.test(x.p.intent || '');
+        x.v = Present.view(x.p);
+        edited.set(x.p.row, { ...(edited.get(x.p.row) || {}), ...values });
+      }
+      back();
+      toast(Object.keys(values).length ? '已更新（尚未存檔）：按右上「另存 Excel…」' : '沒有變更');
+    }, back);
+    if (ok) show(false);
+  }
+
   function renderSaveState() {
     const b = $('#pvSave');
     b.hidden = !edited.size;
     b.textContent = '另存 Excel…（' + edited.size + ' 位已修改）';
     $('#pvEdit').disabled = !order.length;
+    $('#pvToEditor').disabled = !order.length || !window.MedEditor;
     $('#pvEdit').textContent = editing ? '編輯中…' : '編輯';
   }
 
@@ -364,6 +390,7 @@
   $('#pvClose').addEventListener('click', () => { if (editing) { commitEdit(); render(); } show(false); });
   $('#pvEdit').addEventListener('click', startEdit);
   $('#pvSave').addEventListener('click', saveEdited);
+  $('#pvToEditor').addEventListener('click', toEditor);
   // 有修改還沒另存就關閉或重新整理：瀏覽器會先詢問（不自動存檔）
   window.addEventListener('beforeunload', (e) => { if (edited.size || editing) { e.preventDefault(); e.returnValue = ''; } });
   $('#pvOpen').addEventListener('click', pick);

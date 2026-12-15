@@ -147,6 +147,7 @@
   let llmTerms = {}; // sectionId -> [{text,label}]
   let roster = []; // 待匯出的病人 [{ row, snap }]，只在記憶體
   let rosterDirty = false; // 有病人還沒匯出
+  let linked = null; // 從展示名單帶過來修改：{ name, done(values), cancel() }
   let inputsUnsaved = false; // 正在整理的病歷改過、還沒加入名單（關閉前提醒；不自動存檔）
   let person = {}; // 目前病人的名單欄位（使用者填過的）
   let visitDate = ''; // 每位病人各自填，換下一位時清空
@@ -810,6 +811,73 @@
     toast('已載入，修改後請再按一次「加入名單」更新');
   }
 
+  // ------------------------------------------------------------------
+  // 展示名單 ⇄ 整理頁：把名單的一位帶回整理頁修改，改完更新回展示名單（只改記憶體，另存 Excel 才寫檔）
+  // ------------------------------------------------------------------
+  function editFromPresent(p, done, cancel) {
+    if (hasWork() && inputsUnsaved && !confirm('整理頁目前有還沒加入名單的內容，帶入「' + (p.name || p.mrn) + '」會取代它們。要繼續嗎？')) return false;
+    if (linked) endLink();
+    clearPatient();
+    const s = Present.parseSummary(p.summary);
+    const strip = (t, h) => String(t || '').replace(new RegExp('^\\s*' + h + '\\s*[:：]?[ \\t]*\\n?', 'i'), '').trim();
+    const put = (k, v) => { v = String(v || '').trim(); if (v) { inputs[k] = v; manual[k] = true; } };
+    if (s.ok) {
+      put('presentation', s.presentation);
+      put('pe', s.pe);
+      // 帶入過代碼的 Indication 才固定；「curative RT」這類自動文句讓它繼續依 Intent 產生
+      if (s.indication && !/^(curative|palliative) RT\.?$/i.test(s.indication.trim())) put('indication', s.indication);
+      // Exam 已是裁切好的文字：一份一格、不再裁切
+      const items = Present.examItems(s.exam);
+      items.forEach((t, i) => { inputs['exam#' + (i + 1)] = t; clipOff['exam#' + (i + 1)] = true; });
+      boxCount.exam = items.length;
+    } else put('presentation', p.summary); // 找不到段落標題：整段放在 Initial presentation，請使用者自行整理
+    put('dx', strip(p.dx, 'Dx') || s.dx);
+    put('plan', strip(p.plan, 'Plan') || s.plan);
+    const sex = String(p.sex || '').trim();
+    const extras = Present.historyExtras(s.brief);
+    const ex = (label) => ((new RegExp('^' + label + ': (.*)$', 'm').exec(extras) || [])[1] || '');
+    autoInputs = {
+      age: String(p.age || '').trim(),
+      sex: { 男: 'm', 女: 'f', m: 'm', f: 'f', male: 'm', female: 'f' }[sex.toLowerCase()] || sex,
+      comorbid: ex('Comorbid'), pmh: ex('History'),
+      intent: /^p/i.test(p.intent || '') ? 'p' : /^c/i.test(p.intent || '') ? 'c' : '',
+    };
+    for (const k of ['mrn', 'name', 'vs', 'icd9', 'icd10', 'prm', 'intent', 'by']) if (String(p[k] || '').trim()) person[k] = String(p[k]).trim();
+    visitDate = p.date || '';
+    linked = { name: p.name || p.mrn || '這位病人', done, cancel };
+    inputsUnsaved = false;
+    buildSections();
+    renderLink();
+    return true;
+  }
+
+  function renderLink() {
+    const bar = $('#linkBar');
+    bar.hidden = !linked;
+    for (const b of [$('#btnRosterAdd'), $('#btnRosterNext')]) b.disabled = !!linked;
+    if (!linked) return;
+    bar.replaceChildren(
+      el('span', { text: '正在修改展示名單中的「' + linked.name + '」。改完按「更新回展示名單」，整份 Summary 會依範本重新產生；最後在展示名單按「另存 Excel…」才寫檔。' }),
+      el('button', { type: 'button', class: 'btn', text: '取消，回展示名單', onclick: () => { const c = linked.cancel; endLink(); clearPatient(); c(); } }),
+      el('button', { type: 'button', class: 'btn btn-primary', text: '更新回展示名單', onclick: updateLinked }));
+  }
+
+  function endLink() {
+    linked = null;
+    renderLink();
+  }
+
+  function updateLinked() {
+    if (!linked) return;
+    const warn = [identityProblem(), reviewCount() ? '還有 ' + reviewCount() + ' 行黃色的可能陽性發現沒確認' : ''].filter(Boolean);
+    if (warn.length && !confirm('請確認：\n\n• ' + warn.join('\n• ') + '\n\n仍要更新嗎？')) return;
+    const row = rosterRow();
+    const done = linked.done;
+    endLink();
+    clearPatient();
+    done(row);
+  }
+
   function renderRoster() {
     $('#rosterList').replaceChildren(...roster.map((x, i) => el('span', { class: 'chip' },
       el('button', { type: 'button', class: 'chip-name', title: '點一下載回來修改', text: (i + 1) + '. ' + (x.row.name || x.row.mrn || '未命名') + (/^p/i.test(x.row.intent) ? '（緩和）' : ''), onclick: () => loadFromRoster(x) }),
@@ -837,6 +905,7 @@
   }
 
   function clearPatient() {
+    if (linked) endLink();
     inputsUnsaved = false;
     inputs = {}; autoInputs = {}; boxCount = {}; manual = {}; results = {}; clipped = {}; clipPicks = {}; clipOff = {}; llmTerms = {}; sessionTerms = [];
     person = {}; pickedCode = ''; pickedRegimen = 0; withBoost = true; visitDate = '';
@@ -1412,6 +1481,8 @@
     document.documentElement.dataset.theme = t === 'system' ? (darkQuery && darkQuery.matches ? 'dark' : 'light') : t === 'dark' ? 'dark' : 'light';
   }
   if (darkQuery) darkQuery.addEventListener('change', applyTheme);
+
+  window.MedEditor = { editFromPresent };
 
   async function init() {
     let saved = null;

@@ -490,7 +490,7 @@
     "stage": "N0 M0",
     "icd9": "185",
     "icd10": "C61",
-    "indication": "high-risk prostate cancer with LN risk >=20% is indicated for whole pelvic RT with ADT to improve biochemical failure-free survival, DFS and DMFS, without OS difference (POP-RT); hypofractionated 45/68Gy in 25fx to pelvic LN/prostate is non-inferior to conventional 46/76Gy in 23/38fx (PCS5)",
+    "indication": "high-risk prostate cancer with LN risk >=20% is indicated for whole pelvic RT with ADT to improve biochemical failure-free survival, DFS and DMFS, without OS difference (POP-RT); hypofractionated 68/45Gy in 25fx to prostate/pelvic LN is non-inferior to conventional 76/46Gy in 38/23fx (PCS5)",
     "plan": "68/45Gy in 25fx to prostate/pelvic LN, with ADT >=2 years\n75.6/45Gy in 42/25fx to P+SV/pelvic LN, with long-term ADT",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1459"
   },

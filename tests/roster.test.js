@@ -105,8 +105,8 @@ test('代碼表 2026-12 更新：劑量寫法、新代碼、舊設定升級', ()
     for (const k of ['name', 'plan', 'indication']) {
       assert.doesNotMatch(c[k], /\d\s+Gy|\dGy\s*\/\s*\d+fx|Gy\s*[x*×]\s*\d|\d\s+fx/, c.code + ' ' + k);
     }
-    // 0.9.3：Plan 的多劑量由高到低（如 48/43.2Gy in 24fx）
-    for (const m of c.plan.matchAll(/((?:\d+(?:\.\d+)?\/)+\d+(?:\.\d+)?)Gy/g)) {
+    // 0.9.3：Plan 與 Indication 的多劑量由高到低（如 48/43.2Gy in 24fx）
+    for (const m of (c.plan + '\n' + c.indication).matchAll(/((?:\d+(?:\.\d+)?\/)+\d+(?:\.\d+)?)Gy/g)) {
       const n = m[1].split('/').map(Number);
       assert.ok(n.every((x, i) => !i || x <= n[i - 1]), c.code + ' 劑量由高到低：' + m[0]);
     }

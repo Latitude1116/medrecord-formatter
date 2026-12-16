@@ -971,6 +971,20 @@
         else person[k] = v;
         processAll();
       }, onchange: () => { if (k === 'by') persistConfig(); } }))));
+    // 有選單的欄位（PRM、Intent、VS）：已有值時選單只列出相符的項目，等於無法改選。
+    // 點進欄位時先暫時清空讓選單列出全部，沒選也沒打字就離開時放回原值
+    for (const i of $('#rosterFields').querySelectorAll('input[list]')) {
+      i.addEventListener('focus', () => {
+        i.dataset.prev = i.value; i.dataset.typed = '';
+        if (!i.value) return;
+        i.placeholder = i.value; i.value = '';
+      });
+      i.addEventListener('input', () => { i.dataset.typed = '1'; });
+      i.addEventListener('blur', () => {
+        i.placeholder = '';
+        if (!i.dataset.typed && !i.value) i.value = i.dataset.prev || '';
+      });
+    }
     $('#btnRosterAdd').addEventListener('click', () => addToRoster());
     $('#btnRosterNext').addEventListener('click', () => {
       if (!addToRoster()) return;

@@ -15,7 +15,13 @@ const os = require('os');
 const ROOT = path.join(__dirname, '..', '..');
 const WEB = path.join(ROOT, 'web');
 const pkg = require(path.join(ROOT, 'package.json'));
-app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'medrec-webtest-ud-')));
+// 先清掉前幾次留下的測試 userData（Chromium 關閉時可能又寫回少量檔案，結束時刪不乾淨）
+for (const d of fs.readdirSync(os.tmpdir())) if (d.startsWith('medrec-webtest-ud-')) fs.rmSync(path.join(os.tmpdir(), d), { recursive: true, force: true });
+const UD = fs.mkdtempSync(path.join(os.tmpdir(), 'medrec-webtest-ud-'));
+app.setPath('userData', UD);
+// 結束時刪掉這次的 userData（只有虛構資料，但不留暫存）；app.exit 不會觸發 process 的 exit 事件，所以包一層
+const realExit = app.exit.bind(app);
+app.exit = (code) => { try { fs.rmSync(UD, { recursive: true, force: true }); } catch (e) { /* 略過 */ } realExit(code); };
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];

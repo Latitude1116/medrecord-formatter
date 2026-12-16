@@ -28,7 +28,8 @@
   }
 
   // 字級（px）：欄位大小固定，放不下才縮小該欄；縮到最小仍放不下，該欄自己捲動
-  const SIZES = { dx: [34, 24], plan: [34, 24], presentation: [19, 14], pe: [19, 14], exam: [18, 13], raw: [18, 13] };
+  const SIZES = { dx: [34, 24], plan: [34, 24], line: [18, 13], exam: [18, 13], raw: [18, 13], note: [18, 12], pop: [30, 16] };
+  const TABS = [['summary', '概要'], ['note', 'RT initial note']];
 
   let list = []; // { p: 原始列, v: 畫面資料 }
   let order = []; // 展示順序（根治在前、緩和在後；與 Excel 相同）
@@ -37,6 +38,7 @@
   let fileName = '';
   let bytes = null; // 讀進來的原始檔（記憶體），另存時以它為底只改有修改的格子
   let editing = null; // 編輯中：{ 欄位: 輸入框 }
+  let popAt = -1; // 正在暫時視窗裡展示的 Exam 項目（-1＝沒開）
   const edited = new Map(); // 列號 -> 要寫回 Excel 的欄位值（尚未另存）
 
   const present = $('#present');
@@ -86,6 +88,7 @@
     if (editing) commitEdit(); // 換人前先保留正在改的內容
     at = (i + order.length) % order.length;
     tab = 'summary';
+    popAt = -1;
     render();
   }
 
@@ -112,6 +115,7 @@
     }
     const v = order[at].v;
     if (editing) return renderEdit();
+    if (!TABS.some(([k]) => k === tab)) tab = 'summary';
     const head = el('header', { class: 'pv-head' },
       el('div', { class: 'pv-who' },
         el('span', { class: 'pv-name', text: v.name || '（無姓名）' }),
@@ -121,9 +125,13 @@
       el('div', { class: 'pv-who' },
         el('span', {}, 'VS ', el('b', { text: dash(v.vs) })),
         el('span', {}, '整理 ', el('b', { text: dash(v.by) })),
-        v.intent.label ? el('span', { class: 'pv-intent ' + v.intent.kind, text: v.intent.label }) : null));
+        v.intent.label ? el('span', { class: 'pv-intent ' + v.intent.kind, text: v.intent.label }) : null),
+      // 姓名下方一行：ECOG（只取 PE 裡的 ECOG）＋ Initial presentation（一行，放不下縮字再放不下以…截斷，滑鼠移上去看全文）
+      v.raw ? null : el('div', { class: 'pv-brief' },
+        el('span', { class: 'pv-ecog' }, 'ECOG ', el('b', { text: dash(v.ecog) })),
+        el('span', { class: 'pv-line fit', 'data-max': SIZES.line[0], 'data-min': SIZES.line[1], title: v.presentation || '', text: dash(String(v.presentation || '').replace(/\s*\n+\s*/g, '；')) })));
     const tabs = el('nav', { class: 'pv-tabs', role: 'tablist' },
-      ...[['summary', '概要'], ['exam', 'Exam']].map(([k, label]) => el('button', {
+      ...TABS.map(([k, label]) => el('button', {
         type: 'button', role: 'tab', class: 'pv-tab' + (tab === k ? ' active' : ''), 'aria-selected': String(tab === k),
         text: label, onclick: () => { tab = k; render(); },
       })));
@@ -133,20 +141,64 @@
         el('div', { class: 'pv-row top' }, box('dx', 'Dx', v.dx), box('plan', 'Plan', v.plan, 'right')),
         v.raw
           ? el('div', { class: 'pv-row bottom one' }, box('raw', 'Summary（找不到段落標題，顯示原文）', v.raw))
-          : el('div', { class: 'pv-row bottom' }, box('presentation', '病史 Initial presentation', v.presentation), box('pe', 'PE', v.pe, 'right')));
+          : el('div', { class: 'pv-row bottom one' }, examMenu(v)));
     } else {
-      const [max, min] = SIZES.exam;
-      const items = v.exams.length ? v.exams : [v.raw || '（這位病人的 Summary 沒有 Exam 段落）'];
-      body = el('div', { class: 'pv-exam fit', 'data-max': max, 'data-min': min }, ...items.map((t) => el('p', { class: 'pv-exam-item', text: t })));
+      // 完整的 RT initial note（名單的 Summary 原文）
+      const [max, min] = SIZES.note;
+      body = el('div', { class: 'pv-note fit', 'data-max': max, 'data-min': min, text: v.summary || [v.dx && 'Dx:\n' + v.dx, v.plan && 'Plan:\n' + v.plan].filter(Boolean).join('\n\n') || '（這位病人沒有 Summary）' });
     }
     const foot = el('footer', { class: 'pv-foot' },
       el('button', { type: 'button', class: 'btn', text: '‹ 上一位', onclick: () => go(at - 1), disabled: order.length < 2 }),
       el('span', { class: 'pv-pos', text: (at + 1) + ' / ' + order.length + (v.palliative ? '（緩和）' : '') }),
       el('button', { type: 'button', class: 'btn btn-primary', text: '下一位 ›', onclick: () => go(at + 1), disabled: order.length < 2 }));
     card.replaceChildren(head, tabs, body, foot);
+    renderPop();
     fitAll();
     renderItems();
     renderSaveState();
+  }
+
+  /** 概要下方：Exam 選單，一份報告一顆按鈕；點了在暫時視窗放大展示 */
+  function examMenu(v) {
+    const items = v.exams;
+    return el('section', { class: 'pv-box' },
+      el('h3', { text: 'Exam（點選要展示的檢查）' }),
+      items.length
+        ? el('div', { class: 'pv-exam-menu' }, ...items.map((t, i) => el('button', {
+          type: 'button', class: 'pv-exam-btn', title: t, onclick: () => openPop(i),
+        }, el('span', { class: 'pv-no', text: String(i + 1) }), el('span', { class: 'pv-exam-label', text: t }))))
+        : el('p', { class: 'status', text: '這位病人的 Summary 沒有 Exam 段落' }));
+  }
+
+  // ------------------------------------------------------------------ Exam 暫時視窗（擋住其他訊息；Esc／點外面關閉，←／→ 換上一份／下一份）
+  function openPop(i) { popAt = i; renderPop(); }
+  function closePop() {
+    if (popAt < 0) return;
+    const i = popAt;
+    popAt = -1;
+    renderPop();
+    const b = present.querySelectorAll('.pv-exam-btn')[i];
+    if (b) b.focus();
+  }
+  function renderPop() {
+    const old = present.querySelector('.pv-pop');
+    if (old) old.remove();
+    const items = order.length ? order[at].v.exams : [];
+    if (popAt < 0 || !items[popAt] || editing) { popAt = -1; return; }
+    const [max, min] = SIZES.pop;
+    const step = (d) => { popAt = (popAt + d + items.length) % items.length; renderPop(); };
+    const pop = el('div', { class: 'pv-pop', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Exam ' + (popAt + 1),
+      onclick: (e) => { if (e.target === pop) closePop(); } },
+      el('div', { class: 'pv-pop-panel' },
+        el('div', { class: 'pv-pop-head' },
+          el('strong', { text: 'Exam ' + (popAt + 1) + ' / ' + items.length }),
+          items.length > 1 ? el('button', { type: 'button', class: 'btn', text: '‹ 上一份', onclick: () => step(-1) }) : null,
+          items.length > 1 ? el('button', { type: 'button', class: 'btn', text: '下一份 ›', onclick: () => step(1) }) : null,
+          el('button', { type: 'button', class: 'btn pv-pop-close', text: '關閉 ✕', 'aria-label': '關閉（Esc）', onclick: closePop })),
+        el('div', { class: 'pv-pop-text fit', 'data-max': max, 'data-min': min, text: items[popAt] })));
+    present.append(pop);
+    for (const n of pop.querySelectorAll('.fit')) fit(n);
+    pop.querySelector('.pv-pop-close').focus();
   }
 
   // ------------------------------------------------------------------ 就地修改（只改記憶體；按「另存 Excel」才寫檔）
@@ -164,6 +216,8 @@
 
   function startEdit() {
     if (!order.length || editing) return;
+    if (tab === 'note') tab = 'summary';
+    popAt = -1;
     editing = {};
     render();
   }
@@ -173,13 +227,13 @@
     const o = originals(x);
     const card = $('#pvCard');
     const input = (k, label, rows, cls) => {
-      const ta = el('textarea', { class: 'pv-edit-text', rows: String(rows || 3), spellcheck: 'false', 'aria-label': label });
+      const ta = el('textarea', { class: 'pv-edit-text', rows: String(rows || 3), spellcheck: 'false', autocomplete: 'off', 'aria-label': label });
       ta.value = o[k] || '';
       editing[k] = ta;
       return el('label', { class: 'pv-box pv-edit ' + (cls || '') }, el('h3', { text: label }), ta);
     };
     const small = (k, label, width) => {
-      const i = el('input', { type: 'text', class: 'pv-edit-small ' + width, spellcheck: 'false', 'aria-label': label });
+      const i = el('input', { type: 'text', class: 'pv-edit-small ' + width, spellcheck: 'false', autocomplete: 'off', 'aria-label': label });
       i.value = o[k] || '';
       editing[k] = i;
       return el('label', {}, label + ' ', i);
@@ -329,8 +383,8 @@
     if (over(n)) n.classList.add('overflow'); // 最小字級仍放不下：只有這一格可以捲動
   }
   // 概要頁上下兩排的高度比例（%）。平常固定用第一個；Dx／Plan 縮到最小字級仍放不下時，才依序把下方病史／PE 的空間讓出來
-  // 高度讓到底仍放不下，再把 Plan 欄的寬度分給 Dx（[上排高度 %, Dx 寬度 %]）
-  const SPLITS = [[66, 64], [74, 64], [82, 64], [90, 64], [90, 72]];
+  // [上排高度 %, Dx 寬度 %]
+  const SPLITS = [[66, 50], [74, 50], [82, 50], [90, 50]]; // Dx：Plan 固定 1:1（使用者 2026-12-16 指定）
   function fitAll() {
     if (!isOpen()) return;
     const sum = present.querySelector('.pv-summary');
@@ -420,10 +474,17 @@
     load(e.dataTransfer.files[0]);
   });
 
-  // ←／→、PageUp／PageDown 換人；Home／End 第一位／最後一位；Esc 關名單；⌘1／⌘2 切概要／Exam
+  // ←／→、PageUp／PageDown 換人；Home／End 第一位／最後一位；Esc 關名單；⌘1／⌘2 切概要／RT initial note
   window.addEventListener('keydown', (e) => {
     if (!isOpen() || document.querySelector('dialog[open]')) return;
     if (e.key === 'Escape' && !$('#pvDrawer').hidden) { e.preventDefault(); closeDrawer(); return; }
+    if (popAt >= 0) { // 暫時視窗開著：Esc 關閉、←／→ 換一份檢查，其他鍵不換人
+      const n = order[at].v.exams.length;
+      if (e.key === 'Escape') { e.preventDefault(); closePop(); }
+      else if (/^(ArrowLeft|ArrowRight|PageUp|PageDown)$/.test(e.key)) { e.preventDefault(); popAt = (popAt + (/Left|Up/.test(e.key) ? -1 : 1) + n) % n; renderPop(); }
+      else if (e.key === 'Tab') { e.preventDefault(); const b = [...present.querySelectorAll('.pv-pop button')]; const i = b.indexOf(document.activeElement); b[(i + (e.shiftKey ? -1 : 1) + b.length) % b.length].focus(); }
+      return;
+    }
     if (editing) {
       if (e.key === 'Escape') { e.preventDefault(); cancelEdit(); }
       else if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); commitEdit(); render(); }
@@ -432,7 +493,7 @@
     }
     if ((e.metaKey || e.ctrlKey) && /^[12]$/.test(e.key)) {
       e.preventDefault();
-      tab = e.key === '1' ? 'summary' : 'exam';
+      tab = e.key === '1' ? 'summary' : 'note';
       render();
       return;
     }

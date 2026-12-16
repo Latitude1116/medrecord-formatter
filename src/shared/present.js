@@ -65,6 +65,12 @@
     return m ? (m[1].toLowerCase() === 'male' ? '男' : '女') : '';
   }
 
+  /** PE 裡的 ECOG（ECOG 1、ECOG PS: 0-1、ECOG=2…）；找不到回傳空字串 */
+  function ecogOf(pe) {
+    const m = /\bECOG\b(?:\s*(?:PS|performance status))?\s*[:：=]?\s*([0-5](?:\s*[-~–/]\s*[0-5])?)(?!\d)/i.exec(String(pe || ''));
+    return m ? m[1].replace(/\s+/g, '') : '';
+  }
+
   function intentOf(p) {
     const i = String(p.intent || '').trim();
     if (/^p/i.test(i) || (!i && p.palliative)) {
@@ -93,6 +99,8 @@
       plan: stripHead(p.plan, 'Plan') || s.plan,
       presentation: [s.presentation, extras].filter(Boolean).join('\n'),
       pe: s.pe,
+      ecog: ecogOf(s.pe),
+      summary: String(p.summary || '').trim(),
       exam: s.exam,
       exams: examItems(s.exam),
       // 切不出段落（例如手動改過標題）就顯示整段 Summary，不漏內容
@@ -220,5 +228,5 @@
   /** 名單抽屜裡顯示的一行簡短診斷 */
   const shortDx = (dx) => String(dx || '').split('\n').map((x) => x.trim()).find(Boolean) || '';
 
-  return { maskName, parseSummary, historyExtras, examItems, sortByDate, replaceSection, applyEdits, view, shortDx };
+  return { maskName, parseSummary, historyExtras, ecogOf, examItems, sortByDate, replaceSection, applyEdits, view, shortDx };
 });

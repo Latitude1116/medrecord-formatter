@@ -15,7 +15,13 @@ const ROOT = path.join(__dirname, '..', '..');
 const OUT = process.env.OUT || path.join(os.tmpdir(), 'medrec-smoke');
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
-app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'medrec-smoke-ud-')));
+// 先清掉前幾次留下的測試 userData（Chromium 關閉時可能又寫回少量檔案，結束時刪不乾淨）
+for (const d of fs.readdirSync(os.tmpdir())) if (d.startsWith('medrec-smoke-ud-')) fs.rmSync(path.join(os.tmpdir(), d), { recursive: true, force: true });
+const UD = fs.mkdtempSync(path.join(os.tmpdir(), 'medrec-smoke-ud-'));
+app.setPath('userData', UD);
+// 結束時刪掉這次的 userData（只有虛構資料，但不留暫存）；app.exit 不會觸發 process 的 exit 事件，所以包一層
+const realExit = app.exit.bind(app);
+app.exit = (code) => { try { fs.rmSync(UD, { recursive: true, force: true }); } catch (e) { /* 略過 */ } realExit(code); };
 dialog.showMessageBoxSync = () => 1; // 關閉時「仍要關閉」
 dialog.showMessageBox = async () => ({ response: 0 });
 require(path.join(ROOT, 'src/main/main.js'));
@@ -168,6 +174,30 @@ app.whenReady().then(async () => {
     const pvScroll = await js(`document.scrollingElement.scrollHeight - innerHeight`);
     check('展示名單 1440×920 整頁不用捲動', pvScroll <= 0, pvScroll);
     await shot('03-present-1440');
+    const lay = await js(`(() => { const r = (s) => document.querySelector(s).getBoundingClientRect();
+      const top = [...document.querySelectorAll('.pv-row.top .pv-box')].map((b) => b.getBoundingClientRect().width);
+      return { ecog: document.querySelector('.pv-ecog').textContent, line: document.querySelector('.pv-line').textContent,
+        lineH: r('.pv-line').height, below: r('.pv-brief').top > r('.pv-name').bottom - 2, top,
+        exams: document.querySelectorAll('.pv-exam-btn').length, oldPe: [...document.querySelectorAll('.pv-box h3')].some((h) => /^PE$|Initial presentation/.test(h.textContent)) }; })()`);
+    check('展示：姓名下方 ECOG＋一行 Initial presentation，Dx：Plan＝1:1，下方是 Exam 選單', /ECOG\s*1/.test(lay.ecog) && /Palpable left breast mass/.test(lay.line) && lay.lineH < 34 && lay.below
+      && Math.abs(lay.top[0] - lay.top[1]) < 40 && lay.exams === 2 && !lay.oldPe, lay);
+    await js(`document.querySelectorAll('.pv-exam-btn')[1].click()`);
+    await wait(300);
+    const pop = await js(`(() => { const p = document.querySelector('.pv-pop'); if (!p) return null; const r = p.getBoundingClientRect();
+      return { text: p.querySelector('.pv-pop-text').textContent, cover: r.width >= innerWidth - 1 && r.height >= innerHeight - 1, top: document.elementFromPoint(innerWidth / 2, 20) === p }; })()`);
+    check('點 Exam 出現暫時視窗擋住其他訊息', pop && /Chest CT/.test(pop.text) && pop.cover && pop.top, pop);
+    await shot('03-present-exam-pop');
+    await js(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))`);
+    await wait(200);
+    const prevTxt = await js(`document.querySelector('.pv-pop-text').textContent`);
+    await js(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await wait(200);
+    check('暫時視窗內 ← 換上一份、Esc 關閉且不換人', /Breast sono/.test(prevTxt) && !(await js(`!!document.querySelector('.pv-pop')`)) && /1 \//.test(await js(`document.querySelector('.pv-pos').textContent`)), prevTxt);
+    await js(`[...document.querySelectorAll('.pv-tab')].find((b) => b.textContent === 'RT initial note').click()`);
+    await wait(300);
+    const note = await js(`document.querySelector('.pv-note') && document.querySelector('.pv-note').textContent`);
+    check('第二頁顯示完整 RT initial note', /Brief History:/.test(note || '') && /Indication:/.test(note || '') && /40Gy in 15fx/.test(note || ''));
+    await shot('03-present-note');
     await js(`document.querySelector('#pvClose').click()`);
 
     console.log('病解分頁');

@@ -170,3 +170,15 @@ test('匯入名單後存回：原本的列就地更新、新病人接在後面�
   assert.strictEqual(back.find((x) => x.mrn === '1003').summary, '');
   assert.strictEqual(back.find((x) => x.mrn === '1009').palliative, true);
 });
+
+test('展示：PE 只取 ECOG；view 帶完整 Summary 供 RT initial note 分頁', () => {
+  assert.strictEqual(Present.ecogOf('ECOG 1'), '1');
+  assert.strictEqual(Present.ecogOf('Alert, ECOG PS: 0-1, BW 60kg'), '0-1');
+  assert.strictEqual(Present.ecogOf('ecog=2'), '2');
+  assert.strictEqual(Present.ecogOf('KPS 90'), '');
+  assert.strictEqual(Present.ecogOf('ECOG 10'), '');
+  const v = Present.view({ name: '測試', summary: 'Initial presentation:\nmass\nPE:\nECOG:1, no LAP\nExam:\n* 2026/1/2 CT: x\nDx:\nfoo\nPlan:\nbar' });
+  assert.strictEqual(v.ecog, '1');
+  assert.match(v.summary, /^Initial presentation:/);
+  assert.strictEqual(v.exams.length, 1);
+});

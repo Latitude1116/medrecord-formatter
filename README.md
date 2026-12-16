@@ -20,6 +20,7 @@ RT initial note 的輸入區分成兩個分頁（輸出順序不變），在預�
 - **Initial presentation**：標題旁填年齡、性別（勾選男／女／其它，勾「其它」才需要填寫，填的字原樣帶入）、共病、病史。Brief History 不需輸入，會自動產生「A 70-year-old male patient with {Dx}, comorbid {共病}, and a history of {病史}」；共病或病史沒填時，那一段連同連接詞省略。
 - **Dx**：一行高。標題旁的「部位…」選單先選部位（H&N、Breast、Thorax、UGI、LGI、GU、Gyn、CNS、Heme、Skin/Sarcoma、Metastasis），再選癌別，就會帶入最常見的組織型態（例如 GU → Prostate 帶入 `prostate adenocarcinoma`），再接著打分期。已打好分期後換癌別，只會換掉開頭、保留分期。清單可在「設定 → 適應症代碼」修改。
 - **共病**：旁邊的 ▾ 可勾選常用共病（HTN、T2DM 等，可在「設定 → 適應症代碼」修改清單），也可以直接打字。
+- **TNM 分期**：Dx 旁「分期 ▾」依 Dx 判斷癌別（可改選），列出 T／N／M 與精簡定義供勾選，自動算出期別並寫入 Dx（例如「cT2aN0M0, iPSA 8.2, GS 3+4, stage IIB」）；Dx 原有的 TNM 會被取代（沒改的 T/N/M 保留括號註記），原有的 iPSA、Gleason、stage 就地更新。攝護腺另有 iPSA 與 Gleason（3+3、3+4…5+5，標示 Grade Group）。目前有攝護腺、乳癌（anatomic stage）、鼻咽、口腔、口咽（HPV 相關／p16 陰性）、下咽、喉（聲門上／聲門／聲門下）、肺（NSCLC）。有 AJCC Version 9 的部位（鼻咽、HPV 相關口咽、肺）用 V9，其餘用第 8 版。定義是精簡改寫、非 AJCC 原文，**待科內核對**，可在「設定 → 適應症代碼 → TNM 分期表」修改（JSON）。缺 PSA／Gleason 或組合不在表上時只帶入 TNM。
 - **Plan**：標題旁是 Intent（勾選根治／緩和）與適應症參考。代碼有多種 regimen（例如攝護腺根治的 75.6Gy in 42fx、60Gy in 20fx、SBRT）時會列成單選，選一種再帶入；在「設定 → 適應症代碼」的 RT plan 每行寫一種 regimen 即可。regimen 寫成「… + boost …」（例如乳癌 40Gy in 15fx to whole breast + boost 10Gy in 5fx to tumor bed）時，帶入按鈕旁會出現「加 boost」勾選，取消勾選就只帶入全乳房的部分；simultaneous integrated boost 不拆。按「帶入 Plan、Indication 與 ICD」時，Indication 改用該代碼的內容；沒帶入代碼時，Indication 依 Intent 寫成 `curative RT` 或 `palliative RT`。清空 Plan 後，Indication 恢復依 Intent 產生。按「只帶入 Plan 與 ICD」則 Indication 不改，維持依 Intent 產生。
 - **PE**：在「病歷」分頁最下方、一行高（只看得到 ECOG），其餘預設內容仍會輸出。Plan 輸入框固定 3 行高。
 - 適應症參考點開後，依序是 regimen 選項、ICD、帶入按鈕；Indication 只顯示前 2 行，點一下看全文。

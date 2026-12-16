@@ -516,6 +516,7 @@
       codes: clone(RtCodes.DEFAULT_CODES),
       dxSites: DEFAULT_DX_SITES,
       comorbidOptions: DEFAULT_COMORBID,
+      staging: '', // 空白 = 用內建分期表（staging.js）
       keywords: [],
       settings: clone(DEFAULT_SETTINGS),
     };
@@ -651,6 +652,7 @@
       codes,
       dxSites: typeof saved.dxSites === 'string' ? saved.dxSites : base.dxSites,
       comorbidOptions: typeof saved.comorbidOptions === 'string' ? saved.comorbidOptions : base.comorbidOptions,
+      staging: typeof saved.staging === 'string' ? saved.staging : '',
       keywords: Array.isArray(saved.keywords) ? saved.keywords.filter((k) => k && k.text) : [],
       settings: {
         ...base.settings,

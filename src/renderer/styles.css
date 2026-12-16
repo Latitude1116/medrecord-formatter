@@ -407,3 +407,28 @@ body.presenting .toast { bottom: auto; top: 64px; } /* 不蓋住底部的「上�
 .pick-pop { position: fixed; z-index: 50; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; width: 500px; max-height: 60vh; overflow: auto;
   padding: 12px 14px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.18); font-size: 14px; }
 .pick-pop label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+
+/* TNM 分期勾選 */
+.staging-btn { margin-left: 8px; padding: 2px 8px; }
+.staging-pop { position: fixed; z-index: 50; width: min(1060px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto; display: flex; flex-direction: column; gap: 8px;
+  padding: 12px 14px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.18); font-size: 13px; }
+.staging-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.staging-head select { padding: 2px 4px; }
+.staging-edition { padding: 1px 6px; border: 1px solid var(--border); border-radius: 4px; }
+.staging-body { display: grid; grid-template-columns: 1.3fr 1.1fr 0.9fr; gap: 12px; }
+.staging-col h4 { margin: 0 0 4px; font-size: 13px; }
+.staging-col .note { margin: 4px 0 0; }
+.staging-opt { display: grid; grid-template-columns: auto 44px 1fr; align-items: start; gap: 6px; padding: 2px 4px; border-radius: 4px; cursor: pointer; line-height: 1.35; }
+.staging-opt:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }
+.staging-opt input { margin-top: 2px; }
+.staging-opt span { color: color-mix(in srgb, var(--text) 80%, transparent); }
+.staging-extras { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding-top: 6px; border-top: 1px solid var(--border); }
+.staging-extras[hidden] { display: none; }
+.staging-gleason { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.staging-gleason label { display: inline-flex; align-items: center; gap: 3px; cursor: pointer; }
+.staging-gleason small { color: color-mix(in srgb, var(--text) 60%, transparent); }
+.w-psa { width: 80px; }
+.staging-foot { display: flex; align-items: center; gap: 8px; padding-top: 6px; border-top: 1px solid var(--border); }
+.staging-result { flex: 1; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.staging-preview { font-family: ui-monospace, Menlo, monospace; font-weight: 600; }
+.staging-warn { color: #b45309; }

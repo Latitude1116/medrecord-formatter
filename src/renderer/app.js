@@ -386,6 +386,7 @@
         el('div', { class: 'card-head' },
           el('h3', { text: sec.title }), ...fields,
           sec.id === 'dx' ? dxPicker() : null,
+          sec.id === 'dx' ? stagingButton() : null,
           withCodes ? el('div', { id: 'codePanel', class: 'code-panel' }) : null,
           el('span', { class: 'count', 'data-count': sec.id })),
         withCodes ? el('div', { id: 'codeDetail' }) : null,
@@ -640,6 +641,132 @@
       items.hidden = true;
     });
     return el('span', { class: 'field-inline dx-picker' }, site, items);
+  }
+
+  // ------------------------------------------------------------------
+  // TNM 分期勾選：依癌別列出 T/N/M 與精簡定義，選好後算期別帶入 Dx
+  // ------------------------------------------------------------------
+  function stagingButton() {
+    const btn = el('button', { type: 'button', class: 'btn btn-sm staging-btn', text: '分期 ▾', title: '勾選 TNM，自動帶入期別', 'aria-haspopup': 'dialog' });
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const old = $('.staging-pop');
+      if (old) { old.remove(); return; }
+      openStaging(btn);
+    });
+    return btn;
+  }
+
+  function openStaging(btn) {
+    const sites = Staging.sitesOf(config.staging);
+    const dx = inputs.dx || '';
+    const read = Staging.readDx(dx);
+    let site = Staging.guessSite(dx, sites) || sites[0];
+    const sel = { prefix: read.prefix || 'c', t: read.t, n: read.n, m: read.m, psa: read.psa, gleason: read.gleason };
+    const pop = el('div', { class: 'staging-pop', role: 'dialog', 'aria-label': 'TNM 分期' });
+
+    const siteSel = el('select', { 'aria-label': '癌別', 'data-staging': 'site' }, ...sites.map((s) => el('option', { value: s.id, text: s.name })));
+    const prefixSel = el('select', { 'aria-label': '臨床或病理', 'data-staging': 'prefix' }, ...['c', 'p', 'yc', 'yp', 'rc', 'rp'].map((x) => el('option', { value: x, text: x })));
+    prefixSel.value = ['c', 'p', 'yc', 'yp', 'rc', 'rp'].includes(sel.prefix) ? sel.prefix : 'c';
+    sel.prefix = prefixSel.value;
+    const edition = el('span', { class: 'staging-edition' });
+    const body = el('div', { class: 'staging-body' });
+    const extras = el('div', { class: 'staging-extras' });
+    const result = el('div', { class: 'staging-result' });
+    const applyBtn = el('button', { type: 'button', class: 'btn btn-sm btn-primary', 'data-staging': 'apply', text: '帶入 Dx' });
+
+    const valid = (k) => site[k].some((x) => x[0] === sel[k]);
+    const update = () => {
+      const ok = valid('t') && valid('n') && valid('m');
+      const r = ok ? Staging.computeStage(site, sel) : { stage: null, need: [] };
+      const text = ok ? Staging.stageText(sel, r.stage) : '';
+      result.replaceChildren(el('span', { class: 'staging-preview', text: ok ? text : '請勾選 T、N、M' }));
+      if (ok && !r.stage) result.append(el('span', { class: 'staging-warn', text: r.need.length ? '期別：缺 ' + r.need.join('、') + '，只帶入 TNM' : '期別：此組合不在表上，只帶入 TNM' }));
+      applyBtn.disabled = !ok;
+    };
+    const column = (k, title, hint) => {
+      const boxes = site[k].map(([code, def]) => {
+        const b = el('input', { type: 'checkbox', value: code, 'data-staging-k': k, checked: sel[k] === code });
+        b.addEventListener('change', () => {
+          sel[k] = b.checked ? code : '';
+          for (const o of col.querySelectorAll('input')) if (o !== b) o.checked = false;
+          update();
+        });
+        return el('label', { class: 'staging-opt' }, b, el('b', { text: code }), el('span', { text: def }));
+      });
+      const col = el('div', { class: 'staging-col' }, el('h4', { text: title }), ...boxes, hint ? el('p', { class: 'note', text: hint }) : null);
+      return col;
+    };
+    const render = () => {
+      siteSel.value = site.id;
+      edition.textContent = site.edition || '';
+      body.replaceChildren(column('t', 'T'), column('n', 'N', site.nHint), column('m', 'M'));
+      const ex = site.extras || [];
+      extras.hidden = !ex.length;
+      const parts = [];
+      if (ex.includes('psa')) {
+        const psa = el('input', { type: 'text', inputmode: 'decimal', class: 'w-psa', 'data-staging': 'psa', value: sel.psa || '', placeholder: 'ng/mL', autocomplete: 'off' });
+        psa.addEventListener('input', () => { sel.psa = psa.value.trim().replace(/[^\d.]/g, ''); update(); });
+        parts.push(el('label', { class: 'staging-psa' }, 'iPSA ', psa));
+      }
+      if (ex.includes('gleason')) {
+        const gl = el('span', { class: 'staging-gleason' }, el('span', { text: 'Gleason' }));
+        for (const g of Staging.GLEASON) {
+          const b = el('input', { type: 'checkbox', value: g, 'data-staging-k': 'gleason', checked: sel.gleason === g });
+          b.addEventListener('change', () => {
+            sel.gleason = b.checked ? g : '';
+            for (const o of gl.querySelectorAll('input')) if (o !== b) o.checked = false;
+            update();
+          });
+          gl.append(el('label', { title: 'Grade Group ' + Staging.gradeGroup(g) }, b, g, el('small', { text: ' GG' + Staging.gradeGroup(g) })));
+        }
+        parts.push(gl);
+      }
+      extras.replaceChildren(...parts);
+      update();
+    };
+    siteSel.addEventListener('change', () => {
+      site = sites.find((s) => s.id === siteSel.value) || sites[0];
+      for (const k of ['t', 'n', 'm']) if (!valid(k)) sel[k] = '';
+      if (!(site.extras || []).length) { sel.psa = ''; sel.gleason = ''; }
+      render();
+    });
+    prefixSel.addEventListener('change', () => { sel.prefix = prefixSel.value; update(); });
+
+    const close = () => {
+      pop.remove();
+      document.removeEventListener('mousedown', outside, true);
+      document.removeEventListener('keydown', onKey, true);
+    };
+    const outside = (ev) => { if (!pop.contains(ev.target) && ev.target !== btn) close(); };
+    const onKey = (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); close(); } };
+    applyBtn.addEventListener('click', () => {
+      const r = Staging.computeStage(site, sel);
+      const next = Staging.applyToDx(inputs.dx || '', sel, r.stage);
+      inputs.dx = next;
+      manual.dx = true;
+      const ta = $('textarea[data-id=dx]');
+      if (ta) ta.value = next;
+      close();
+      processAll();
+      scheduleLLM('dx');
+      toast(r.stage ? '已帶入 stage ' + r.stage : '已帶入 TNM（期別無法判定）');
+    });
+
+    pop.append(
+      el('div', { class: 'staging-head' }, el('b', { text: 'TNM 分期' }), siteSel, prefixSel, edition,
+        el('span', { class: 'note', text: '提示為精簡改寫，待科內核對' })),
+      body, extras,
+      el('div', { class: 'staging-foot' }, result,
+        el('button', { type: 'button', class: 'btn btn-sm', text: '取消', onclick: close }), applyBtn));
+    render();
+    document.body.append(pop);
+    const r = btn.getBoundingClientRect();
+    const w = pop.offsetWidth;
+    pop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
+    pop.style.top = Math.max(8, Math.min(r.bottom + 4, window.innerHeight - pop.offsetHeight - 8)) + 'px';
+    document.addEventListener('mousedown', outside, true);
+    document.addEventListener('keydown', onKey, true);
   }
 
   /** 帶入癌別：Dx 開頭若是另一個清單上的癌別就只換掉那段（保留後面的分期）；其他內容先問過再取代 */
@@ -1418,6 +1545,12 @@
         el('textarea', { rows: '6', class: 'mono', spellcheck: 'false', value: draft.comorbidOptions || '', oninput: (e) => { draft.comorbidOptions = e.target.value; } }),
         el('div', { class: 'row-actions' },
           el('button', { type: 'button', class: 'btn', text: '還原預設共病選項', onclick: (e) => { if (confirm('以預設值取代目前的共病選項？')) { draft.comorbidOptions = Defaults.DEFAULT_COMORBID; e.target.closest('div').previousElementSibling.value = draft.comorbidOptions; } } })),
+        el('h3', { text: 'TNM 分期表' }),
+        el('p', { class: 'note', text: '主畫面 Dx 旁「分期 ▾」用的 T/N/M 提示與期別規則（JSON）。提示是精簡改寫，不是 AJCC 原文；有 AJCC Version 9 的部位（鼻咽、HPV 相關口咽、肺）用 V9，其餘用第 8 版。' }),
+        el('p', { class: 'warn', text: '⚠ 內容待科內核對；分期系統改版時請更新。rules 由上往下比對，第一條符合的就是期別。' }),
+        el('textarea', { rows: '8', class: 'mono', spellcheck: 'false', value: draft.staging || Staging.DEFAULT_JSON, oninput: (e) => { draft.staging = e.target.value; } }),
+        el('div', { class: 'row-actions' },
+          el('button', { type: 'button', class: 'btn', text: '還原預設分期表', onclick: (e) => { if (confirm('以預設值取代目前的分期表？')) { draft.staging = ''; e.target.closest('div').previousElementSibling.value = Staging.DEFAULT_JSON; } } })),
         el('h3', { text: '適應症代碼表' }),
         el('p', { class: 'note', text: '初始內容取自科內名單 Excel 的 code 工作表。主畫面會依 Dx 列出符合「癌別」的代碼，並標示期別、時機是否符合；這裡的修改只存在本機。' }),
         el('p', { class: 'warn', text: '⚠ 內容引用的試驗與劑量可能不是最新，請由科內定期更新。請勿整段貼入 NCCN 指引內容（受著作權保護）。' }),
@@ -1581,6 +1714,8 @@
     if (new Set(d.codes.map((c) => c.code)).size !== d.codes.length) return setStatus($('#settingsMsg'), '適應症代碼重複', 'err');
     const badSite = String(d.dxSites || '').split(/\r?\n/).find((l) => l.trim() && l.split('|').filter((x) => x.trim()).length !== 3);
     if (badSite) return setStatus($('#settingsMsg'), 'Dx 部位選單格式不對（需「部位 | 癌別 | Dx 文字」）：' + badSite.trim(), 'err');
+    if (String(d.staging || '').trim() === Staging.DEFAULT_JSON.trim()) d.staging = '';
+    try { Staging.parseSites(d.staging); } catch (e) { return setStatus($('#settingsMsg'), 'TNM 分期表格式錯誤：' + e.message, 'err'); }
     const badClip = ReportClip.validate(d.clip);
     if (badClip.length) return setStatus($('#settingsMsg'), '裁切規則格式錯誤：' + badClip[0], 'err');
     try {

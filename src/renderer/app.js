@@ -704,6 +704,8 @@
     };
     const column = (c) => {
       const col = el('div', { class: 'staging-col' }, el('h4', { text: c.title + (c.optional ? '（可不選）' : '') }));
+      // 代碼欄寬依最長的代碼（例如 IAmPOLEmut），免得和定義重疊
+      col.style.setProperty('--code-w', Math.max(4, Math.max(...c.opts.map((o) => o[0].length)) + 1.5) + 'ch');
       for (const [code, def] of c.opts) {
         const b = el('input', { type: 'checkbox', value: code, 'data-staging-k': c.key, checked: sel[c.key] === code });
         b.addEventListener('change', () => {

@@ -418,9 +418,10 @@ body.presenting .toast { bottom: auto; top: 64px; } /* 不蓋住底部的「上�
 .staging-body { display: grid; grid-template-columns: 1.3fr 1.1fr 0.9fr; gap: 12px; }
 .staging-col h4 { margin: 0 0 4px; font-size: 13px; }
 .staging-col .note { margin: 4px 0 0; }
-.staging-opt { display: grid; grid-template-columns: auto 44px 1fr; align-items: start; gap: 6px; padding: 2px 4px; border-radius: 4px; cursor: pointer; line-height: 1.35; }
+.staging-opt { display: grid; grid-template-columns: auto var(--code-w, 44px) 1fr; align-items: start; gap: 6px; padding: 2px 4px; border-radius: 4px; cursor: pointer; line-height: 1.35; }
 .staging-opt:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }
 .staging-opt input { margin-top: 2px; }
+.staging-opt b { overflow-wrap: anywhere; }
 .staging-opt span { color: color-mix(in srgb, var(--text) 80%, transparent); }
 .staging-extras { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding-top: 6px; border-top: 1px solid var(--border); }
 .staging-extras[hidden] { display: none; }

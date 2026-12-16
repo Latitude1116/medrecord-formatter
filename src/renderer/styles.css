@@ -428,6 +428,7 @@ body.presenting .toast { bottom: auto; top: 64px; } /* 不蓋住底部的「上�
 .staging-gleason label { display: inline-flex; align-items: center; gap: 3px; cursor: pointer; }
 .staging-gleason small { color: color-mix(in srgb, var(--text) 60%, transparent); }
 .w-psa { width: 80px; }
+.w-core { width: 52px; }
 .staging-foot { display: flex; align-items: center; gap: 8px; padding-top: 6px; border-top: 1px solid var(--border); }
 .staging-result { flex: 1; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .staging-preview { font-family: ui-monospace, Menlo, monospace; font-weight: 600; }

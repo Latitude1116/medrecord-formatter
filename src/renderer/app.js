@@ -660,55 +660,86 @@
   function openStaging(btn) {
     const sites = Staging.sitesOf(config.staging);
     const dx = inputs.dx || '';
-    const read = Staging.readDx(dx);
-    let site = Staging.guessSite(dx, sites) || sites[0];
-    const sel = { prefix: read.prefix || 'c', t: read.t, n: read.n, m: read.m, psa: read.psa, gleason: read.gleason };
-    const pop = el('div', { class: 'staging-pop', role: 'dialog', 'aria-label': 'TNM 分期' });
+    let site = Staging.guessSite(dx, sites) || sites.find((s) => !s.none) || sites[0];
+    let sel = {};
+    const PREFIXES = ['c', 'p', 'yc', 'yp', 'rc', 'rp'];
+    // 依目前癌別從 Dx 預先勾選；Dx 裡不屬於這個癌別的值（例如換癌別後殘留的 PSA）不帶入
+    const prefill = () => {
+      const read = Staging.readDx(inputs.dx || '', site);
+      const keys = new Set(Staging.colsOf(site).map((c) => c.key));
+      const ex = site.extras || [];
+      sel = { prefix: PREFIXES.includes(read.prefix) ? read.prefix : site.prefix || 'c' };
+      for (const k of keys) if (read[k] && Staging.colsOf(site).find((c) => c.key === k).opts.some((o) => o[0] === read[k])) sel[k] = read[k];
+      if (ex.includes('psa')) sel.psa = read.psa;
+      if (ex.includes('gleason')) sel.gleason = read.gleason;
+    };
+    prefill();
+    const pop = el('div', { class: 'staging-pop', role: 'dialog', 'aria-label': '分期' });
 
     const siteSel = el('select', { 'aria-label': '癌別', 'data-staging': 'site' }, ...sites.map((s) => el('option', { value: s.id, text: s.name })));
-    const prefixSel = el('select', { 'aria-label': '臨床或病理', 'data-staging': 'prefix' }, ...['c', 'p', 'yc', 'yp', 'rc', 'rp'].map((x) => el('option', { value: x, text: x })));
-    prefixSel.value = ['c', 'p', 'yc', 'yp', 'rc', 'rp'].includes(sel.prefix) ? sel.prefix : 'c';
-    sel.prefix = prefixSel.value;
+    const prefixSel = el('select', { 'aria-label': '臨床或病理', 'data-staging': 'prefix' }, ...PREFIXES.map((x) => el('option', { value: x, text: x })));
     const edition = el('span', { class: 'staging-edition' });
     const body = el('div', { class: 'staging-body' });
     const extras = el('div', { class: 'staging-extras' });
     const result = el('div', { class: 'staging-result' });
     const applyBtn = el('button', { type: 'button', class: 'btn btn-sm btn-primary', 'data-staging': 'apply', text: '帶入 Dx' });
 
-    const valid = (k) => site[k].some((x) => x[0] === sel[k]);
+    const required = () => Staging.colsOf(site).filter((c) => !c.optional);
+    const evaluate = () => {
+      const r = Staging.computeStage(site, sel);
+      const k = Staging.computeRisk(site, sel);
+      return { stage: r.stage, need: r.need, risk: k.risk, riskNeed: k.need };
+    };
     const update = () => {
-      const ok = valid('t') && valid('n') && valid('m');
-      const r = ok ? Staging.computeStage(site, sel) : { stage: null, need: [] };
-      const text = ok ? Staging.stageText(sel, r.stage) : '';
-      result.replaceChildren(el('span', { class: 'staging-preview', text: ok ? text : '請勾選 T、N、M' }));
-      if (ok && !r.stage) result.append(el('span', { class: 'staging-warn', text: r.need.length ? '期別：缺 ' + r.need.join('、') + '，只帶入 TNM' : '期別：此組合不在表上，只帶入 TNM' }));
+      result.replaceChildren();
+      if (site.none) { applyBtn.disabled = true; return; }
+      const ok = required().every((c) => sel[c.key]);
+      const r = evaluate();
+      result.append(el('span', { class: 'staging-preview', text: ok ? Staging.stageText(site, sel, r) : '請勾選 ' + required().filter((c) => !sel[c.key]).map((c) => c.title).join('、') }));
+      if (ok && !r.stage) result.append(el('span', { class: 'staging-warn', text: r.need.length ? '期別：缺 ' + r.need.join('、') : '期別：此組合不在表上' }));
+      if (ok && site.risk && sel.n === 'N0' && sel.m === 'M0' && r.riskNeed.length) {
+        result.append(el('span', { class: 'staging-warn', text: (r.risk ? '要分 favorable／unfavorable' : '風險分組') + '：缺 ' + r.riskNeed.join('、') }));
+      }
       applyBtn.disabled = !ok;
     };
-    const column = (k, title, hint) => {
-      const boxes = site[k].map(([code, def]) => {
-        const b = el('input', { type: 'checkbox', value: code, 'data-staging-k': k, checked: sel[k] === code });
+    const column = (c) => {
+      const col = el('div', { class: 'staging-col' }, el('h4', { text: c.title + (c.optional ? '（可不選）' : '') }));
+      for (const [code, def] of c.opts) {
+        const b = el('input', { type: 'checkbox', value: code, 'data-staging-k': c.key, checked: sel[c.key] === code });
         b.addEventListener('change', () => {
-          sel[k] = b.checked ? code : '';
+          sel[c.key] = b.checked ? code : '';
           for (const o of col.querySelectorAll('input')) if (o !== b) o.checked = false;
           update();
         });
-        return el('label', { class: 'staging-opt' }, b, el('b', { text: code }), el('span', { text: def }));
-      });
-      const col = el('div', { class: 'staging-col' }, el('h4', { text: title }), ...boxes, hint ? el('p', { class: 'note', text: hint }) : null);
+        col.append(el('label', { class: 'staging-opt' }, b, el('b', { text: code }), el('span', { text: def })));
+      }
+      if (c.hint) col.append(el('p', { class: 'note', text: c.hint }));
       return col;
+    };
+    const smallInput = (key, label, ph, cls) => {
+      const i = el('input', { type: 'text', inputmode: 'decimal', class: cls, 'data-staging': key, value: sel[key] || '', placeholder: ph, autocomplete: 'off' });
+      i.addEventListener('input', () => { sel[key] = i.value.trim().replace(/[^\d.]/g, ''); update(); });
+      return label ? el('label', { class: 'staging-psa' }, label, i) : i;
     };
     const render = () => {
       siteSel.value = site.id;
       edition.textContent = site.edition || '';
-      body.replaceChildren(column('t', 'T'), column('n', 'N', site.nHint), column('m', 'M'));
+      edition.hidden = !site.edition;
+      prefixSel.hidden = !site.t;
+      prefixSel.value = sel.prefix;
+      if (site.none) {
+        body.replaceChildren(el('p', { class: 'note', text: site.none }));
+        extras.hidden = true;
+        update();
+        return;
+      }
+      const cols = Staging.colsOf(site);
+      body.style.gridTemplateColumns = cols.map((c) => (c.key === 't' ? '1.3fr' : c.key === 'n' ? '1.1fr' : '0.9fr')).join(' ');
+      body.replaceChildren(...cols.map(column));
       const ex = site.extras || [];
       extras.hidden = !ex.length;
       const parts = [];
-      if (ex.includes('psa')) {
-        const psa = el('input', { type: 'text', inputmode: 'decimal', class: 'w-psa', 'data-staging': 'psa', value: sel.psa || '', placeholder: 'ng/mL', autocomplete: 'off' });
-        psa.addEventListener('input', () => { sel.psa = psa.value.trim().replace(/[^\d.]/g, ''); update(); });
-        parts.push(el('label', { class: 'staging-psa' }, 'iPSA ', psa));
-      }
+      if (ex.includes('psa')) parts.push(smallInput('psa', 'iPSA ', 'ng/mL', 'w-psa'));
       if (ex.includes('gleason')) {
         const gl = el('span', { class: 'staging-gleason' }, el('span', { text: 'Gleason' }));
         for (const g of Staging.GLEASON) {
@@ -722,13 +753,18 @@
         }
         parts.push(gl);
       }
+      if (ex.includes('cores')) {
+        parts.push(el('span', { class: 'staging-psa', title: '中度風險分 favorable／unfavorable 用（≥50% 為 unfavorable）；不寫進 Dx' },
+          '陽性針數 ', smallInput('coresPos', '', '陽性', 'w-core'), ' / ', smallInput('coresTotal', '', '總數', 'w-core')));
+      }
       extras.replaceChildren(...parts);
       update();
     };
     siteSel.addEventListener('change', () => {
       site = sites.find((s) => s.id === siteSel.value) || sites[0];
-      for (const k of ['t', 'n', 'm']) if (!valid(k)) sel[k] = '';
-      if (!(site.extras || []).length) { sel.psa = ''; sel.gleason = ''; }
+      const keep = { prefix: sel.prefix };
+      prefill();
+      if (site.t) sel.prefix = keep.prefix;
       render();
     });
     prefixSel.addEventListener('change', () => { sel.prefix = prefixSel.value; update(); });
@@ -741,8 +777,11 @@
     const outside = (ev) => { if (!pop.contains(ev.target) && ev.target !== btn) close(); };
     const onKey = (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); close(); } };
     applyBtn.addEventListener('click', () => {
-      const r = Staging.computeStage(site, sel);
-      const next = Staging.applyToDx(inputs.dx || '', sel, r.stage);
+      const r = evaluate();
+      // 這個癌別沒有的項目（PSA、Gleason）不寫；Dx 裡殘留的會被刪掉
+      const ex = site.extras || [];
+      const s2 = { ...sel, psa: ex.includes('psa') ? sel.psa : '', gleason: ex.includes('gleason') ? sel.gleason : '' };
+      const next = Staging.applyToDx(inputs.dx || '', site, s2, r);
       inputs.dx = next;
       manual.dx = true;
       const ta = $('textarea[data-id=dx]');
@@ -750,21 +789,21 @@
       close();
       processAll();
       scheduleLLM('dx');
-      toast(r.stage ? '已帶入 stage ' + r.stage : '已帶入 TNM（期別無法判定）');
+      toast(r.stage ? '已帶入 ' + (site.label || 'stage') + ' ' + r.stage + (r.risk ? '、' + r.risk + ' risk' : '') : '已帶入（期別無法判定）');
     });
 
     pop.append(
-      el('div', { class: 'staging-head' }, el('b', { text: 'TNM 分期' }), siteSel, prefixSel, edition,
+      el('div', { class: 'staging-head' }, el('b', { text: '分期' }), siteSel, prefixSel, edition,
         el('span', { class: 'note', text: '提示為精簡改寫，待科內核對' })),
       body, extras,
       el('div', { class: 'staging-foot' }, result,
         el('button', { type: 'button', class: 'btn btn-sm', text: '取消', onclick: close }), applyBtn));
     render();
     document.body.append(pop);
-    const r = btn.getBoundingClientRect();
+    const rect = btn.getBoundingClientRect();
     const w = pop.offsetWidth;
-    pop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
-    pop.style.top = Math.max(8, Math.min(r.bottom + 4, window.innerHeight - pop.offsetHeight - 8)) + 'px';
+    pop.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - w - 8)) + 'px';
+    pop.style.top = Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - pop.offsetHeight - 8)) + 'px';
     document.addEventListener('mousedown', outside, true);
     document.addEventListener('keydown', onKey, true);
   }
@@ -774,7 +813,14 @@
     const old = inputs.dx || '';
     const prefix = known.filter((k) => old.toLowerCase().startsWith(k.toLowerCase())).sort((a, b) => b.length - a.length)[0];
     let next = text;
-    if (prefix) next = text + old.slice(prefix.length);
+    if (prefix) {
+      let rest = old.slice(prefix.length);
+      // 換成另一種癌別：原本的 TNM、期別、PSA、Gleason、risk 都不適用，拿掉
+      const sites = Staging.sitesOf(config.staging);
+      const a = Staging.guessSite(prefix, sites), b = Staging.guessSite(text, sites);
+      if ((a && a.id) !== (b && b.id)) rest = Staging.stripStaging(rest);
+      next = text + (rest.trim() ? rest : '');
+    }
     else if (old.trim() && !confirm('Dx 已有內容，要以「' + text + '」取代嗎？')) return;
     inputs.dx = next;
     manual.dx = true;

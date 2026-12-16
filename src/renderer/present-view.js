@@ -503,7 +503,7 @@
     b.textContent = '另存 Excel…（' + edited.size + ' 位已修改）';
     $('#pvEdit').disabled = !order.length;
     $('#pvToEditor').disabled = !order.length || !window.MedEditor;
-    $('#pvEdit').textContent = editing ? '編輯中…' : '編輯';
+    $('#pvEdit').textContent = editing ? '修改中…' : '快速修改';
     renderFileRoster();
     if (window.MedUnsaved) window.MedUnsaved('present', edited.size ? '展示名單（Excel）' + edited.size + ' 位的修改還沒另存' : editing ? '展示名單正在編輯' : '');
   }

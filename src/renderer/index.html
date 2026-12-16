@@ -90,12 +90,15 @@
       <strong>展示名單</strong>
       <span id="pvFile" class="status"></span>
       <span class="present-tools">
-        <button id="pvEdit" class="btn" type="button" title="修改這位病人的內容（E）；只改記憶體，按「另存 Excel…」才寫檔" disabled>編輯</button>
-        <button id="pvToEditor" class="btn" type="button" title="把這位病人帶回整理頁修改（可用適應症參考、部位選單等），改完更新回來" disabled>到整理頁修改</button>
+        <span class="pv-group" role="group" aria-label="修改這位病人">
+          <span class="pv-group-label">修改這位：</span>
+          <button id="pvEdit" class="btn" type="button" title="直接在展示畫面改文字（E 鍵）：適合改錯字、補一句" disabled>快速修改</button>
+          <button id="pvToEditor" class="btn" type="button" title="把這位帶到整理頁，用完整的整理工具修改（部位選單、分期、適應症參考、貼報告），改完按上方黃色列「更新回展示名單」回到這裡" disabled>到整理頁完整修改</button>
+        </span>
         <button id="pvSave" class="btn btn-primary" type="button" hidden>另存 Excel…</button>
         <button id="pvOpen" class="btn" type="button">開啟名單 Excel…</button>
         <button id="pvFull" class="btn" type="button">全螢幕</button>
-        <button id="pvClose" class="btn" type="button">返回整理</button>
+        <button id="pvClose" class="btn pv-close" type="button" title="關閉展示畫面，回到整理頁（不帶任何病人過去；展示的名單和修改都會保留）">✕ 結束展示</button>
       </span>
     </header>
     <div class="present-main">

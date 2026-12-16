@@ -11,7 +11,7 @@
   let ctx = null;
   // 這位病人的選擇（只在記憶體；換下一位時 reset）
   let state = null;
-  const fresh = () => ({ step: 0, sim: 0, fix: '', techs: new Set(), anatomy: '', igrt: false });
+  const fresh = () => ({ step: 0, sim: 0, fix: '', techs: new Set(), anatomy: '', igrt: false, mrsim: false });
 
   const STEPS = ['模擬定位', '治療計畫', '上機治療'];
 
@@ -52,7 +52,8 @@
     const pills = el('div', { class: 'edu-subs' }, ...subs.map((s, i) => el('button', {
       type: 'button', class: 'edu-sub' + (i === state.sim ? ' active' : ''), onclick: () => { state.sim = i; render(); },
     }, el('span', { class: 'edu-step-no', text: '1-' + (i + 1) }), el('span', { text: s.title }),
-    s.id === 'prep' && state.techs.size ? el('span', { class: 'tab-badge', text: state.techs.size + ' 項' }) : null)));
+    s.id === 'prep' && state.techs.size ? el('span', { class: 'tab-badge', text: state.techs.size + ' 項' }) : null,
+    s.id === 'ct' && state.mrsim ? el('span', { class: 'tab-badge', text: '＋MR' }) : null)));
 
     let main;
     if (cur.id === 'fix') {
@@ -70,8 +71,16 @@
         chosen.length
           ? el('div', { class: 'edu-grid n' + Math.min(chosen.length, 4) }, ...chosen.map((t) => card(t.img, t.title, t.text)))
           : el('p', { class: 'edu-empty', text: '勾選這位病人需要的準備，圖示會出現在這裡。' }));
+    } else if (cur.id === 'ct') {
+      const m = Edu.MRSIM;
+      const mr = el('label', { class: 'edu-igrt' }, el('input', { type: 'checkbox', checked: state.mrsim, onchange: (e) => { state.mrsim = e.target.checked; render(); } }), 'MR-sim');
+      main = state.mrsim
+        ? el('div', { class: 'edu-prep' },
+          el('div', { class: 'edu-treat-head' }, el('h3', { text: cur.title }), mr),
+          el('div', { class: 'edu-grid n2 sim' }, card('s1-ct', cur.title, cur.text), card(m.img, m.title, m.text)))
+        : el('div', { class: 'edu-main' }, img('s1-ct', cur.title, 'edu-img big'), el('div', { class: 'edu-text' }, el('h3', { text: cur.title }), el('p', { text: cur.text }), mr));
     } else {
-      const name = cur.id === 'marks' ? 's1-marks' : 's1-ct';
+      const name = 's1-marks';
       main = el('div', { class: 'edu-main' }, img(name, cur.title, 'edu-img big'), el('div', { class: 'edu-text' }, el('h3', { text: cur.title }), el('p', { text: cur.text })));
     }
     return el('section', { class: 'edu-body' }, pills, main);

@@ -17,6 +17,9 @@
     { id: 'ct', title: '電腦斷層', text: '躺在模具上做電腦斷層，用來規劃治療範圍。過程約 10–20 分鐘，不會痛，請放鬆、保持不動。' },
   ];
 
+  /** 電腦斷層之外另外安排的 MRI 模擬定位（勾選後出現圖示） */
+  const MRSIM = { title: 'MR-sim（MRI 模擬定位）', img: 's1-mrsim', text: '有些部位會再做一次 MRI 模擬定位：由技術師帶著您和您的專屬模具，到放射科做磁振造影，讓腫瘤和周圍器官看得更清楚，再和電腦斷層影像合在一起規劃。進 MRI 前要取下身上所有金屬物品。' };
+
   /** 模具：面罩（頭頸、腦部）或發泡塑形模 Alpha Cradle（其他部位） */
   const FIXATION = {
     mask: { title: '面罩（mask）', img: 's1-mask', text: '溫熱軟化的網狀面罩貼著臉型塑形，口鼻處挖空，可以正常呼吸；冷卻後變硬即完成。' },
@@ -84,9 +87,9 @@
 
   /** 所有用到的圖檔名（打包與離線快取用） */
   const IMAGES = [...new Set([
-    ...Object.values(FIXATION).map((x) => x.img), 's1-marks', 's1-ct',
+    ...Object.values(FIXATION).map((x) => x.img), 's1-marks', 's1-ct', MRSIM.img,
     ...TECHNIQUES.map((x) => x.img), ...ANATOMY.map((x) => x.img).filter(Boolean), EXAMPLE.img, PLAN.img, TREAT.img, TREAT.igrt.img,
   ])];
 
-  return { SIM_STEPS, FIXATION, TECHNIQUES, ANATOMY, EXAMPLE, PLAN, TREAT, IMAGES, anatomyFor, fixationFor };
+  return { SIM_STEPS, MRSIM, FIXATION, TECHNIQUES, ANATOMY, EXAMPLE, PLAN, TREAT, IMAGES, anatomyFor, fixationFor };
 });

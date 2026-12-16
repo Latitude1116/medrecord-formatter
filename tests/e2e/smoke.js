@@ -261,6 +261,14 @@ app.whenReady().then(async () => {
     const e2 = await js(`({ n: document.querySelectorAll('.edu-grid .edu-card').length, imgs: ${imgsOk}, scroll: ${eduScroll} })`);
     check('定位前準備勾 3 項 → 出現 3 張圖，1440×920 不用捲動', e2.n === 3 && e2.imgs && e2.scroll <= 0, e2);
     await shot('05-edu-1-prep');
+    await js(`[...document.querySelectorAll('.edu-sub')][3].click()`);
+    await wait(200);
+    const m0 = await js(`document.querySelectorAll('.edu-grid .edu-card').length`);
+    await js(`document.querySelector('.edu-igrt input').click()`);
+    await wait(500);
+    const em = await js(`({ n: document.querySelectorAll('.edu-grid .edu-card').length, text: document.querySelector('#eduView').innerText, badge: [...document.querySelectorAll('.edu-sub')][3].textContent, imgs: ${imgsOk}, scroll: ${eduScroll} })`);
+    check('電腦斷層：勾 MR-sim 出現 MRI 圖（技術師帶病人與模具到放射科），不用捲動', m0 === 0 && em.n === 2 && /放射科/.test(em.text) && /＋MR/.test(em.badge) && em.imgs && em.scroll <= 0, { n: em.n, scroll: em.scroll, badge: em.badge });
+    await shot('05-edu-1-mrsim');
     await js(`document.querySelectorAll('.edu-step')[1].click()`);
     await wait(500);
     const e3 = await js(`({ alt: document.querySelector('.edu-draw img').alt, wait: document.querySelector('#eduView').innerText.includes('等待時間以主治醫師說明為主'), imgs: ${imgsOk}, scroll: ${eduScroll} })`);

@@ -512,6 +512,7 @@ body.presenting .toast { bottom: auto; top: 64px; } /* 不蓋住底部的「上�
 .edu-notes { display: flex; gap: 10px; margin: 0 0 0 auto; padding: 0; list-style: none; }
 .edu-notes li { padding: 5px 12px; border-radius: 16px; font-size: 17px; font-weight: 600; background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .edu-grid .edu-img { max-height: calc(100vh - 440px); object-fit: contain; }
+.edu-grid.sim .edu-img { max-height: calc(100vh - 490px); } /* 模擬定位多一排子步驟 */
 .edu-nav { display: flex; justify-content: space-between; }
 .edu-nav .btn { font-size: 16px; padding: 6px 18px; }
 .edu-prep .edu-text { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 14px; }

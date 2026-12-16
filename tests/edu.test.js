@@ -48,4 +48,6 @@ test('病解：內容與圖檔齊全', () => {
   assert.match(Edu.TECHNIQUES.find((t) => t.id === 'fullbladder').text, /^先去小便、排空膀胱後再喝水/);
   assert.match(Edu.SIM_STEPS.find((t) => t.id === 'marks').text, /告知技術師補畫/);
   assert.match(Edu.TREAT.igrt.title, /（自費）$/);
+  assert.ok(Edu.IMAGES.includes('s1-mrsim'));
+  assert.match(Edu.MRSIM.text, /技術師帶著您和您的專屬模具，到放射科/);
 });

@@ -391,6 +391,7 @@
           el('span', { class: 'count', 'data-count': sec.id })),
         withCodes ? el('div', { id: 'codeDetail' }) : null,
         ...keys.map((key, i) => buildPair(sec, key, sec.title + (sec.multi ? ' ' + (i + 1) : ''))),
+        sec.id === 'plan' ? el('div', { class: 'dose-lint', 'data-lint': 'plan', role: 'status', hidden: true }) : null,
         addBtn));
     }
     for (const t of host.querySelectorAll('.pair.fixed textarea')) if (heights[t.dataset.id]) t.style.height = heights[t.dataset.id];
@@ -501,6 +502,8 @@
       count.classList.toggle('has', total > 0);
     }
     renderRuleErrors();
+    renderDoseLint();
+    syncDxSide();
     renderCodes();
     refreshRoster();
     const n = reviewCount();
@@ -617,16 +620,57 @@
     }, 30);
   }
 
+  /** Plan 劑量寫法提示（只提示；按「修正」才改，改完照一般輸入流程重新處理） */
+  function renderDoseLint() {
+    const box = $('[data-lint=plan]');
+    if (!box) return;
+    const r = RtCodes.doseLint(inputs.plan || '');
+    box.hidden = !r.issues.length;
+    if (!r.issues.length) return box.replaceChildren();
+    box.replaceChildren(
+      el('span', { text: '⚠ 劑量寫法：' + r.issues.join('；') }),
+      r.fixed ? el('button', {
+        type: 'button', class: 'btn btn-sm', 'data-lint-fix': 'plan', text: '修正',
+        title: '改成：' + r.fixed,
+        onclick: () => {
+          const ta = $('textarea[data-id=plan]');
+          if (!ta) return;
+          ta.value = r.fixed;
+          ta.dispatchEvent(new Event('input', { bubbles: true }));
+        },
+      }) : null);
+  }
+
   // ------------------------------------------------------------------
   // Dx 旁的部位選單：選部位 → 選癌別 → 帶入該癌別最常見的組織型態
   // ------------------------------------------------------------------
+  // 成對器官：帶入癌別後可選左／右／雙側（寫在 Dx 最前面，例如 left breast invasive ductal carcinoma）
+  const SIDE_RE = /^(left|right|bilateral)\s+/i;
+  const stripSide = (dx) => String(dx || '').replace(SIDE_RE, '');
+  const sideOf = (dx) => ((SIDE_RE.exec(String(dx || '')) || [])[1] || '').toLowerCase();
+  const isPaired = (dx) => /^(?:breast|lung|parotid|renal|kidney|testicular|testis|ovarian|ovary|pleural)\b/i.test(stripSide(dx).trim());
+  let syncDxSide = () => {};
+
   function dxPicker() {
     const groups = Defaults.parseDxSites(config.dxSites);
     if (!groups.length) return null;
     const items = el('select', { class: 'dx-item', title: '癌別', hidden: true, 'aria-label': '癌別' });
     const site = el('select', { class: 'dx-site', title: '部位', 'aria-label': '部位' },
       el('option', { value: '', text: '部位…' }), ...groups.map((g) => el('option', { value: g.group, text: g.group })));
+    const side = el('select', { class: 'dx-side', title: '側別（成對器官）', 'aria-label': '側別', hidden: true },
+      ...[['', '側別…'], ['left', '左 left'], ['right', '右 right'], ['bilateral', '雙側 bilateral']].map(([v, t]) => el('option', { value: v, text: t })));
     const group = () => groups.find((g) => g.group === site.value);
+    let stagingNext = false; // 選完癌別、等選側別；選好（或略過）再開分期
+    const maybeStaging = () => {
+      if (!stagingNext) return;
+      stagingNext = false;
+      const st = Staging.guessSite(inputs.dx || '', Staging.sitesOf(config.staging));
+      if (st && !st.none && !$('.staging-pop')) openStaging();
+    };
+    syncDxSide = () => {
+      side.hidden = !isPaired(inputs.dx);
+      side.value = sideOf(inputs.dx);
+    };
     site.addEventListener('change', () => {
       const g = group();
       items.replaceChildren(el('option', { value: '', text: '癌別…' }), ...(g ? g.items : []).map((it, i) => el('option', { value: String(i), text: it.label })));
@@ -639,13 +683,26 @@
       const done = setDx(it.dx, groups.flatMap((g) => g.items.map((x) => x.dx)));
       site.value = '';
       items.hidden = true;
-      // 選完癌別接著開分期視窗（該癌別有分期表才開，例如 metastasis 類不開）
-      if (done) {
-        const st = Staging.guessSite(it.dx, Staging.sitesOf(config.staging));
-        if (st && !st.none && !$('.staging-pop')) openStaging();
-      }
+      if (!done) return;
+      // 選完癌別接著開分期視窗（該癌別有分期表才開，例如 metastasis 類不開）；成對器官先選側別
+      stagingNext = true;
+      syncDxSide();
+      if (isPaired(inputs.dx) && !sideOf(inputs.dx)) { side.focus(); try { side.showPicker(); } catch (e) { /* 沒有 showPicker */ } }
+      else maybeStaging();
     });
-    return el('span', { class: 'field-inline dx-picker' }, site, items);
+    side.addEventListener('change', () => {
+      const next = (side.value ? side.value + ' ' : '') + stripSide(inputs.dx);
+      inputs.dx = next;
+      manual.dx = true;
+      const ta = $('textarea[data-id=dx]');
+      if (ta) ta.value = next;
+      processAll();
+      scheduleLLM('dx');
+      maybeStaging();
+    });
+    side.addEventListener('blur', () => setTimeout(maybeStaging, 0)); // 不選側別直接離開也照樣開分期
+    syncDxSide();
+    return el('span', { class: 'field-inline dx-picker' }, site, items, side);
   }
 
   // ------------------------------------------------------------------
@@ -681,7 +738,8 @@
 
   /** 帶入癌別：Dx 開頭若是另一個清單上的癌別就只換掉那段（保留後面的分期）；其他內容先問過再取代 */
   function setDx(text, known) {
-    const old = inputs.dx || '';
+    const side = isPaired(text) ? (SIDE_RE.exec(inputs.dx || '') || [''])[0] : ''; // 換成另一個成對器官時保留左右
+    const old = stripSide(inputs.dx);
     const prefix = known.filter((k) => old.toLowerCase().startsWith(k.toLowerCase())).sort((a, b) => b.length - a.length)[0];
     let next = text;
     if (prefix) {
@@ -693,10 +751,11 @@
       next = text + (rest.trim() ? rest : '');
     }
     else if (old.trim() && !confirm('Dx 已有內容，要以「' + text + '」取代嗎？')) return false;
+    next = side + next;
     inputs.dx = next;
     manual.dx = true;
     const ta = $('textarea[data-id=dx]');
-    if (ta) { ta.value = next; ta.focus(); ta.setSelectionRange(text.length, text.length); }
+    if (ta) { ta.value = next; ta.focus(); ta.setSelectionRange(side.length + text.length, side.length + text.length); }
     processAll();
     scheduleLLM('dx');
     return true;

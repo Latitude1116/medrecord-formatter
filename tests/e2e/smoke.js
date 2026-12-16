@@ -86,7 +86,13 @@ app.whenReady().then(async () => {
     console.log('部位 → 癌別 → 自動開分期');
     // 預設選單：Breast | Breast | breast invasive ductal carcinoma（第一項）
     await js(`window.confirm = () => true; __t.pick('.dx-site', 'Breast'); __t.pick('.dx-item', '0')`);
+    await wait(300);
+    const sideUi = await js(`({ shown: !document.querySelector('.dx-side').hidden, focused: document.activeElement === document.querySelector('.dx-side'), pop: !!document.querySelector('.staging-pop') })`);
+    check('成對器官：先出現側別選單（分期還沒開）', sideUi.shown && sideUi.focused && !sideUi.pop, sideUi);
+    await js(`__t.pick('.dx-side', 'left')`);
     await wait(400);
+    check('選側別後 Dx 開頭是 left breast', /^left breast invasive ductal carcinoma/.test(await js(`document.querySelector('textarea[data-id=dx]').value`)));
+    await shot('02-dx-side-staging');
     const popOpen = await js(`!!document.querySelector('.staging-pop')`);
     check('選完癌別自動打開分期視窗', popOpen);
     check('分期視窗的癌別是 Breast', (await js(`document.querySelector('[data-staging=site]').value`)) === 'breast');
@@ -125,6 +131,25 @@ app.whenReady().then(async () => {
     await js(`__t.key('Escape')`);
     await wait(200);
     check('Esc 關閉、焦點回到「分期」按鈕', await js(`!document.querySelector('.staging-pop') && document.activeElement === document.querySelector('.staging-btn')`));
+
+    console.log('換癌別保留左右、Plan 劑量寫法');
+    await js(`__t.pick('.dx-site', 'Thorax'); __t.pick('.dx-item', '0')`);
+    await wait(300);
+    const lung = await js(`document.querySelector('textarea[data-id=dx]').value`);
+    check('換成另一個成對器官保留側別、去掉乳癌分期', /^left lung adenocarcinoma/.test(lung) && !/stage|cT2/.test(lung), lung);
+    await js(`document.querySelector('.staging-pop') && document.querySelector('.staging-pop .btn:not(.btn-primary)').click()`);
+    await js(`__t.setText('textarea[data-id=plan]', '45/68Gy in 25 fx to pelvic LN/prostate')`);
+    await wait(300);
+    const lint = await js(`({ shown: !document.querySelector('[data-lint=plan]').hidden, text: document.querySelector('[data-lint=plan]').textContent })`);
+    check('Plan 劑量寫法提示出現', lint.shown && /由高到低/.test(lint.text) && /不留空格/.test(lint.text), lint);
+    await shot('04-dose-lint');
+    await js(`document.querySelector('[data-lint-fix=plan]').click()`);
+    await wait(300);
+    const fixed = await js(`({ v: document.querySelector('textarea[data-id=plan]').value, hidden: document.querySelector('[data-lint=plan]').hidden })`);
+    check('按「修正」→ 68/45Gy in 25fx to prostate/pelvic LN，提示消失', fixed.v === '68/45Gy in 25fx to prostate/pelvic LN' && fixed.hidden, fixed);
+    const scroll2 = await js(`document.scrollingElement.scrollHeight - innerHeight`);
+    check('有提示與側別時 1440×920 仍不用捲動', scroll2 <= 0, scroll2);
+    await js(`__t.setText('textarea[data-id=plan]', '')`);
 
     console.log('無分期的癌別不自動開');
     // 預設選單：Metastasis | Bone | bone metastasis（第一項）

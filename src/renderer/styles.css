@@ -441,3 +441,9 @@ body.presenting .toast { bottom: auto; top: 64px; } /* 不蓋住底部的「上�
 .staging-result { flex: 1; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .staging-preview { font-family: ui-monospace, Menlo, monospace; font-weight: 600; }
 .staging-warn { color: #b45309; }
+
+/* Plan 劑量寫法提示 */
+.dose-lint { display: flex; align-items: center; gap: 8px; margin-top: 6px; padding: 4px 8px; border-radius: 6px; font-size: 13px;
+  background: color-mix(in srgb, #f59e0b 14%, transparent); color: var(--text); }
+.dose-lint[hidden] { display: none; }
+.dose-lint span { flex: 1; }

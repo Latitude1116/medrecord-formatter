@@ -67,9 +67,9 @@ app.whenReady().then(async () => {
 
     // 分期：選完癌別自動打開
     await js(`(() => { const p = (s, v) => { const n = document.querySelector(s); n.value = v; n.dispatchEvent(new Event('change', { bubbles: true })); };
-      p('.dx-site', 'Breast'); p('.dx-item', '0'); })()`);
+      p('.dx-site', 'Breast'); p('.dx-item', '0'); p('.dx-side', 'left'); })()`);
     await wait(400);
-    check('選完癌別自動打開分期視窗', await js(`!!document.querySelector('.staging-pop')`));
+    check('選完癌別與側別自動打開分期視窗', await js(`!!document.querySelector('.staging-pop')`));
     await js(`document.querySelector('.staging-pop .btn:not(.btn-primary)').click()`);
 
     if (server) {

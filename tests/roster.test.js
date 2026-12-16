@@ -114,7 +114,7 @@ test('代碼表 2026-12 更新：劑量寫法、新代碼、舊設定升級', ()
   }
   assert.match(get('pron1').plan, /^75\.6\/59\.4\/45Gy in 42\/33\/25fx to P\+SV\/gross LNs\/pelvic LN/);
   assert.match(get('eso').plan, /48\/43\.2Gy in 24fx to GTV/);
-  assert.match(get('proop').plan, /待核對/);
+  assert.match(get('proop').plan, /pelvic LN RT 45Gy@1\.8Gy\/fx/); // 0.9.16 依 SPPORT 補上，不再待核對
   // gbm 不再比對低惡性度，改由 lgg
   const top = (dx) => RtCodes.suggest(dx, C).items.map((x) => x.code.code);
   assert.ok(top('Low-grade glioma, s/p partial resection').includes('lgg'));
@@ -259,4 +259,27 @@ test('共病常用選項：預設清單、舊設定補上、使用者改過的�
   assert.match(Defaults.defaultConfig().comorbidOptions, /^HTN\nT2DM\n/);
   assert.strictEqual(Defaults.mergeConfig({ version: 18 }).comorbidOptions, Defaults.DEFAULT_COMORBID);
   assert.strictEqual(Defaults.mergeConfig({ version: 19, comorbidOptions: 'HTN\nMy own' }).comorbidOptions, 'HTN\nMy own');
+});
+
+test('0.9.16 代碼表：錯字、待核對、ESOPEC、54Gy BID、ICD10；沒改過才換新、改過與刪掉的保留', () => {
+  const RtCodes = require('../src/shared/codes.js');
+  const Defaults = require('../src/shared/defaults.js');
+  const v19 = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, 'fixtures/codes_v19.json'), 'utf8'));
+  for (const v of [18, 19]) assert.deepStrictEqual(Defaults.mergeConfig({ version: v, codes: JSON.parse(JSON.stringify(v19)) }).codes, RtCodes.DEFAULT_CODES);
+  const mine = JSON.parse(JSON.stringify(v19)).filter((c) => c.code !== 'vul');
+  mine.find((c) => c.code === 'eso').indication = 'my eso text';
+  const up = Defaults.mergeConfig({ version: 19, codes: mine }).codes;
+  assert.strictEqual(up.find((c) => c.code === 'eso').indication, 'my eso text'); // 使用者改過的不動
+  assert.ok(!up.some((c) => c.code === 'vul')); // 刪掉的不加回
+  const get = (k) => up.find((c) => c.code === k);
+  assert.ok(!/待核對/.test(get('bmwb').plan + get('proop').plan));
+  assert.match(get('proop').plan, /45Gy@1\.8Gy\/fx .*64\.8-70\.2Gy.*\(SPPORT\)/);
+  assert.match(get('sclc').indication, /54Gy in 30fx BID.*\(Yu\)/);
+  assert.match(get('npc').indication, /definitive RT.*is indicated for/);
+  assert.strictEqual(get('hcc').icd10, 'C220');
+  assert.strictEqual(get('mm').icd10, 'C9000');
+  assert.strictEqual(get('bmsrs').icd10, ''); // 轉移類不填（名單通常寫原發癌的 ICD）
+  const all = JSON.stringify(RtCodes.DEFAULT_CODES);
+  for (const typo of ['Esohageal', 'esophgeal', 'indiacted', 'postitive', 'definite RT']) assert.ok(!all.includes(typo), typo);
+  assert.match(RtCodes.DEFAULT_CODES.find((c) => c.code === 'eso').indication, /FLOT .*\(ESOPEC\)/);
 });

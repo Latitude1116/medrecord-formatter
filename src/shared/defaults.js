@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function (RtCodes) {
   'use strict';
 
-  const CONFIG_VERSION = 19;
+  const CONFIG_VERSION = 20;
 
   // ---- 共用片段 ----
   const CJK = String.raw`一-鿿`;
@@ -618,7 +618,8 @@
     // 0.8.4：多種 regimen 改成每行一種
     // 0.8.9：攝護腺高風險改 45/68Gy、加 PCS5；0.8.10：prodef 文字精簡、prohr 加 45/75.6Gy
     // 0.9.3：多劑量改由高到低（如 48/43.2Gy in 24fx），target 順序跟著反轉
-    if (Array.isArray(saved.codes) && (saved.version || 1) < 18) codes = RtCodes.upgradeCodes(codes, saved.version).codes;
+    // 0.9.16：錯字、bmwb／proop 的待核對、ESOPEC、54Gy BID（Yu）、6 組 ICD10
+    if (Array.isArray(saved.codes) && (saved.version || 1) < 20) codes = RtCodes.upgradeCodes(codes, saved.version).codes;
     const c = clone(saved.clip || null);
     // 0.7.0 存過的裁切規則補上陽性判斷
     if (c && Array.isArray(c.rules) && saved.version < 6) {

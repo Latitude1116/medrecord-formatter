@@ -59,7 +59,7 @@
     "icd9": "",
     "icd10": "",
     "indication": "Brain metastases requiring WBRT without metastasis near the hippocampus: hippocampal-avoidance WBRT + memantine reduces cognitive failure (NRG CC001)",
-    "plan": "30Gy in 10fx to whole brain (hippocampal avoidance) + memantine (劑量待核對)",
+    "plan": "30Gy in 10fx to whole brain (hippocampal avoidance) + memantine",
     "link": ""
   },
   {
@@ -166,7 +166,7 @@
     "stage": "T2+ M0 | N1+ M0",
     "icd9": "1509",
     "icd10": "C159",
-    "indication": "Esohageal cancer, >=T3 or N1, and T2 with high risk (>3cm, poorly differentiated, LVI+) is indicated for neoadjuvant-intent CCRT to improve LRC and survival (CALGB 9781, FFCD 9901, CROSS); CROSS regimen: 41.4Gy in 23fx with weekly carboplatin/paclitaxel (CROSS); adjuvant nivolumab for patients without pCR after neoadjuvant CCRT and surgery (CheckMate 577)",
+    "indication": "Esophageal cancer, >=T3 or N1, and T2 with high risk (>3cm, poorly differentiated, LVI+) is indicated for neoadjuvant-intent CCRT to improve LRC and survival (CALGB 9781, FFCD 9901, CROSS); CROSS regimen: 41.4Gy in 23fx with weekly carboplatin/paclitaxel (CROSS); adjuvant nivolumab for patients without pCR after neoadjuvant CCRT and surgery (CheckMate 577); for adenocarcinoma, perioperative FLOT chemotherapy improves OS over CROSS (ESOPEC)",
     "plan": "pre-op CCRT 48/43.2Gy in 24fx to GTV+margin(cranial-caudal 3-4cm; transverse 1cm)/risky nodal region including CTV48+margin(cranial-caudal 1-2cm; transverse 0.5cm)",
     "link": ""
   },
@@ -179,7 +179,7 @@
     "icd9": "1509",
     "icd10": "C159",
     "indication": "definitive CCRT is indicated for inoperable esophageal cancer to improve survival than RT alone (RTOG 8501); also as an alternative to surgery with comparable survival (FFCD 9102); higher dose (>60Gy) can be considered for cervical esophageal SCC (Zenda); dose escalation to 61.6Gy for thoracic esophageal cancer showed no benefit in local control (ARTDECO)",
-    "plan": "CCRT 50.4/45Gy in 25fx to GTV+margin(cranial-caudal 3-4cm; transverse 1cm)/risky nodal region including CTV50.4+margin(cranial-caudal 1-2cm; transverse 0.5cm), consider boost to 64.8Gy for cervical esophgeal cancer",
+    "plan": "CCRT 50.4/45Gy in 25fx to GTV+margin(cranial-caudal 3-4cm; transverse 1cm)/risky nodal region including CTV50.4+margin(cranial-caudal 1-2cm; transverse 0.5cm), consider boost to 64.8Gy for cervical esophageal cancer",
     "link": ""
   },
   {
@@ -189,7 +189,7 @@
     "timing": "",
     "stage": "",
     "icd9": "",
-    "icd10": "",
+    "icd10": "C8290",
     "indication": "low-grade follicular or marginal zone lymphoma: 24Gy in 12fx gives better local control than 4Gy in 2fx (FoRT)",
     "plan": "24Gy in 12fx\n4Gy in 2fx for palliation",
     "link": ""
@@ -213,7 +213,7 @@
     "timing": "",
     "stage": "",
     "icd9": "",
-    "icd10": "",
+    "icd10": "C220",
     "indication": "HCC with portal vein invasion (lower level of evidence): TACE + RT improved PFS and OS over sorafenib (Yoon); SBRT + sorafenib (NRG/RTOG 1112)",
     "plan": "TACE combined with RT\nSBRT 27.5-50Gy in 5fx combined with systemic therapy",
     "link": ""
@@ -285,7 +285,7 @@
     "timing": "",
     "stage": "",
     "icd9": "",
-    "icd10": "",
+    "icd10": "C9000",
     "indication": "multiple myeloma: palliative RT for symptom/local control; solitary plasmacytoma: definitive RT for local control (ILROG guideline)",
     "plan": "multiple myeloma: low dose RT to involved site, 20-36Gy@1.5-2Gy/fx\nsolitary plasmacytoma: about 40-50Gy (exact dose per ILROG guideline, 待核對)",
     "link": ""
@@ -310,7 +310,7 @@
     "stage": "M0",
     "icd9": "1479",
     "icd10": "C119",
-    "indication": "NPC is indicated for definite RT; if >=T2 or N1, then definitive CCRT is indiacted for survival benefit (Int 0099; SQMP01); induction chemotherapy followed by CCRT can also be considered (Sun); induction gemcitabine + cisplatin for 3 cycles followed by CCRT improves RFS and OS (Zhang)",
+    "indication": "NPC is indicated for definitive RT; if >=T2 or N1, then definitive CCRT is indicated for survival benefit (Int 0099; SQMP01); induction chemotherapy followed by CCRT can also be considered (Sun); induction gemcitabine + cisplatin for 3 cycles followed by CCRT improves RFS and OS (Zhang)",
     "plan": "70/63/56Gy in 35fx to GTV+0.5~1cm margin/bil. RPN+II-III+Va+NP+PPF+At least 5 mm from choana and Maxillary sinuses+ foramina ovale, rotundum, lacerum+Sphenoid sinus+Clivus/bil Ib+IV+Vb; plus 1-2 level below involved LN(+) level; include Ib in 63Gy for any of the following: Ib+, ENE or bulky level II LN(>2cm), ipsilateral >4 nodes, structure drain to Ib as first echelon site",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1437"
   },
@@ -370,7 +370,7 @@
     "stage": "",
     "icd9": "",
     "icd10": "",
-    "indication": "H&N SCC s/p operation with adverse pathological risk factors, is indicated for post-op RT to improve LRC (Ang), post-op CCRT for ECE or postitive margin to improve LRC and survival (EORTC 22931; RTOG 95-01); concurrent cisplatin can be 100 mg/m² every 3 weeks or 40 mg/m² weekly (JCOG1008)",
+    "indication": "H&N SCC s/p operation with adverse pathological risk factors, is indicated for post-op RT to improve LRC (Ang), post-op CCRT for ECE or positive margin to improve LRC and survival (EORTC 22931; RTOG 95-01); concurrent cisplatin can be 100 mg/m² every 3 weeks or 40 mg/m² weekly (JCOG1008)",
     "plan": "66/60/54Gy in 33fx to surgical bed+0.5~1cm margin/ipsilat. Ib-III/ipsilat. IV+V+SCF+contralat. Ib-III; contralat. Ib-III only if ≧ T3 , N+ , or oral tongue/FOM lesion",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1437"
   },
@@ -465,7 +465,7 @@
     "timing": "",
     "stage": "M0",
     "icd9": "",
-    "icd10": "",
+    "icd10": "C259",
     "indication": "Locally advanced pancreatic cancer stable after induction chemotherapy (lower level of evidence): CCRT for local control; patients should be informed that it does not prolong survival (LAP07)",
     "plan": "CCRT 54Gy + capecitabine",
     "link": ""
@@ -527,7 +527,7 @@
     "icd9": "185",
     "icd10": "C61",
     "indication": "Prostate cancer post op: early salvage RT at PSA rise (detectable PSA with twice confirmation) is preferred over immediate adjuvant RT, with similar bPFS and fewer urethral strictures (RADICALS-RT); post-op RT improves survival (SWOG 8794, EORTC 22911, ARO 96-02); adding short-term ADT and pelvic LN RT to salvage RT improves freedom from progression (SPPORT); the bPFS benefit of dose escalation (>74Gy) is demonstrated in MDACC data and RTOG 0126",
-    "plan": "64-72Gy@1.8-2Gy/fx to surgical bed, with cranial border 2-4cm above pubic symphysis, caudal border 5mm below VUA, anterior 1-2cm ant in bladder, posterior to mesorectal fascia; +/- pelvic LN RT and short-term ADT (pelvic dose per SPPORT protocol, 待核對)",
+    "plan": "64-72Gy@1.8-2Gy/fx to surgical bed, with cranial border 2-4cm above pubic symphysis, caudal border 5mm below VUA, anterior 1-2cm ant in bladder, posterior to mesorectal fascia; +/- pelvic LN RT 45Gy@1.8Gy/fx (then surgical bed to 64.8-70.2Gy) and short-term ADT for 4-6 months (SPPORT)",
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1459"
   },
   {
@@ -598,7 +598,7 @@
     "stage": "M0",
     "icd9": "1629",
     "icd10": "C3490",
-    "indication": "Limited stage small cell lung cancer, is indicated for CHT+RT, to reduce intrathoracic failures and improve survival; 70Gy once daily did not improve OS over 45Gy BID (CALGB 30610); consolidation durvalumab after CCRT improves OS and PFS (ADRIATIC)",
+    "indication": "Limited stage small cell lung cancer, is indicated for CHT+RT, to reduce intrathoracic failures and improve survival; 70Gy once daily did not improve OS over 45Gy BID (CALGB 30610); consolidation durvalumab after CCRT improves OS and PFS (ADRIATIC); high-dose 54Gy in 30fx BID (simultaneous integrated boost, PTV 45Gy) improves OS over 45Gy in 30fx BID (Yu)",
     "plan": "45Gy in 30fx BID (preferred) to gross tumor and nodal region+margin\n60-70Gy in 33-35fx to gross tumor and nodal region+margin",
     "link": ""
   },
@@ -633,7 +633,7 @@
     "timing": "a",
     "stage": "N0 M0",
     "icd9": "",
-    "icd10": "",
+    "icd10": "C6290",
     "indication": "stage I seminoma when RT is chosen: 20Gy is non-inferior to 30Gy with less lethargy (TE18)",
     "plan": "20Gy in 10fx to para-aortic",
     "link": ""
@@ -657,7 +657,7 @@
     "timing": "",
     "stage": "",
     "icd9": "",
-    "icd10": "",
+    "icd10": "C519",
     "indication": "Unresectable locally advanced vulvar cancer: definitive CCRT (GOG 205); LN+ after surgery: adjuvant inguinal and pelvic RT (GOG 37)",
     "plan": "57.6Gy in 32fx + weekly cisplatin 40 mg/m²\npost-op LN+: inguinal and pelvic RT",
     "link": ""
@@ -692,7 +692,9 @@
   // 0.8.9（CONFIG_VERSION 16）的預設代碼指紋
   const LEGACY_V16 = {"anal":"4mx69n","bla":"t6aqrj","bmsrs":"1uzhwbo","bmwb":"1ksicfk","br40":"1v7fbm7","br50":"15cjdla","brpbi":"3u8udp","brpmrt":"1pfkl3","ccdef":"16lskg2","ccop":"19tt8jh","end":"npcxy3","endsar":"1nnd4re","eso":"1qnr97","esodef":"14xhoq1","fl":"k1fbua","gbm":"1m6plof","hcc":"1y39c6r","hpc":"xhht6d","hpcn0":"kcmhpf","lar":"1t1bot","larn0":"1wav6rd","lgg":"4aodni","mm":"m814q5","mscc":"1gu9tk8","npc":"1w14e6q","npcm1":"1hnds8w","nsclcdef":"xqqwd1","nsclcop":"xcv8fl","nsclcsbrt":"f4xyoy","oc":"lrm09","ocdef":"jjqbb4","oligo":"n2bxkm","opc":"oj0ssu","opcn0":"1rp9rj","pal30":"v3oai8","pal35":"hg6o05","pal8":"1gmwmfp","panc":"1kpczbd","prodef":"14l5z9y","prohr":"3h31t6","prom1":"1553e5h","pron1":"17b755r","proop":"zv09me","rec":"189lo01","recop":"23wfsl","recsh":"1qrt5r7","sal":"4e260y","sar":"gsczdl","sclc":"jzu0av","sclces":"sf5ztn","sclcpci":"18h4cw1","sem":"24dt49","spsbrt":"19hr7jj","vul":"1qz5pod"};
   const LEGACY_V17 = {"anal":"4mx69n","bla":"t6aqrj","bmsrs":"1uzhwbo","bmwb":"1ksicfk","br40":"1v7fbm7","br50":"15cjdla","brpbi":"3u8udp","brpmrt":"1pfkl3","ccdef":"16lskg2","ccop":"19tt8jh","end":"npcxy3","endsar":"1nnd4re","eso":"1qnr97","esodef":"14xhoq1","fl":"k1fbua","gbm":"1m6plof","hcc":"1y39c6r","hpc":"xhht6d","hpcn0":"kcmhpf","lar":"1t1bot","larn0":"1wav6rd","lgg":"4aodni","mm":"m814q5","mscc":"1gu9tk8","npc":"1w14e6q","npcm1":"1hnds8w","nsclcdef":"xqqwd1","nsclcop":"xcv8fl","nsclcsbrt":"f4xyoy","oc":"lrm09","ocdef":"jjqbb4","oligo":"n2bxkm","opc":"oj0ssu","opcn0":"1rp9rj","pal30":"v3oai8","pal35":"hg6o05","pal8":"1gmwmfp","panc":"1kpczbd","prodef":"1fa5v8i","prohr":"1fvz1yk","prom1":"1553e5h","pron1":"17b755r","proop":"zv09me","rec":"189lo01","recop":"23wfsl","recsh":"1qrt5r7","sal":"4e260y","sar":"gsczdl","sclc":"jzu0av","sclces":"sf5ztn","sclcpci":"18h4cw1","sem":"24dt49","spsbrt":"19hr7jj","vul":"1qz5pod"};
-  const LEGACY = [LEGACY_V9, LEGACY_V10, LEGACY_V11, LEGACY_V15, LEGACY_V16, LEGACY_V17];
+  // 0.9.3–0.9.15（CONFIG_VERSION 18–19）的預設代碼指紋
+  const LEGACY_V19 = {"anal":"na1a8f","bla":"1n1pxol","bmsrs":"1uzhwbo","bmwb":"1ksicfk","br40":"bv9xo9","br50":"15cjdla","brpbi":"3u8udp","brpmrt":"1pfkl3","ccdef":"ekcvp2","ccop":"19tt8jh","end":"npcxy3","endsar":"1nnd4re","eso":"1tnrg23","esodef":"e9ie4x","fl":"k1fbua","gbm":"1oxe91z","hcc":"1y39c6r","hpc":"1umzdr1","hpcn0":"rnqbqj","lar":"1cfkfk5","larn0":"1wav6rd","lgg":"4aodni","mm":"m814q5","mscc":"1gu9tk8","npc":"bu0xdu","npcm1":"1uzkrp8","nsclcdef":"xqqwd1","nsclcop":"xcv8fl","nsclcsbrt":"f4xyoy","oc":"ceotql","ocdef":"1mplfyu","oligo":"n2bxkm","opc":"1241o0c","opcn0":"ghshl3","pal30":"v3oai8","pal35":"hg6o05","pal8":"1gmwmfp","panc":"1kpczbd","prodef":"1fa5v8i","prohr":"4xusb2","prom1":"1553e5h","pron1":"uw7q7","proop":"zv09me","rec":"iqzi47","recop":"23wfsl","recsh":"1qrt5r7","sal":"1yxrxvy","sar":"gsczdl","sclc":"jzu0av","sclces":"sf5ztn","sclcpci":"18h4cw1","sem":"24dt49","spsbrt":"19hr7jj","vul":"1qz5pod"};
+  const LEGACY = [LEGACY_V9, LEGACY_V10, LEGACY_V11, LEGACY_V15, LEGACY_V16, LEGACY_V17, LEGACY_V19];
   const fingerprint = (c) => {
     let x = 0x811c9dc5;
     for (const ch of JSON.stringify(c)) { x ^= ch.codePointAt(0); x = Math.imul(x, 0x01000193) >>> 0; }
@@ -714,7 +716,7 @@
       return c;
     });
     // 只補真正新增的代碼；使用者刪掉的舊代碼不會被加回來
-    const own = (version || 1) < 10 ? LEGACY_V9 : version < 11 ? LEGACY_V10 : version < 12 ? LEGACY_V11 : version < 16 ? LEGACY_V15 : version < 17 ? LEGACY_V16 : LEGACY_V17;
+    const own = (version || 1) < 10 ? LEGACY_V9 : version < 11 ? LEGACY_V10 : version < 12 ? LEGACY_V11 : version < 16 ? LEGACY_V15 : version < 17 ? LEGACY_V16 : version < 18 ? LEGACY_V17 : LEGACY_V19;
     const added = DEFAULT_CODES.filter((c) => !have.has(c.code) && !own[c.code]).map((c) => c.code);
     for (const k of added) codes.push(JSON.parse(JSON.stringify(fresh[k])));
     return { codes, kept, added };
@@ -796,5 +798,34 @@
     return m ? { base: m[1], boost: m[2] } : null;
   }
 
-  return { regimens, splitBoost, DEFAULT_CODES, NCCN_INDEX, parseStage, matchStage, suggest, icdWarning, isNccnUrl, upgradeCodes };
+  /**
+   * Plan 劑量寫法檢查（科內寫法：數字與 Gy／fx 之間不留空格；多劑量由高到低，分次與 target 跟著反轉）
+   * @returns {{ issues: string[], fixed: string|null }} fixed＝可一鍵修正後的全文（沒有可自動修的就是 null）
+   */
+  function doseLint(text) {
+    const src = String(text || '');
+    const issues = [];
+    const unit = (u) => ({ cgy: 'cGy', gy: 'Gy', fx: 'fx' })[u.toLowerCase()];
+    let out = src.replace(/(\d)[ \t]*(cGy|Gy|fx)\b/gi, (m, d, u) => d + unit(u));
+    const spaced = src.match(/\d+(?:\.\d+)?[ \t]+(?:c?Gy|fx)\b/gi) || [];
+    const cased = (src.match(/\d+(?:\.\d+)?(?:c?Gy|fx)\b/gi) || []).filter((m) => { const u = m.replace(/^[\d.]+/, ''); return u !== unit(u); });
+    if (spaced.length || cased.length) issues.push('數字與 Gy／fx 之間不留空格、寫成 Gy 與 fx（' + spaced.concat(cased).map((x) => x.trim()).slice(0, 3).join('、') + '）');
+    out = out.replace(/(\d+(?:\.\d+)?(?:\/\d+(?:\.\d+)?)+)Gy(\s+in\s+(\d+(?:\/\d+)*)fx)?(\s+to\s+([^,;\n]+))?/g, (m, dose, inPart, fx, toPart, to) => {
+      const d = dose.split('/').map(Number);
+      if (d.every((x, i) => i === 0 || d[i - 1] >= x)) return m; // 已由高到低
+      const asc = d.every((x, i) => i === 0 || d[i - 1] < x);
+      const fxs = fx ? fx.split('/') : [];
+      const tos = to ? to.trim().split('/') : [];
+      const ok = asc && (fxs.length <= 1 || fxs.length === d.length) && (!to || tos.length === d.length);
+      issues.push('多劑量應由高到低（' + dose + 'Gy）' + (ok ? '' : '，分次或 target 無法對應，請手動調整'));
+      if (!ok) return m;
+      let r = d.slice().reverse().join('/') + 'Gy';
+      if (inPart) r += inPart.replace(fx, fxs.slice().reverse().join('/'));
+      if (toPart) r += toPart.replace(to.trim(), tos.slice().reverse().join('/'));
+      return r;
+    });
+    return { issues, fixed: out !== src ? out : null };
+  }
+
+  return { regimens, splitBoost, doseLint, DEFAULT_CODES, NCCN_INDEX, parseStage, matchStage, suggest, icdWarning, isNccnUrl, upgradeCodes };
 });

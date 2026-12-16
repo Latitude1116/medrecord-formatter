@@ -18,7 +18,7 @@ RT initial note 的輸入區分成兩個分頁（輸出順序不變），在預�
 
 各欄位：
 - **Initial presentation**：標題旁填年齡、性別（勾選男／女／其它，勾「其它」才需要填寫，填的字原樣帶入）、共病、病史。Brief History 不需輸入，會自動產生「A 70-year-old male patient with {Dx}, comorbid {共病}, and a history of {病史}」；共病或病史沒填時，那一段連同連接詞省略。
-- **Dx**：一行高。標題旁的「部位…」選單先選部位（H&N、Breast、Thorax、UGI、LGI、GU、Gyn、CNS、Heme、Skin/Sarcoma、Metastasis），再選癌別，就會帶入最常見的組織型態（例如 GU → Prostate 帶入 `prostate adenocarcinoma`），並自動打開分期視窗（轉移、漿細胞瘤等無分期的不開）。已打好分期後換癌別，只會換掉開頭、保留分期。清單可在「設定 → 適應症代碼」修改。
+- **Dx**：一行高。標題旁的「部位…」選單先選部位（H&N、Breast、Thorax、UGI、LGI、GU、Gyn、CNS、Heme、Skin/Sarcoma、Metastasis），再選癌別，就會帶入最常見的組織型態（例如 GU → Prostate 帶入 `prostate adenocarcinoma`），並自動打開分期視窗（轉移、漿細胞瘤等無分期的不開）。乳房、肺、腮腺、腎、睪丸、卵巢、肋膜等成對器官會先出現「側別」選單（左 left／右 right／雙側 bilateral），寫在 Dx 最前面；之後換成另一個成對器官時保留側別。已打好分期後換癌別，只會換掉開頭、保留分期。清單可在「設定 → 適應症代碼」修改。
 - **共病**：旁邊的 ▾ 可勾選常用共病（HTN、T2DM 等，可在「設定 → 適應症代碼」修改清單），也可以直接打字。
 - **分期**：Dx 旁「分期 ▾」依 Dx 判斷癌別（可改選），列出各欄選項與精簡定義供勾選，自動算出期別並寫入 Dx（例如「cT1cN0M0, iPSA 8.2, GS 3+4, stage IIB, favorable intermediate risk group」）。Dx 原有同前綴（c／p／yp…）的 TNM 會被取代（沒改的 T/N/M 保留括號註記），原有的 iPSA、Gleason、stage、risk group 就地更新；前綴不同（例如原本 cTNM、這次 ypTNM）則另外接一段。不屬於目前癌別的 PSA／Gleason 會刪掉；用「部位」選單換成另一種癌別時，舊的分期資訊一併拿掉。
   - 涵蓋：頭頸（鼻咽、口腔、口咽 HPV 相關／p16 陰性、下咽、喉三區、上頜竇、鼻腔篩竇、唾液腺、甲狀腺分化型／髓質／未分化、頭頸皮膚 cSCC／BCC）、黑色素瘤、乳癌、肺（NSCLC、SCLC 加 limited／extensive）、胸腺、肋膜間皮瘤、食道（SCC／腺癌）、胃、肝（TNM 與 BCLC）、膽管三區、胰臟、大腸直腸、肛門、膀胱、腎、睪丸（含 S）、陰莖、攝護腺、子宮頸／子宮內膜（預設 FIGO 2023，可改選 FIGO 2009）／子宮肉瘤／卵巢／外陰／陰道（FIGO）、軟組織肉瘤（軀幹四肢／後腹腔，含 FNCLCC grade）、淋巴瘤（Lugano）、多發性骨髓瘤（R-ISS）、中樞神經腫瘤（WHO grade）。轉移、脊髓壓迫、孤立性漿細胞瘤顯示「無分期」。
@@ -37,6 +37,7 @@ RT initial note 的輸入區分成兩個分頁（輸出順序不變），在預�
   - 鍵盤：打開時游標在第一個選項，空白鍵勾選、Tab／Shift+Tab 在視窗內移動、Enter 帶入 Dx、Esc 關閉。視窗會依內容自動調整位置，放不下時只有選項區捲動，「帶入 Dx」一直看得到。
   - 定義是精簡改寫、非原文，**待科內核對**，可在「設定 → 適應症代碼 → TNM 分期表」修改（JSON）。
 - **Plan**：標題旁是 Intent（勾選根治／緩和）與適應症參考。代碼有多種 regimen（例如攝護腺根治的 75.6Gy in 42fx、60Gy in 20fx、SBRT）時會列成單選，選一種再帶入；在「設定 → 適應症代碼」的 RT plan 每行寫一種 regimen 即可。regimen 寫成「… + boost …」（例如乳癌 40Gy in 15fx to whole breast + boost 10Gy in 5fx to tumor bed）時，帶入按鈕旁會出現「加 boost」勾選，取消勾選就只帶入全乳房的部分；simultaneous integrated boost 不拆。按「帶入 Plan、Indication 與 ICD」時，Indication 改用該代碼的內容；沒帶入代碼時，Indication 依 Intent 寫成 `curative RT` 或 `palliative RT`。清空 Plan 後，Indication 恢復依 Intent 產生。按「只帶入 Plan 與 ICD」則 Indication 不改，維持依 Intent 產生。
+  - **劑量寫法檢查**：Plan 若寫成「60 Gy」「20 fx」（數字與單位間有空格）或「45/68Gy」（多劑量由低到高），欄位下方會出現黃色提示；按「修正」改成科內寫法（例如 `68/45Gy in 25fx to prostate/pelvic LN`，分次與 target 跟著反轉）。分次或 target 對不上的只提示、不自動改。
 - **PE**：在「病歷」分頁最下方、一行高（只看得到 ECOG），其餘預設內容仍會輸出。Plan 輸入框固定 3 行高。
 - 適應症參考點開後，依序是 regimen 選項、ICD、帶入按鈕；Indication 只顯示前 2 行，點一下看全文。
 

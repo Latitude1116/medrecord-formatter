@@ -253,3 +253,10 @@ test('PRM 依 Dx 自動判斷；Plan 的 Intent 改成勾選（0.9.6）', () => 
   mine.fields.intent.label = '我的 Intent';
   assert.strictEqual(Defaults.mergeConfig({ version: 18, template: mine }).template.fields.intent.choices, undefined); // 改過的不動
 });
+
+test('共病常用選項：預設清單、舊設定補上、使用者改過的保留', () => {
+  const Defaults = require('../src/shared/defaults.js');
+  assert.match(Defaults.defaultConfig().comorbidOptions, /^HTN\nT2DM\n/);
+  assert.strictEqual(Defaults.mergeConfig({ version: 18 }).comorbidOptions, Defaults.DEFAULT_COMORBID);
+  assert.strictEqual(Defaults.mergeConfig({ version: 19, comorbidOptions: 'HTN\nMy own' }).comorbidOptions, 'HTN\nMy own');
+});

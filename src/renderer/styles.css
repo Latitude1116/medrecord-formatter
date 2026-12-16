@@ -399,3 +399,11 @@ body.presenting .toast { bottom: auto; top: 64px; } /* 不蓋住底部的「上�
 .link-bar span { flex: 1; }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
 .chip .chip-name.todo { color: var(--muted); }
+
+/* 共病常用選項 */
+.pick-field { gap: 4px; }
+.pick-field > label { display: inline-flex; align-items: center; gap: 6px; }
+.pick-btn { padding: 2px 8px; }
+.pick-pop { position: fixed; z-index: 50; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; width: 500px; max-height: 60vh; overflow: auto;
+  padding: 12px 14px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.18); font-size: 14px; }
+.pick-pop label { display: flex; align-items: center; gap: 6px; cursor: pointer; }

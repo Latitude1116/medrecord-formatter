@@ -221,10 +221,49 @@
         processAll();
         if (!sec.attachTo) scheduleLLM(sec.id);
       });
+      if (v === 'comorbid') return el('span', { class: 'field-inline auto-field pick-field' }, el('label', {}, def.label, input), pickButton(input, v));
       return el('label', { class: 'field-inline auto-field' }, def.label, input);
     });
     if (nodes.length && !sec.attachTo) nodes.push(el('span', { class: 'auto-hint', 'data-hint': sec.id }));
     return nodes;
+  }
+
+  /** 共病：▾ 打開常用選項勾選，勾的項目以「, 」接在輸入框裡；也可以直接打字 */
+  function pickButton(input, v) {
+    const options = String(config.comorbidOptions || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+    const btn = el('button', { type: 'button', class: 'btn btn-sm pick-btn', text: '▾', title: '常用選項（可在設定修改）', 'aria-haspopup': 'true' });
+    if (!options.length) return null;
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const old = $('.pick-pop');
+      if (old) { old.remove(); if (old.dataset.for === v) return; }
+      const items = () => String(input.value || '').split(/\s*,\s*/).map((x) => x.trim()).filter(Boolean);
+      const pop = el('div', { class: 'pick-pop', 'data-for': v, role: 'dialog', 'aria-label': '常用共病' },
+        ...options.map((o) => {
+          const b = el('input', { type: 'checkbox' });
+          b.checked = items().some((x) => x.toLowerCase() === o.toLowerCase());
+          b.addEventListener('change', () => {
+            const now = items().filter((x) => x.toLowerCase() !== o.toLowerCase());
+            if (b.checked) now.push(o);
+            input.value = now.join(', ');
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+          });
+          return el('label', {}, b, ' ' + o);
+        }));
+      const r = btn.getBoundingClientRect();
+      pop.style.top = (r.bottom + 4) + 'px';
+      pop.style.left = Math.max(8, Math.min(r.left - 200, window.innerWidth - 520)) + 'px';
+      document.body.append(pop);
+      const close = (ev) => {
+        if (ev.type === 'keydown' ? ev.key !== 'Escape' : pop.contains(ev.target)) return;
+        pop.remove();
+        document.removeEventListener('mousedown', close, true);
+        document.removeEventListener('keydown', close, true);
+      };
+      document.addEventListener('mousedown', close, true);
+      document.addEventListener('keydown', close, true);
+    });
+    return btn;
   }
 
   /** 用勾選的小欄位（例如性別：男／女／其它）；一次只能勾一個，再點一次取消；只有「其它」要填字 */
@@ -1374,6 +1413,11 @@
         sites,
         el('div', { class: 'row-actions' },
           el('button', { type: 'button', class: 'btn', text: '還原預設部位選單', onclick: () => { if (confirm('以預設值取代目前的部位選單？')) { draft.dxSites = Defaults.DEFAULT_DX_SITES; sites.value = draft.dxSites; } } })),
+        el('h3', { text: '共病常用選項' }),
+        el('p', { class: 'note', text: 'Initial presentation 旁「共病」的 ▾ 選單，每行一個。勾選的項目會以逗號接在共病欄裡。' }),
+        el('textarea', { rows: '6', class: 'mono', spellcheck: 'false', value: draft.comorbidOptions || '', oninput: (e) => { draft.comorbidOptions = e.target.value; } }),
+        el('div', { class: 'row-actions' },
+          el('button', { type: 'button', class: 'btn', text: '還原預設共病選項', onclick: (e) => { if (confirm('以預設值取代目前的共病選項？')) { draft.comorbidOptions = Defaults.DEFAULT_COMORBID; e.target.closest('div').previousElementSibling.value = draft.comorbidOptions; } } })),
         el('h3', { text: '適應症代碼表' }),
         el('p', { class: 'note', text: '初始內容取自科內名單 Excel 的 code 工作表。主畫面會依 Dx 列出符合「癌別」的代碼，並標示期別、時機是否符合；這裡的修改只存在本機。' }),
         el('p', { class: 'warn', text: '⚠ 內容引用的試驗與劑量可能不是最新，請由科內定期更新。請勿整段貼入 NCCN 指引內容（受著作權保護）。' }),

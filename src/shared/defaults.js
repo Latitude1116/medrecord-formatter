@@ -300,6 +300,13 @@
   const INDICATION_AUTO = '{intent} RT'; // 從適應症參考帶入 Plan 時，改用該代碼的 Indication
   const EXAM_HINT = '每格貼一份完整報告（含表頭），會自動裁切重點並帶入日期；也可以直接輸入';
 
+  // 共病的常用選項（勾選帶入，每行一個；可在設定修改）
+  const DEFAULT_COMORBID = [
+    'HTN', 'T2DM', 'Hyperlipidemia', 'CAD', 'Heart failure', 'Atrial fibrillation', 'Old CVA', 'CKD', 'ESRD under hemodialysis',
+    'COPD', 'Asthma', 'Chronic hepatitis B', 'Chronic hepatitis C', 'Liver cirrhosis', 'BPH', 'Gout', 'Hypothyroidism',
+    'Dementia', "Parkinson's disease", 'Depression',
+  ].join('\n');
+
   // 標題旁的小欄位；map = 代碼對照，optional = 沒填就省略（不顯示 ___）
   const DEFAULT_FIELDS = {
     age: { label: '年齡' },
@@ -508,6 +515,7 @@
       clip: clone(DEFAULT_CLIP),
       codes: clone(RtCodes.DEFAULT_CODES),
       dxSites: DEFAULT_DX_SITES,
+      comorbidOptions: DEFAULT_COMORBID,
       keywords: [],
       settings: clone(DEFAULT_SETTINGS),
     };
@@ -642,6 +650,7 @@
       clip: c && Array.isArray(c.rules) && Array.isArray(c.noise) ? { ...base.clip, ...c, words: { ...base.clip.words, ...c.words } } : base.clip,
       codes,
       dxSites: typeof saved.dxSites === 'string' ? saved.dxSites : base.dxSites,
+      comorbidOptions: typeof saved.comorbidOptions === 'string' ? saved.comorbidOptions : base.comorbidOptions,
       keywords: Array.isArray(saved.keywords) ? saved.keywords.filter((k) => k && k.text) : [],
       settings: {
         ...base.settings,
@@ -659,6 +668,7 @@
     DEFAULT_TEMPLATE,
     DEFAULT_SETTINGS,
     DEFAULT_DX_SITES,
+    DEFAULT_COMORBID,
     parseDxSites,
     defaultConfig,
     mergeConfig,

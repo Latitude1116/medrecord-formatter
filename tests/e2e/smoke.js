@@ -26,6 +26,8 @@ let closeDetail = '';
 let closeChoice = 1;
 dialog.showMessageBoxSync = (w, o) => { closeDetail = ((o || w) && (o || w).detail) || ''; return closeChoice; }; // 關閉時「仍要關閉」，並記下對話框列出的內容
 dialog.showMessageBox = async () => ({ response: 0 });
+const SAVED = path.join(UD, 'saved.xlsx');
+dialog.showSaveDialog = async () => ({ canceled: false, filePath: SAVED }); // 存檔視窗：存到測試用資料夾
 require(path.join(ROOT, 'src/main/main.js'));
 const Xlsx = require(path.join(ROOT, 'src/main/xlsx.js'));
 
@@ -237,7 +239,7 @@ app.whenReady().then(async () => {
     await js(`(() => { const t = document.querySelectorAll('.pv-edit-text')[1]; t.value = '20Gy in 5fx to T10'; })()`);
     await js(`[...document.querySelectorAll('.pv-foot .btn')].find((b) => b.textContent === '完成修改').click()`);
     await wait(400);
-    const r3 = await js(`({ plan: MedRoster.list()[0].p.plan, save: document.querySelector('#pvSave').hidden, shown: document.querySelectorAll('.pv-row.top .pv-text')[1].textContent })`);
+    const r3 = await js(`({ plan: MedRoster.list()[0].p.plan, save: document.querySelector('#pvSave').hidden || !/修改/.test(document.querySelector('#pvSave').textContent), shown: document.querySelectorAll('.pv-row.top .pv-text')[1].textContent })`);
     check('展示中修改整理中名單的病人 → 寫回名單（不進 Excel 另存）', /20Gy in 5fx/.test(r3.plan) && r3.save && /20Gy in 5fx/.test(r3.shown), r3);
     await js(`[...document.querySelectorAll('#pvFile button')].find((b) => /改看整理中名單/.test(b.textContent)).click()`);
     await wait(300);
@@ -330,9 +332,9 @@ app.whenReady().then(async () => {
     await wait(200);
     await js(`[...document.querySelectorAll('#linkBar button')].find((b) => /更新到展示名單/.test(b.textContent)).click()`);
     await wait(500);
-    const l3 = await js(`({ chips: [...document.querySelectorAll('#fileRoster .chip-name')].map((b) => b.textContent), save: document.querySelector('#pvSave').textContent, fsave: /另存 Excel…（2 位/.test(document.querySelector('#fileRoster').textContent), bar: !document.querySelector('#linkBar').hidden })`);
+    const l3 = await js(`({ chips: [...document.querySelectorAll('#fileRoster .chip-name')].map((b) => b.textContent), save: document.querySelector('#pvSave').textContent, fsave: /另存 Excel…（修改 2 位/.test(document.querySelector('#fileRoster').textContent), bar: !document.querySelector('#linkBar').hidden })`);
     check('在整理頁連續修改展示中 Excel 的兩位，都記為已修改，這一區也能另存', /王○明/.test(l1) && /更新到展示名單/.test(l1) && /李○同/.test(l2.bar) && l2.mrn === '1002' && /^✎/.test(l2.chips[0])
-      && l3.chips.every((c) => /^✎/.test(c)) && /2 位已修改/.test(l3.save) && l3.fsave && !l3.bar, { l1, l2, l3 });
+      && l3.chips.every((c) => /^✎/.test(c)) && /修改 2 位/.test(l3.save) && l3.fsave && !l3.bar, { l1, l2, l3 });
     await js(`document.querySelector('#btnPresent').click()`);
     await wait(400);
     check('展示名單顯示整理頁改過的 Plan', /42\.56Gy in 16fx/.test(await js(`document.querySelectorAll('.pv-row.top .pv-text')[1].textContent`)));
@@ -341,8 +343,37 @@ app.whenReady().then(async () => {
     await wait(300);
     await shot('06-editor-file-roster');
 
+    console.log('只展示 Excel 後又加入新病人 → 提醒、合併、一次另存');
+    await js(`__t.setText('[data-roster=mrn]', '9100'); __t.setText('[data-roster=name]', '趙子龍'); __t.setText('textarea[data-id=dx]', 'rectal adenocarcinoma, cT3N1M0'); __t.setText('textarea[data-id=plan]', '25Gy in 5fx to pelvis')`);
+    await wait(300);
+    await js(`document.querySelector('#btnRosterAdd').click()`);
+    await wait(300);
+    await js(`document.querySelector('#btnPresent').click()`);
+    await wait(500);
+    const h1 = await js(`({ src: document.querySelector('#pvFile').textContent, pos: document.querySelector('.pv-pos').textContent })`);
+    check('只展示 Excel：提醒整理中名單有病人沒在展示', /整理中名單有 \d+ 位沒在展示/.test(h1.src) && /改成合併展示/.test(h1.src) && /\/ 2$/.test(h1.pos.trim()), h1);
+    await shot('03-present-hidden-note');
+    await js(`[...document.querySelectorAll('#pvFile button')].find((b) => b.textContent === '改成合併展示').click()`);
+    await wait(500);
+    const h2 = await js(`({ src: document.querySelector('#pvFile').textContent, pos: document.querySelector('.pv-pos').textContent, save: document.querySelector('#pvSave').textContent, hidden: document.querySelector('#pvSave').hidden })`);
+    check('改成合併展示：新病人出現，另存按鈕列出修改與新增', /＋整理中/.test(h2.src) && !/沒在展示/.test(h2.src) && !h2.hidden && /修改 2 位/.test(h2.save) && /新增 \d+ 位/.test(h2.save), h2);
+    await js(`document.querySelector('#pvSave').click()`);
+    await wait(1500);
+    const saved = fs.existsSync(SAVED) ? await Xlsx.readPatients(fs.readFileSync(SAVED)) : { patients: [] };
+    const zhao = saved.patients.find((p) => p.mrn === '9100');
+    const wang = saved.patients.find((p) => p.mrn === '1001');
+    const h3 = await js(`({ hidden: document.querySelector('#pvSave').hidden, list: MedRoster.list().filter((e) => e.dirty).length })`);
+    check('合併另存：同一檔寫入 Excel 的修改並接上新病人，之後不再算未匯出', !!zhao && /25Gy in 5fx/.test(zhao.plan || '') && !!wang && /42\.56Gy/.test(wang.plan || wang.summary || '') && h3.hidden && h3.list === 0,
+      { n: saved.patients.length, zhao: !!zhao, wangPlan: wang && wang.plan, h3 });
+    await js(`document.querySelector('#pvClose').click()`);
+    await wait(300);
+
     check('沒有 console 錯誤', !consoleErrors.length, consoleErrors);
     await wait(400);
+    await js(`__t.setText('[data-roster=mrn]', '9200'); __t.setText('[data-roster=name]', '孫小美'); __t.setText('textarea[data-id=plan]', '8Gy in 1fx to T8')`);
+    await wait(200);
+    await js(`document.querySelector('#btnRosterAdd').click()`);
+    await wait(600);
     closeChoice = 0; // 選「回去」：視窗留著
     win.close();
     await wait(800);

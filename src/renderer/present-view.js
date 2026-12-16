@@ -247,6 +247,32 @@
     renderSaveState();
   }
 
+  /** 另存時要寫的：Excel 的修改＋（合併展示時）整理中名單還沒匯出的病人：同病歷號更新該列，其他接在後面 */
+  function saveCounts() {
+    const replace = [], add = [];
+    if (mode === 'merge' && roster()) {
+      const byMrn = new Map(fileItems.filter((f) => String(f.p.mrn || '').trim()).map((f) => [String(f.p.mrn).trim(), f]));
+      for (const e of roster().list()) {
+        if (!e.dirty || e.pending) continue;
+        const f = byMrn.get(String(e.row.mrn || '').trim());
+        if (f) {
+          const values = {};
+          for (const k of Object.keys(Xlsx.HEADERS)) if (e.row[k] !== undefined) values[k] = e.row[k];
+          replace.push({ key: e.key, fileRow: f.p.row, values });
+        } else add.push({ key: e.key, row: e.row });
+      }
+    }
+    const fromRoster = replace.length + add.length;
+    return { edited: edited.size, replace, add, fromRoster, total: edited.size + fromRoster };
+  }
+  function saveLabel(c) {
+    const parts = [];
+    const mod = new Set([...edited.keys(), ...c.replace.map((x) => x.fileRow)]).size;
+    if (mod) parts.push('修改 ' + mod + ' 位');
+    if (c.add.length) parts.push('新增 ' + c.add.length + ' 位');
+    return '另存 Excel…（' + parts.join('、') + '）';
+  }
+
   /** 來源標籤：整理中名單（未匯出／未整理）、Excel、合併、預覽 */
   function tagOf(x) {
     if (!x) return null;
@@ -269,6 +295,15 @@
       parts.push(fileName + ' · ' + fileItems.length + ' 位' + (mode === 'merge' ? '＋整理中 ' + r.length + ' 位' + (extra ? '（' + extra + '）' : '') : ''));
     }
     if (previewItem) parts.push('＋預覽 1 位');
+    // 只展示 Excel：整理中名單有病人（例如結束展示後又加入的）就提醒，可一鍵改成合併展示
+    const hidden = mode === 'file' && roster() ? roster().count() : 0;
+    if (hidden) {
+      box.replaceChildren(parts.join(' '),
+        el('span', { class: 'pv-hidden-note', text: '整理中名單有 ' + hidden + ' 位沒在展示' }),
+        el('button', { type: 'button', class: 'btn btn-sm', text: '改成合併展示', onclick: () => { mode = 'merge'; rebuild(); render(); toast('已加入整理中名單的 ' + hidden + ' 位'); } }),
+        el('button', { type: 'button', class: 'btn btn-sm', text: '改看整理中名單', title: '關閉這份 Excel（不會改檔）', onclick: closeFile }));
+      return;
+    }
     box.replaceChildren(parts.join(' '), mode !== 'roster' ? el('button', { type: 'button', class: 'btn btn-sm', text: '改看整理中名單', title: '關閉這份 Excel（不會改檔）', onclick: closeFile }) : '');
   }
 
@@ -477,7 +512,7 @@
         el('button', { type: 'button', class: 'chip-name', title: '帶到上方修改', 'aria-current': linkedFile === x ? 'true' : null,
           text: (edited.has(x.p.row) ? '✎ ' : '') + (i + 1) + '. ' + (x.v.name || x.v.mrn || '未命名') + (x.v.palliative ? '（緩和）' : ''),
           onclick: () => editFileItem(x) })))),
-      edited.size ? el('div', { class: 'roster-actions' }, el('button', { type: 'button', class: 'btn btn-primary', text: '另存 Excel…（' + edited.size + ' 位已修改）', onclick: saveEdited })) : '');
+      saveCounts().total ? el('div', { class: 'roster-actions' }, el('button', { type: 'button', class: 'btn btn-primary', text: saveLabel(saveCounts()), onclick: saveEdited })) : '');
   }
   function editFileItem(x) {
     const E = window.MedEditor;
@@ -499,8 +534,10 @@
 
   function renderSaveState() {
     const b = $('#pvSave');
-    b.hidden = !edited.size;
-    b.textContent = '另存 Excel…（' + edited.size + ' 位已修改）';
+    const c = saveCounts();
+    b.hidden = !c.total;
+    b.textContent = saveLabel(c);
+    b.title = c.fromRoster ? '另存成新檔：寫入 Excel 的修改，並把整理中名單的病人一起存進去（同病歷號更新該列、其他接在後面，緩和的放在 Palliation 列下方）；原檔不會被覆蓋' : '另存成新檔，原檔不會被覆蓋';
     $('#pvEdit').disabled = !order.length;
     $('#pvToEditor').disabled = !order.length || !window.MedEditor;
     $('#pvEdit').textContent = editing ? '修改中…' : '快速修改';
@@ -510,10 +547,15 @@
 
   async function saveEdited() {
     if (editing) { commitEdit(); render(); }
-    if (!edited.size || !bytes) return;
+    const c = saveCounts();
+    if (!c.total || !bytes) return;
     try {
-      const edits = [...edited].map(([row, values]) => ({ row, values }));
-      const { buffer } = await Xlsx.updatePatients(bytes, edits, Xlsx.streamCodec);
+      const all = new Map(edited);
+      for (const x of c.replace) all.set(x.fileRow, { ...(all.get(x.fileRow) || {}), ...x.values });
+      const edits = [...all].map(([row, values]) => ({ row, values }));
+      let buffer = bytes;
+      if (edits.length) buffer = (await Xlsx.updatePatients(buffer, edits, Xlsx.streamCodec)).buffer;
+      if (c.add.length) buffer = (await Xlsx.addPatients(buffer, c.add.map((x) => x.row), Xlsx.streamCodec, false)).buffer;
       const name = fileName.replace(/\.xlsx$/i, '') + '_修改.xlsx';
       let r;
       if (window.medApi && window.medApi.saveXlsx) r = await window.medApi.saveXlsx(name, buffer);
@@ -528,8 +570,13 @@
       if (!r || !r.saved) return;
       bytes = buffer;
       edited.clear();
-      renderSaveState();
-      toast('已另存：' + r.path);
+      // 存好的檔成為新的底稿；整理中名單寫進去的病人不再算「未匯出」
+      const back = await Xlsx.readPatients(buffer, Xlsx.streamCodec);
+      fileItems = back.patients.map((p) => ({ p, v: Present.view(p), src: 'file' }));
+      if (c.fromRoster) roster().markSaved([...c.replace, ...c.add].map((x) => x.key));
+      rebuild();
+      render();
+      toast('已另存：' + r.path + (c.fromRoster ? '（含整理中名單：更新 ' + c.replace.length + ' 位、新增 ' + c.add.length + ' 位）' : ''));
     } catch (e) {
       alert('另存失敗：' + e.message);
     }
@@ -627,7 +674,10 @@
   // ------------------------------------------------------------------ 事件
   $('#btnPresent').addEventListener('click', () => show(true));
   // 整理中名單有變動（加入、修改、匯出、匯入）：展示中就即時更新
-  if (window.MedRoster) window.MedRoster.onChange(() => { if (mode !== 'file') { rebuild(); if (isOpen() && !editing) render(); } });
+  if (window.MedRoster) window.MedRoster.onChange(() => {
+    if (mode !== 'file') rebuild();
+    if (isOpen() && !editing) render(); else renderSaveState();
+  });
   window.PresentView = { preview };
   $('#pvClose').addEventListener('click', () => { if (editing) { commitEdit(); render(); } show(false); });
   $('#pvEdit').addEventListener('click', startEdit);

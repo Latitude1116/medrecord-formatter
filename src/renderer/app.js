@@ -1804,7 +1804,14 @@
   /** 名單一位 → 展示用的列（與 Xlsx.readPatients 的欄位相同） */
   const entryRow = (x) => ({ ...(x.orig || {}), ...x.row, row: x.src || 0 });
   window.MedRoster = {
-    list: () => roster.map((x) => ({ key: x.key, p: entryRow(x), pending: pending(x), dirty: !!x.dirty, imported: !!x.src })),
+    list: () => roster.map((x) => ({ key: x.key, p: entryRow(x), row: { ...x.row }, pending: pending(x), dirty: !!x.dirty, imported: !!x.src })),
+    /** 展示名單合併另存後：這些病人已寫進檔案，不再算「未匯出」 */
+    markSaved(keys) {
+      const set = new Set(keys);
+      for (const x of roster) if (set.has(x.key)) x.dirty = false;
+      rosterDirty = roster.some((x) => x.dirty);
+      renderRoster();
+    },
     count: () => roster.length,
     importedName: () => (imported ? imported.name : ''),
     onChange: (f) => { rosterListeners.add(f); return () => rosterListeners.delete(f); },

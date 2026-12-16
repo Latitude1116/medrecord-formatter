@@ -84,7 +84,7 @@
     const all = [Edu.EXAMPLE, ...Edu.ANATOMY.filter((a) => a.img)];
     const a = all.find((x) => x.id === state.anatomy) || auto;
     const pick = el('select', { 'aria-label': '解剖圖', class: 'edu-select', onchange: (e) => { state.anatomy = e.target.value; render(); } },
-      ...all.map((x) => el('option', { value: x.id, text: x.title + (x.id === auto.id ? '（依 Dx）' : ''), selected: x.id === a.id })));
+      ...all.map((x) => el('option', { value: x.id, text: x.title, selected: x.id === a.id })));
     const stage = el('div', { class: 'edu-draw' }, img(a.img, a.title, 'edu-img big'));
     const canvas = el('canvas', { class: 'edu-canvas', 'aria-label': '在圖上畫出治療範圍' });
     stage.append(canvas);
@@ -92,7 +92,7 @@
       el('span', { class: 'note', text: '可用滑鼠在圖上畫出治療範圍' }),
       el('button', { type: 'button', class: 'btn btn-sm', text: '清除畫筆', onclick: () => clear() }));
     let clear = () => {};
-    // 畫筆：半透明紅色粗線；圖片大小改變時重設畫布（不保留，因為只是當下說明用）
+    // 畫筆：紅色細線（使用者要求細一點）；圖片大小改變時重設畫布（不保留，因為只是當下說明用）
     requestAnimationFrame(() => {
       const ref = stage.querySelector('img');
       const g = canvas.getContext('2d');
@@ -114,7 +114,7 @@
       const at = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
       canvas.addEventListener('pointerdown', (e) => {
         down = true; canvas.setPointerCapture(e.pointerId);
-        g.strokeStyle = 'rgba(220, 38, 38, 0.45)'; g.lineWidth = Math.max(10, canvas.width / 45); g.lineCap = 'round'; g.lineJoin = 'round';
+        g.strokeStyle = 'rgba(220, 38, 38, 0.75)'; g.lineWidth = Math.max(3, canvas.width / 220); g.lineCap = 'round'; g.lineJoin = 'round';
         g.beginPath(); g.moveTo(...at(e));
       });
       canvas.addEventListener('pointermove', (e) => { if (!down) return; g.lineTo(...at(e)); g.stroke(); });

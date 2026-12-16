@@ -45,4 +45,7 @@ test('病解：內容與圖檔齊全', () => {
   assert.ok(Edu.TREAT.notes.some((n) => /10 分鐘/.test(n)));
   assert.ok(Edu.TREAT.notes.some((n) => /1–2 週門診/.test(n)));
   assert.match(Edu.TECHNIQUES.find((t) => t.id === 'emptyrectum').text, /在家|軟便/);
+  assert.match(Edu.TECHNIQUES.find((t) => t.id === 'fullbladder').text, /^先去小便、排空膀胱後再喝水/);
+  assert.match(Edu.SIM_STEPS.find((t) => t.id === 'marks').text, /告知技術師補畫/);
+  assert.match(Edu.TREAT.igrt.title, /（自費）$/);
 });

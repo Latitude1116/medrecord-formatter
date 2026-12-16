@@ -799,6 +799,8 @@
 
     const close = () => {
       pop.remove();
+      ro.disconnect();
+      window.removeEventListener('resize', place);
       document.removeEventListener('mousedown', outside, true);
       document.removeEventListener('keydown', onKey, true);
     };
@@ -828,10 +830,16 @@
         el('button', { type: 'button', class: 'btn btn-sm', text: '取消', onclick: close }), applyBtn));
     render();
     document.body.append(pop);
-    const rect = btn.getBoundingClientRect();
-    const w = pop.offsetWidth;
-    pop.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - w - 8)) + 'px';
-    pop.style.top = Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - pop.offsetHeight - 8)) + 'px';
+    // 換癌別／臨床↔病理後內容變多（如乳癌 p 分期）要重新定位，否則底部「帶入 Dx」會跑出畫面
+    const place = () => {
+      const rect = btn.getBoundingClientRect();
+      pop.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - pop.offsetWidth - 8)) + 'px';
+      pop.style.top = Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - pop.offsetHeight - 8)) + 'px';
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(pop);
+    window.addEventListener('resize', place);
     document.addEventListener('mousedown', outside, true);
     document.addEventListener('keydown', onKey, true);
   }

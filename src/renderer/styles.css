@@ -410,12 +410,14 @@ body.presenting .toast { bottom: auto; top: 64px; } /* 不蓋住底部的「上�
 
 /* TNM 分期勾選 */
 .staging-btn { margin-left: 8px; padding: 2px 8px; }
-.staging-pop { position: fixed; z-index: 50; width: min(1060px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto; display: flex; flex-direction: column; gap: 8px;
+.staging-pop { position: fixed; z-index: 50; width: min(1060px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: hidden; display: flex; flex-direction: column; gap: 8px;
   padding: 12px 14px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.18); font-size: 13px; }
 .staging-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .staging-head select { padding: 2px 4px; }
 .staging-edition { padding: 1px 6px; border: 1px solid var(--border); border-radius: 4px; }
-.staging-body { display: grid; grid-template-columns: 1.3fr 1.1fr 0.9fr; gap: 12px; }
+.staging-body { display: grid; grid-template-columns: 1.3fr 1.1fr 0.9fr; gap: 12px; min-height: 0; flex: 0 1 auto; overflow: auto; }
+/* 視窗再高也放不下時只有選項區捲動，標題與「帶入 Dx」固定看得到 */
+.staging-head, .staging-extras, .staging-foot { flex-shrink: 0; }
 .staging-col h4 { margin: 0 0 4px; font-size: 13px; }
 .staging-col .note { margin: 4px 0 0; }
 .staging-group + .staging-group { margin-top: 10px; }

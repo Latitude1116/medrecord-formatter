@@ -236,3 +236,128 @@ test('staging table in settings: blank = built-in, bad JSON rejected', () => {
   assert.throws(() => Staging.parseSites('[{"id":"x","name":"X","t":"bad","n":[],"m":[]}]'), /T 格式/);
   assert.strictEqual(Staging.sitesOf('{').length, sites.length);
 });
+
+test('clinical vs pathological definitions differ (forPrefix)', () => {
+  const codes = (id, pre, k) => Staging.colsOf(site(id), pre).find((c) => c.key === k).opts.map((o) => o[0]);
+  // 攝護腺：沒有 pT1，pT2 不細分
+  assert.deepStrictEqual(codes('prostate', 'p', 't'), ['T2', 'T3a', 'T3b', 'T4']);
+  assert.ok(codes('prostate', 'c', 't').includes('T1c'));
+  // 乳癌：pN 依顆數
+  assert.ok(codes('breast', 'p', 'n').includes('N1a') && !codes('breast', 'p', 'n').includes('N1'));
+  assert.ok(codes('breast', 'yp', 'n').includes('N2a'));
+  assert.ok(codes('breast', 'c', 'n').includes('N1'));
+  // 頭頸：pN2a 含 ≤3 cm ENE(+)
+  assert.match(Staging.colsOf(site('oral'), 'p').find((c) => c.key === 'n').opts.find((o) => o[0] === 'N2a')[1], /ENE\(\+\)/);
+  // rc 仍是臨床
+  assert.deepStrictEqual(codes('prostate', 'rc', 't'), codes('prostate', 'c', 't'));
+});
+
+test('prostate pathological stage and no NCCN risk for p', () => {
+  const sel = (o) => ({ prefix: 'p', n: 'N0', m: 'M0', ...o });
+  assert.strictEqual(stage('prostate', sel({ t: 'T2', psa: '6', gleason: '3+3' })), 'I');
+  assert.strictEqual(stage('prostate', sel({ t: 'T2', psa: '12', gleason: '3+3' })), 'IIA');
+  assert.strictEqual(stage('prostate', sel({ t: 'T2', psa: '6', gleason: '3+4' })), 'IIB');
+  assert.strictEqual(stage('prostate', sel({ t: 'T3a', psa: '6', gleason: '4+3' })), 'IIIB');
+  assert.strictEqual(stage('prostate', sel({ t: 'T3b', psa: '6', gleason: '4+5' })), 'IIIC');
+  assert.strictEqual(Staging.computeRisk(site('prostate'), sel({ t: 'T2', psa: '6', gleason: '3+3' })).risk, null);
+  assert.strictEqual(Staging.computeRisk(site('prostate'), { prefix: 'c', t: 'T1c', n: 'N0', m: 'M0', psa: '6', gleason: '3+3' }).risk, 'low');
+  // 原本有 cTNM：pTNM 另接一段，臨床的 risk 不動，iPSA 一樣就不重複
+  const dx = 'Prostate adenocarcinoma, cT2aN0M0, iPSA 6, GS 3+4, stage IIB, favorable intermediate risk group';
+  const s = sel({ t: 'T3a', psa: '6', gleason: '4+3' });
+  const out = Staging.applyToDx(dx, site('prostate'), s, Staging.computeStage(site('prostate'), s));
+  assert.strictEqual(out, dx + ', pT3aN0M0, GS 4+3, stage IIIB');
+});
+
+test('breast pathological N anatomic stage', () => {
+  const b = (t, n, prefix = 'p') => stage('breast', { prefix, t, n, m: 'M0' });
+  assert.strictEqual(b('T1c', 'N1a'), 'IIA');
+  assert.strictEqual(b('T1c', 'N1mi'), 'IB');
+  assert.strictEqual(b('T2', 'N1mi'), 'IIB');
+  assert.strictEqual(b('T3', 'N1mi'), 'IIIA');
+  assert.strictEqual(b('T2', 'N1c'), 'IIB');
+  assert.strictEqual(b('T1b', 'N2a'), 'IIIA');
+  assert.strictEqual(b('T2', 'N3b'), 'IIIC');
+  assert.strictEqual(b('T0', 'N0', 'yp'), null); // pCR：不給 anatomic stage
+});
+
+test('HPV OPC V9 pathological stage differs from clinical', () => {
+  const o = (prefix, t, n) => stage('opc-hpv', { prefix, t, n, m: 'M0' });
+  assert.strictEqual(o('c', 'T2', 'N3'), 'III');
+  assert.strictEqual(o('p', 'T2', 'N3'), 'II');
+  assert.strictEqual(o('p', 'T3', 'N3'), 'III');
+  assert.strictEqual(o('p', 'T2', 'N1b'), 'I');
+  assert.strictEqual(o('p', 'T4', 'N0'), 'III');
+});
+
+test('melanoma pathological stage III subgroups', () => {
+  const m = (t, n) => stage('melanoma', { prefix: 'p', t, n, m: 'M0' });
+  assert.strictEqual(m('T1a', 'N1a'), 'IIIA');
+  assert.strictEqual(m('T2a', 'N2b'), 'IIIB');
+  assert.strictEqual(m('T3a', 'N2a'), 'IIIB');
+  assert.strictEqual(m('T3a', 'N2c'), 'IIIC');
+  assert.strictEqual(m('T4a', 'N1a'), 'IIIC');
+  assert.strictEqual(m('T4b', 'N2c'), 'IIIC');
+  assert.strictEqual(m('T4b', 'N3a'), 'IIID');
+  assert.strictEqual(m('T0', 'N1b'), 'IIIB');
+  assert.strictEqual(m('T0', 'N2c'), 'IIIC');
+  assert.strictEqual(stage('melanoma', { prefix: 'c', t: 'T1a', n: 'N1a', m: 'M0' }), 'III');
+});
+
+test('esophagus pathological (grade / location) and ypTNM', () => {
+  const sq = (t, n, g, loc) => stage('esoph-scc', { prefix: 'p', t, n, m: 'M0', g, loc });
+  assert.strictEqual(sq('T1a', 'N0', 'G1', 'Upper'), 'IA');
+  assert.strictEqual(sq('T1a', 'N0', 'G2', 'Upper'), 'IB');
+  assert.strictEqual(sq('T2', 'N0', 'G1', 'Middle'), 'IB');
+  assert.strictEqual(sq('T2', 'N0', 'G3', 'Middle'), 'IIA');
+  assert.strictEqual(sq('T3', 'N0', 'G3', 'Lower'), 'IIA');
+  assert.strictEqual(sq('T3', 'N0', 'G1', 'Upper'), 'IIA');
+  assert.strictEqual(sq('T3', 'N0', 'G2', 'Middle'), 'IIB');
+  assert.strictEqual(sq('T3', 'N0', 'G1', 'X'), 'IIB');
+  assert.strictEqual(sq('T3', 'N0', 'GX', 'Lower'), null);
+  assert.strictEqual(sq('T1b', 'N1', 'G2', 'Lower'), 'IIB');
+  assert.strictEqual(sq('T4a', 'N1', 'G2', 'Lower'), 'IIIB');
+  assert.strictEqual(sq('T4a', 'N2', 'G2', 'Lower'), 'IVA');
+  const ac = (t, n, g) => stage('esoph-ac', { prefix: 'p', t, n, m: 'M0', g });
+  assert.strictEqual(ac('T1a', 'N0', 'GX'), 'IA');
+  assert.strictEqual(ac('T1b', 'N0', 'G3'), 'IC');
+  assert.strictEqual(ac('T2', 'N0', 'G2'), 'IC');
+  assert.strictEqual(ac('T2', 'N0', 'GX'), 'IIA');
+  assert.strictEqual(ac('T3', 'N0', 'G1'), 'IIB');
+  const yp = (id, t, n) => stage(id, { prefix: 'yp', t, n, m: 'M0' });
+  assert.strictEqual(yp('esoph-ac', 'T0', 'N0'), 'I');
+  assert.strictEqual(yp('esoph-scc', 'T3', 'N0'), 'II');
+  assert.strictEqual(yp('esoph-scc', 'T0', 'N1'), 'IIIA');
+  assert.strictEqual(yp('esoph-scc', 'T0', 'N2'), 'IIIB');
+  assert.strictEqual(yp('esoph-scc', 'T4a', 'N0'), 'IIIB');
+  assert.strictEqual(yp('esoph-scc', 'T4a', 'N1'), 'IVA');
+  // 臨床表不變
+  assert.strictEqual(stage('esoph-scc', { prefix: 'c', t: 'T3', n: 'N0', m: 'M0' }), 'II');
+  assert.strictEqual(stage('esoph-ac', { prefix: 'c', t: 'T1b', n: 'N1', m: 'M0' }), 'IIA');
+});
+
+test('stomach clinical / pathological / ypTNM', () => {
+  const g = (prefix, t, n) => stage('stomach', { prefix, t, n, m: 'M0' });
+  assert.strictEqual(g('c', 'T2', 'N1'), 'IIA');
+  assert.strictEqual(g('c', 'T3', 'N0'), 'IIB');
+  assert.strictEqual(g('c', 'T4a', 'N2'), 'III');
+  assert.strictEqual(g('p', 'T2', 'N1'), 'IIA');
+  assert.strictEqual(g('p', 'T1b', 'N3a'), 'IIB');
+  assert.strictEqual(g('p', 'T4a', 'N2'), 'IIIA');
+  assert.strictEqual(g('p', 'T4b', 'N0'), 'IIIA');
+  assert.strictEqual(g('p', 'T2', 'N3b'), 'IIIB');
+  assert.strictEqual(g('p', 'T4b', 'N3a'), 'IIIC');
+  assert.strictEqual(g('yp', 'T1b', 'N1'), 'I');
+  assert.strictEqual(g('yp', 'T1a', 'N3b'), 'II');
+  assert.strictEqual(g('yp', 'T4a', 'N0'), 'II');
+  assert.strictEqual(g('yp', 'T2', 'N3a'), 'III');
+  assert.strictEqual(g('yp', 'T4b', 'N0'), 'III');
+});
+
+test('penis / mesothelioma pathological definitions', () => {
+  const n = Staging.colsOf(site('penis'), 'p').find((c) => c.key === 'n').opts;
+  assert.match(n.find((o) => o[0] === 'N1')[1], /≤2 unilateral/);
+  assert.strictEqual(stage('penis', { prefix: 'p', t: 'T2', n: 'N2', m: 'M0' }), 'IIIB');
+  const t = Staging.colsOf(site('meso'), 'p').find((c) => c.key === 't').opts;
+  assert.doesNotMatch(t.find((o) => o[0] === 'T1')[1], /Psum/);
+  assert.strictEqual(stage('meso', { prefix: 'p', t: 'T2', n: 'N1', m: 'M0' }), 'IIIA');
+});

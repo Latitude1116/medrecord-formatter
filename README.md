@@ -21,8 +21,18 @@ RT initial note 的輸入區分成兩個分頁（輸出順序不變），在預�
 - **Dx**：一行高。標題旁的「部位…」選單先選部位（H&N、Breast、Thorax、UGI、LGI、GU、Gyn、CNS、Heme、Skin/Sarcoma、Metastasis），再選癌別，就會帶入最常見的組織型態（例如 GU → Prostate 帶入 `prostate adenocarcinoma`），再接著打分期。已打好分期後換癌別，只會換掉開頭、保留分期。清單可在「設定 → 適應症代碼」修改。
 - **共病**：旁邊的 ▾ 可勾選常用共病（HTN、T2DM 等，可在「設定 → 適應症代碼」修改清單），也可以直接打字。
 - **分期**：Dx 旁「分期 ▾」依 Dx 判斷癌別（可改選），列出各欄選項與精簡定義供勾選，自動算出期別並寫入 Dx（例如「cT1cN0M0, iPSA 8.2, GS 3+4, stage IIB, favorable intermediate risk group」）。Dx 原有同前綴（c／p／yp…）的 TNM 會被取代（沒改的 T/N/M 保留括號註記），原有的 iPSA、Gleason、stage、risk group 就地更新；前綴不同（例如原本 cTNM、這次 ypTNM）則另外接一段。不屬於目前癌別的 PSA／Gleason 會刪掉；用「部位」選單換成另一種癌別時，舊的分期資訊一併拿掉。
-  - 涵蓋：頭頸（鼻咽、口腔、口咽 HPV 相關／p16 陰性、下咽、喉三區、上頜竇、鼻腔篩竇、唾液腺、甲狀腺分化型／髓質／未分化、頭頸皮膚 cSCC／BCC）、黑色素瘤、乳癌、肺（NSCLC、SCLC 加 limited／extensive）、胸腺、肋膜間皮瘤、食道（SCC／腺癌，臨床分期）、胃（臨床分期）、肝（TNM 與 BCLC）、膽管三區、胰臟、大腸直腸、肛門、膀胱、腎、睪丸（含 S）、陰莖、攝護腺、子宮頸／子宮內膜（預設 FIGO 2023，可改選 FIGO 2009）／子宮肉瘤／卵巢／外陰／陰道（FIGO）、軟組織肉瘤（軀幹四肢／後腹腔，含 FNCLCC grade）、淋巴瘤（Lugano）、多發性骨髓瘤（R-ISS）、中樞神經腫瘤（WHO grade）。轉移、脊髓壓迫、孤立性漿細胞瘤顯示「無分期」。
+  - 涵蓋：頭頸（鼻咽、口腔、口咽 HPV 相關／p16 陰性、下咽、喉三區、上頜竇、鼻腔篩竇、唾液腺、甲狀腺分化型／髓質／未分化、頭頸皮膚 cSCC／BCC）、黑色素瘤、乳癌、肺（NSCLC、SCLC 加 limited／extensive）、胸腺、肋膜間皮瘤、食道（SCC／腺癌）、胃、肝（TNM 與 BCLC）、膽管三區、胰臟、大腸直腸、肛門、膀胱、腎、睪丸（含 S）、陰莖、攝護腺、子宮頸／子宮內膜（預設 FIGO 2023，可改選 FIGO 2009）／子宮肉瘤／卵巢／外陰／陰道（FIGO）、軟組織肉瘤（軀幹四肢／後腹腔，含 FNCLCC grade）、淋巴瘤（Lugano）、多發性骨髓瘤（R-ISS）、中樞神經腫瘤（WHO grade）。轉移、脊髓壓迫、孤立性漿細胞瘤顯示「無分期」。
   - 版本：有 AJCC Version 9 的用 V9（鼻咽、HPV 相關口咽、肺、胸腺、間皮瘤、唾液腺、肛門；子宮頸、外陰用與 V9 一致的 FIGO 2018／2021），其餘 AJCC 第 8 版。
+  - **臨床（c）與病理（p）分期分開**：前綴選 p／rp 改用病理定義，選 yp 用術前治療後的表（沒有另訂的沿用病理），c／rc／yc 用臨床；換前綴時選項跟著換，新的一套沒有的勾選清掉，標題標示「病理分期表」等。定義或期別表不同的癌別：
+    - 攝護腺：pT 沒有 T1、pT2 不細分（pT3a 含膀胱頸顯微侵犯）；p／yp 不分 NCCN 風險（臨床的 risk group 保留不動），已寫過一樣的 iPSA／GS 不重複。
+    - 乳癌：pN 依顆數（pN1mi、pN1a–c、pN2a–b、pN3a–c），ypN 同；ypT0 ypN0（pCR）不給期別。目前算的是 **anatomic stage**；AJCC 第 8 版另有含 grade、ER/PR/HER2 的臨床／病理預後分期，尚未納入。
+    - 非 HPV 頭頸癌與頭頸皮膚癌：pN2a 含「≤3 cm 但病理 ENE(+)」，pN3b 的定義也不同。
+    - HPV 相關口咽癌（V9）：pN 依顆數與病理 ENE（pN1a／pN1b／pN2／pN3），病理期別表與臨床不同（例如 T2N3：臨床 III、病理 II）。
+    - 黑色素瘤：臨床 III 期不細分；病理分 IIIA–IIID。
+    - 食道：病理期別要 grade（鱗癌還要腫瘤位置）；ypTNM 兩種組織型共用一張。鱗癌 pT3N0、GX、下段在表上兩列都符合，會提示人工判定。
+    - 胃：臨床、病理、yp 三張表各自不同。
+    - 間皮瘤（V9）：pT 依侵犯構造，不用厚度。
+    - 陰莖：pN 依顆數與 ENE（cN 依觸診）。
   - 攝護腺：iPSA、Gleason（3+3…5+5，標示 Grade Group）、陽性針數／總針數；局限性（N0 M0）自動加 NCCN 風險分組（V2.2026：low、favorable／unfavorable intermediate、high、very high；very low 已併入 low）。針數沒填時寫「intermediate risk group」並提示。
   - 定義是精簡改寫、非原文，**待科內核對**，可在「設定 → 適應症代碼 → TNM 分期表」修改（JSON）。
 - **Plan**：標題旁是 Intent（勾選根治／緩和）與適應症參考。代碼有多種 regimen（例如攝護腺根治的 75.6Gy in 42fx、60Gy in 20fx、SBRT）時會列成單選，選一種再帶入；在「設定 → 適應症代碼」的 RT plan 每行寫一種 regimen 即可。regimen 寫成「… + boost …」（例如乳癌 40Gy in 15fx to whole breast + boost 10Gy in 5fx to tumor bed）時，帶入按鈕旁會出現「加 boost」勾選，取消勾選就只帶入全乳房的部分；simultaneous integrated boost 不拆。按「帶入 Plan、Indication 與 ICD」時，Indication 改用該代碼的內容；沒帶入代碼時，Indication 依 Intent 寫成 `curative RT` 或 `palliative RT`。清空 Plan 後，Indication 恢復依 Intent 產生。按「只帶入 Plan 與 ICD」則 Indication 不改，維持依 Intent 產生。

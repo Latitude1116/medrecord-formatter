@@ -18,7 +18,17 @@
     ['N2b', 'multiple ipsilateral ≤6 cm, ENE(-)'],
     ['N2c', 'bilateral / contralateral ≤6 cm, ENE(-)'],
     ['N3a', 'any node >6 cm, ENE(-)'],
-    ['N3b', 'clinically overt ENE(+)'],
+    ['N3b', 'any node with clinically overt ENE(+)'],
+  ];
+  // 病理 N（第 8 版，非 HPV 頭頸癌、頭頸皮膚癌）：≤3 cm 但病理 ENE(+) 是 pN2a，不是 N3b
+  const HN_PN = [
+    ['N0', 'no regional node'],
+    ['N1', 'single ipsilateral ≤3 cm, ENE(-)'],
+    ['N2a', 'single ipsilateral ≤3 cm ENE(+), or >3–6 cm ENE(-)'],
+    ['N2b', 'multiple ipsilateral ≤6 cm, ENE(-)'],
+    ['N2c', 'bilateral / contralateral ≤6 cm, ENE(-)'],
+    ['N3a', 'any node >6 cm, ENE(-)'],
+    ['N3b', 'single ipsilateral >3 cm ENE(+); multiple nodes any ENE(+); single contralateral ENE(+)'],
   ];
   const HN_M = [['M0', 'no distant metastasis'], ['M1', 'distant metastasis']];
   const HN_RULES = [
@@ -33,7 +43,7 @@
     { stage: 'I', t: ['T1*'], n: ['N0'] },
     { stage: '0', t: ['Tis'], n: ['N0'] },
   ];
-  const hn = (id, name, match, t) => ({ id, name, edition: 'AJCC 8th', match, t, n: HN_N, m: HN_M, rules: HN_RULES });
+  const hn = (id, name, match, t) => ({ id, name, edition: 'AJCC 8th', match, t, n: HN_N, m: HN_M, rules: HN_RULES, p: { n: HN_PN } });
 
   const GLEASON = ['3+3', '3+4', '4+3', '4+4', '3+5', '5+3', '4+5', '5+4', '5+5'];
   /** Gleason a+b → Grade Group（第 8 版：≤6=1、3+4=2、4+3=3、8=4、9–10=5） */
@@ -62,6 +72,13 @@
       ],
       n: [['N0', 'no regional node'], ['N1', 'regional node(s)']],
       m: [['M0', 'no distant metastasis'], ['M1a', 'non-regional node(s)'], ['M1b', 'bone'], ['M1c', 'other site ± bone']],
+      // 病理：沒有 pT1，pT2 不再細分（第 8 版）；期別表同一張（pT2 與 cT1a–c、cT2a 同列）
+      p: { extras: ['psa', 'gleason'], t: [
+        ['T2', 'organ confined'],
+        ['T3a', 'extraprostatic extension (uni/bilateral) or microscopic bladder neck invasion'],
+        ['T3b', 'seminal vesicle invasion'],
+        ['T4', 'fixed / invades external sphincter, rectum, bladder, levator, pelvic wall'],
+      ] },
       rules: [
         { stage: 'IVB', m: ['M1*'] },
         { stage: 'IVA', n: ['N1'] },
@@ -92,25 +109,38 @@
         ['T4d', 'inflammatory carcinoma'],
       ],
       n: [
-        ['N0', 'no regional node'],
-        ['N1mi', 'micrometastasis >0.2–2 mm'],
+        ['N0', 'no regional node (imaging / exam)'],
+        ['N1mi', 'micrometastasis >0.2–2 mm (rare: SLNB before resection)'],
         ['N1', 'movable ipsilateral axillary level I–II'],
         ['N2a', 'axillary level I–II fixed / matted'],
-        ['N2b', 'internal mammary only, no axillary'],
+        ['N2b', 'ipsilateral internal mammary only, no axillary'],
         ['N3a', 'infraclavicular (level III)'],
         ['N3b', 'internal mammary + axillary'],
         ['N3c', 'supraclavicular'],
       ],
+      // 病理 N 以淋巴結顆數分（第 8 版）；ypN 同一套。pCR（ypT0 ypN0）不給 anatomic stage
+      p: { n: [
+        ['N0', 'none, or ITCs only ≤0.2 mm — (i+) / (mol+) 寫在括號'],
+        ['N1mi', 'micrometastasis >0.2–2 mm'],
+        ['N1a', '1–3 axillary, ≥1 deposit >2 mm'],
+        ['N1b', 'internal mammary sentinel node(s), excluding ITCs'],
+        ['N1c', 'N1a + N1b'],
+        ['N2a', '4–9 axillary, ≥1 deposit >2 mm'],
+        ['N2b', 'clinically detected internal mammary, axilla pathologically negative'],
+        ['N3a', '≥10 axillary, or infraclavicular (level III)'],
+        ['N3b', 'N1a / N2a with cN2b (IMN by imaging), or N2a with N1b'],
+        ['N3c', 'ipsilateral supraclavicular'],
+      ] },
       m: [['M0', 'no distant metastasis'], ['M1', 'distant metastasis']],
       rules: [
         { stage: 'IV', m: ['M1'] },
         { stage: 'IIIC', n: ['N3*'] },
         { stage: 'IIIB', t: ['T4*'] },
         { stage: 'IIIA', t: ['T0', 'T1*', 'T2', 'T3'], n: ['N2*'] },
-        { stage: 'IIIA', t: ['T3'], n: ['N1', 'N1mi'] },
-        { stage: 'IIB', t: ['T2'], n: ['N1', 'N1mi'] },
+        { stage: 'IIIA', t: ['T3'], n: ['N1*'] },
+        { stage: 'IIB', t: ['T2'], n: ['N1*'] },
         { stage: 'IIB', t: ['T3'], n: ['N0'] },
-        { stage: 'IIA', t: ['T0', 'T1*'], n: ['N1'] },
+        { stage: 'IIA', t: ['T0', 'T1*'], n: ['N1', 'N1a', 'N1b', 'N1c'] },
         { stage: 'IIA', t: ['T2'], n: ['N0'] },
         { stage: 'IB', t: ['T0', 'T1*'], n: ['N1mi'] },
         { stage: 'IA', t: ['T1*'], n: ['N0'] },
@@ -154,11 +184,31 @@
       ],
       n: [
         ['N0', 'no regional node'],
-        ['N1', 'ipsilateral ≤6 cm'],
-        ['N2', 'bilateral / contralateral ≤6 cm'],
-        ['N3', '>6 cm'],
+        ['N1', 'ipsilateral, all ≤6 cm, no iENE / clinical ENE'],
+        ['N2', 'ipsilateral ≤6 cm with iENE / clinical ENE; or contra- / bilateral ≤6 cm without'],
+        ['N3', '>6 cm; or contra- / bilateral with iENE / clinical ENE'],
       ],
-      nHint: 'V9：影像或臨床明確 ENE（侵犯肌肉、神經血管）N 往上加一級',
+      nHint: 'V9：影像明確或臨床 ENE 讓 N1、N2 各升一級',
+      // 病理 N 依顆數與病理 ENE；病理期別表與臨床不同（V9）
+      p: {
+        n: [
+          ['N0', 'no regional node'],
+          ['N1a', '1 node, no pENE'],
+          ['N1b', '2–4 nodes, no pENE'],
+          ['N2', '1–4 nodes with pENE; or >4 nodes without'],
+          ['N3', '>4 nodes with pENE'],
+        ],
+        nHint: '',
+        rules: [
+          { stage: 'IV', m: ['M1'] },
+          { stage: 'III', t: ['T4'] },
+          { stage: 'III', t: ['T3'], n: ['N3'] },
+          { stage: 'II', t: ['T3'] },
+          { stage: 'II', n: ['N2', 'N3'] },
+          { stage: 'I', t: ['T0'], n: ['N1*'] },
+          { stage: 'I', t: ['T1', 'T2'], n: ['N0', 'N1*'] },
+        ],
+      },
       m: [['M0', 'no distant metastasis'], ['M1', 'distant metastasis']],
       rules: [
         { stage: 'IV', m: ['M1'] },
@@ -273,6 +323,21 @@
   // 單一欄位直接選期別（FIGO、BCLC、WHO grade…）
   const one = (id, name, edition, match, label, title, opts, extra) => ({ id, name, edition, match, label, cols: [{ key: 's', title, opts }], stageFrom: ['s'], ...(extra || {}) });
 
+  // 食道（第 8 版）：病理期別要 grade（鱗癌還要腫瘤位置）；ypTNM 兩種組織型同一張
+  const ESO_G = { key: 'g', title: 'Grade', opts: [['G1', 'well differentiated', ', G1'], ['G2', 'moderately differentiated', ', G2'], ['G3', 'poorly / undifferentiated', ', G3'], ['GX', 'cannot be assessed', ', GX']] };
+  const ESO_LOC = { key: 'loc', title: '位置（腫瘤中心）', opts: [['Upper', 'cervical to lower border of azygos vein', ''], ['Middle', 'azygos to inferior pulmonary vein', ''],
+    ['Lower', 'inferior pulmonary vein to stomach, incl. GEJ', ''], ['X', 'location unknown', '']] };
+  const ESO_P_COMMON = [{ stage: 'IVB', m: ['M1'] }, { stage: 'IVA', n: ['N3'] }, { stage: 'IVA', t: ['T4b'] }, { stage: 'IVA', t: ['T4a'], n: ['N2'] },
+    { stage: 'IIIB', t: ['T4a'] }, { stage: 'IIIB', t: ['T3'], n: ['N1', 'N2'] }, { stage: 'IIIB', t: ['T2'], n: ['N2'] }, { stage: 'IIIA', t: ['T2'], n: ['N1'] },
+    { stage: 'IIIA', t: ['T1*'], n: ['N2'] }, { stage: 'IIB', t: ['T1*'], n: ['N1'] }];
+  const ESO_YP = {
+    t: [['T0', 'no residual tumor'], ['T1a', 'lamina propria / muscularis mucosae'], ['T1b', 'submucosa'], ['T2', 'muscularis propria'], ['T3', 'adventitia'],
+      ['T4a', 'pleura, pericardium, azygos, diaphragm, peritoneum'], ['T4b', 'aorta, vertebral body, airway']],
+    cols: [],
+    rules: [{ stage: 'IVB', m: ['M1'] }, { stage: 'IVA', n: ['N3'] }, { stage: 'IVA', t: ['T4b'] }, { stage: 'IVA', t: ['T4a'], n: ['N1', 'N2'] }, { stage: 'IIIB', t: ['T4a'], n: ['N0'] },
+      { stage: 'IIIB', n: ['N2'] }, { stage: 'IIIB', t: ['T3'], n: ['N1'] }, { stage: 'IIIA', n: ['N1'] }, { stage: 'II', t: ['T3'], n: ['N0'] }, { stage: 'I', t: ['T0', 'T1*', 'T2'], n: ['N0'] }],
+  };
+
   const MORE = [
     // ---------- 頭頸 ----------
     { id: 'sinonasal-max', name: 'Maxillary sinus', edition: 'AJCC 8th', match: 'maxillary', n: HN_N, m: HN_M, rules: HN_RULES,
@@ -309,18 +374,26 @@
         { stage: 'II', t: ['T3*'] }, { stage: 'II', n: ['N1*'] }, { stage: 'I', t: ['T1*', 'T2'] }] },
     { id: 'skin-scc', name: 'Cutaneous carcinoma, head & neck (cSCC / BCC)', edition: 'AJCC 8th', match: 'cutaneous|skin|basal cell|BCC\\b|cSCC',
       t: [['Tis', 'carcinoma in situ'], ['T1', '≤2 cm'], ['T2', '>2–4 cm'], ['T3', '>4 cm, minor bone erosion, perineural or deep invasion (>6 mm / beyond fat)'],
-        ['T4a', 'gross cortical bone / marrow invasion'], ['T4b', 'skull base invasion and/or foramen involvement']], n: HN_N, m: HN_M,
+        ['T4a', 'gross cortical bone / marrow invasion'], ['T4b', 'skull base invasion and/or foramen involvement']], n: HN_N, m: HN_M, p: { n: HN_PN },
       rules: [{ stage: 'IV', m: ['M1'] }, { stage: 'IV', n: ['N2*', 'N3*'] }, { stage: 'IV', t: ['T4*'] }, { stage: 'III', t: ['T3'] }, { stage: 'III', n: ['N1'] },
         { stage: 'II', t: ['T2'] }, { stage: 'I', t: ['T1'] }, { stage: '0', t: ['Tis'] }] },
-    { id: 'melanoma', name: 'Melanoma (clinical)', edition: 'AJCC 8th', match: 'melanoma',
-      t: [['Tis', 'melanoma in situ'], ['T1a', '<0.8 mm, no ulceration'], ['T1b', '<0.8 mm with ulceration, or 0.8–1.0 mm'], ['T2a', '>1.0–2.0 mm, no ulceration'], ['T2b', '>1.0–2.0 mm, ulcerated'],
+    { id: 'melanoma', name: 'Melanoma', edition: 'AJCC 8th', match: 'melanoma',
+      t: [['Tis', 'melanoma in situ'], ['T0', 'no evidence of primary (unknown / regressed)'], ['T1a', '<0.8 mm, no ulceration'], ['T1b', '<0.8 mm with ulceration, or 0.8–1.0 mm'], ['T2a', '>1.0–2.0 mm, no ulceration'], ['T2b', '>1.0–2.0 mm, ulcerated'],
         ['T3a', '>2.0–4.0 mm, no ulceration'], ['T3b', '>2.0–4.0 mm, ulcerated'], ['T4a', '>4.0 mm, no ulceration'], ['T4b', '>4.0 mm, ulcerated']],
       n: [['N0', 'no regional metastasis'], ['N1a', '1 occult node'], ['N1b', '1 clinically detected node'], ['N1c', 'in-transit / satellite / microsatellite, no node'],
         ['N2a', '2–3 occult nodes'], ['N2b', '2–3 nodes, ≥1 clinically detected'], ['N2c', '1 node + in-transit / satellite'], ['N3a', '≥4 occult nodes'],
         ['N3b', '≥4 nodes (≥1 detected) or matted'], ['N3c', '≥2 nodes or matted + in-transit / satellite']],
       m: [['M0', 'no distant metastasis'], ['M1a', 'skin, soft tissue, non-regional node'], ['M1b', 'lung'], ['M1c', 'non-CNS viscera'], ['M1d', 'CNS']],
-      rules: [{ stage: 'IV', m: ['M1*'] }, { stage: 'III', n: ['N1*', 'N2*', 'N3*'] }, { stage: 'IIC', t: ['T4b'] }, { stage: 'IIB', t: ['T3b', 'T4a'] }, { stage: 'IIA', t: ['T2b', 'T3a'] },
-        { stage: 'IB', t: ['T1b', 'T2a'] }, { stage: 'IA', t: ['T1a'] }, { stage: '0', t: ['Tis'] }] },
+      rules: [{ stage: 'IV', m: ['M1*'] }, { stage: 'III', n: ['N1*', 'N2*', 'N3*'] }, { stage: 'IIC', t: ['T4b'], n: ['N0'] }, { stage: 'IIB', t: ['T3b', 'T4a'], n: ['N0'] },
+        { stage: 'IIA', t: ['T2b', 'T3a'], n: ['N0'] }, { stage: 'IB', t: ['T1b', 'T2a'], n: ['N0'] }, { stage: 'IA', t: ['T1a'], n: ['N0'] }, { stage: '0', t: ['Tis'], n: ['N0'] }],
+      // 病理期別：第 III 期再分 IIIA–IIID；pTis、pT1 不需病理淋巴結，可用 cN
+      p: { rules: [{ stage: 'IV', m: ['M1*'] }, { stage: 'IIID', t: ['T4b'], n: ['N3*'] },
+        { stage: 'IIIC', t: ['T0'], n: ['N2b', 'N2c', 'N3b', 'N3c'] }, { stage: 'IIIC', t: ['T1*', 'T2*', 'T3a'], n: ['N2c', 'N3*'] },
+        { stage: 'IIIC', t: ['T3b', 'T4a'], n: ['N1*', 'N2*', 'N3*'] }, { stage: 'IIIC', t: ['T4b'], n: ['N1*', 'N2*'] },
+        { stage: 'IIIB', t: ['T0'], n: ['N1b', 'N1c'] }, { stage: 'IIIB', t: ['T1*', 'T2a'], n: ['N1b', 'N1c', 'N2b'] }, { stage: 'IIIB', t: ['T2b', 'T3a'], n: ['N1*', 'N2a', 'N2b'] },
+        { stage: 'IIIA', t: ['T1*', 'T2a'], n: ['N1a', 'N2a'] },
+        { stage: 'IIC', t: ['T4b'], n: ['N0'] }, { stage: 'IIB', t: ['T3b', 'T4a'], n: ['N0'] }, { stage: 'IIA', t: ['T2b', 'T3a'], n: ['N0'] },
+        { stage: 'IB', t: ['T1b', 'T2a'], n: ['N0'] }, { stage: 'IA', t: ['T1a'], n: ['N0'] }, { stage: '0', t: ['Tis'], n: ['N0'] }] } },
 
     // ---------- 胸腔 ----------
     { id: 'thymus', name: 'Thymus', edition: 'AJCC V9', match: 'thym',
@@ -331,33 +404,61 @@
       m: [['M0', 'no distant metastasis'], ['M1a', 'separate pleural / pericardial nodule(s)'], ['M1b', 'pulmonary intraparenchymal nodule or distant']],
       rules: [{ stage: 'IVB', m: ['M1b'] }, { stage: 'IVB', n: ['N2'] }, { stage: 'IVA', m: ['M1a'] }, { stage: 'IVA', n: ['N1'] }, { stage: 'IIIB', t: ['T4'] }, { stage: 'IIIA', t: ['T3'] },
         { stage: 'II', t: ['T2'] }, { stage: 'I', t: ['T1*'] }] },
-    { id: 'meso', name: 'Pleural mesothelioma (clinical)', edition: 'AJCC V9', match: 'mesotheli',
+    { id: 'meso', name: 'Pleural mesothelioma', edition: 'AJCC V9', match: 'mesotheli',
       t: [['T1', 'ipsilateral pleura, Psum ≤12 mm, fissure ≤5 mm'], ['T2', 'Psum ≤12 mm + fissure >5 mm / mediastinal fat / solitary chest wall soft tissue; or Psum >12–30 mm'],
         ['T3', 'Psum >30 mm'], ['T4', 'rib, mediastinal organs, diffuse chest wall, through diaphragm / pericardium, contralateral pleura, malignant pericardial effusion']],
       n: [['N0', 'no regional node'], ['N1', 'ipsilateral bronchopulmonary, hilar, mediastinal (incl. IMN, peridiaphragmatic, intercostal)'], ['N2', 'contralateral mediastinal, supraclavicular']],
       m: M01,
       rules: [{ stage: 'IV', m: ['M1'] }, { stage: 'IIIB', t: ['T4'] }, { stage: 'IIIA', n: ['N2'] }, { stage: 'IIIA', t: ['T3'] }, { stage: 'IIIA', t: ['T2'], n: ['N1'] },
-        { stage: 'II', t: ['T2'] }, { stage: 'II', n: ['N1'] }, { stage: 'I', t: ['T1'] }] },
+        { stage: 'II', t: ['T2'] }, { stage: 'II', n: ['N1'] }, { stage: 'I', t: ['T1'] }],
+      // 病理 T 依侵犯構造，不用厚度（V9）；期別表同一張
+      p: { t: [['T1', 'ipsilateral pleura, no fissure involvement'], ['T2', 'fissure, ipsilateral lung parenchyma, or diaphragm (non-transmural)'],
+        ['T3', 'mediastinal fat, pericardial surface, endothoracic fascia, or solitary chest wall soft tissue'],
+        ['T4', 'rib, mediastinal organs, diffuse chest wall, transmural diaphragm / pericardium, contralateral pleura, malignant pericardial effusion']] } },
 
     // ---------- 腸胃 ----------
-    { id: 'esoph-scc', name: 'Esophagus SCC (clinical)', edition: 'AJCC 8th', match: '(?=[\\s\\S]*esophag)(?=[\\s\\S]*(?:squamous|SCC))',
+    { id: 'esoph-scc', name: 'Esophagus SCC', edition: 'AJCC 8th', match: '(?=[\\s\\S]*esophag)(?=[\\s\\S]*(?:squamous|SCC))',
       t: [['Tis', 'high-grade dysplasia'], ['T1a', 'lamina propria / muscularis mucosae'], ['T1b', 'submucosa'], ['T2', 'muscularis propria'], ['T3', 'adventitia'],
         ['T4a', 'pleura, pericardium, azygos, diaphragm, peritoneum'], ['T4b', 'aorta, vertebral body, airway']],
       n: [['N0', 'no regional node'], ['N1', '1–2 nodes'], ['N2', '3–6 nodes'], ['N3', '≥7 nodes']], m: M01,
       rules: [{ stage: 'IVB', m: ['M1'] }, { stage: 'IVA', n: ['N3'] }, { stage: 'IVA', t: ['T4*'] }, { stage: 'III', n: ['N2'] }, { stage: 'III', t: ['T3'], n: ['N1'] },
-        { stage: 'II', t: ['T3'] }, { stage: 'II', t: ['T2'] }, { stage: 'I', t: ['T1*'] }, { stage: '0', t: ['Tis'] }] },
-    { id: 'esoph-ac', name: 'Esophagus / GEJ adenocarcinoma (clinical)', edition: 'AJCC 8th', match: 'esophag|GEJ|gastroesophageal|gastro-esophageal',
+        { stage: 'II', t: ['T3'] }, { stage: 'II', t: ['T2'] }, { stage: 'I', t: ['T1*'] }, { stage: '0', t: ['Tis'], n: ['N0'] }],
+      p: { cols: [ESO_G, ESO_LOC], rules: [...ESO_P_COMMON,
+        { stage: null, t: ['T3'], n: ['N0'], g: ['GX'], loc: ['Lower'], need: ['T3N0 GX 下段：表上兩列都符合（GX→IIB、下段→IIA），請人工判定'] },
+        { stage: 'IIB', t: ['T3'], n: ['N0'], loc: ['X'] }, { stage: 'IIB', t: ['T3'], n: ['N0'], g: ['GX'] }, { stage: 'IIA', t: ['T3'], n: ['N0'], loc: ['Lower'] },
+        { stage: 'IIB', t: ['T3'], n: ['N0'], g: ['G2', 'G3'] }, { stage: 'IIA', t: ['T3'], n: ['N0'], g: ['G1'] },
+        { stage: 'IIA', t: ['T2'], n: ['N0'], g: ['G2', 'G3', 'GX'] }, { stage: 'IB', t: ['T2'], n: ['N0'], g: ['G1'] },
+        { stage: 'IB', t: ['T1b'], n: ['N0'] }, { stage: 'IB', t: ['T1a'], n: ['N0'], g: ['G2', 'G3'] }, { stage: 'IA', t: ['T1a'], n: ['N0'], g: ['G1', 'GX'] },
+        { stage: '0', t: ['Tis'], n: ['N0'] }] },
+      yp: ESO_YP },
+    { id: 'esoph-ac', name: 'Esophagus / GEJ adenocarcinoma', edition: 'AJCC 8th', match: 'esophag|GEJ|gastroesophageal|gastro-esophageal',
       t: [['Tis', 'high-grade dysplasia'], ['T1a', 'lamina propria / muscularis mucosae'], ['T1b', 'submucosa'], ['T2', 'muscularis propria'], ['T3', 'adventitia'],
         ['T4a', 'pleura, pericardium, azygos, diaphragm, peritoneum'], ['T4b', 'aorta, vertebral body, airway']],
       n: [['N0', 'no regional node'], ['N1', '1–2 nodes'], ['N2', '3–6 nodes'], ['N3', '≥7 nodes']], m: M01,
       rules: [{ stage: 'IVB', m: ['M1'] }, { stage: 'IVA', n: ['N2', 'N3'] }, { stage: 'IVA', t: ['T4b'] }, { stage: 'III', t: ['T3', 'T4a'] }, { stage: 'III', t: ['T2'], n: ['N1'] },
-        { stage: 'IIB', t: ['T2'] }, { stage: 'IIA', t: ['T1*'], n: ['N1'] }, { stage: 'I', t: ['T1*'] }, { stage: '0', t: ['Tis'] }] },
-    { id: 'stomach', name: 'Stomach (clinical)', edition: 'AJCC 8th', match: 'gastric|stomach',
+        { stage: 'IIB', t: ['T2'] }, { stage: 'IIA', t: ['T1*'], n: ['N1'] }, { stage: 'I', t: ['T1*'] }, { stage: '0', t: ['Tis'], n: ['N0'] }],
+      p: { cols: [ESO_G], rules: [...ESO_P_COMMON, { stage: 'IIB', t: ['T3'], n: ['N0'] },
+        { stage: 'IIA', t: ['T2'], n: ['N0'], g: ['G3', 'GX'] }, { stage: 'IC', t: ['T2'], n: ['N0'], g: ['G1', 'G2'] }, { stage: 'IC', t: ['T1*'], n: ['N0'], g: ['G3'] },
+        { stage: 'IB', t: ['T1b'], n: ['N0'], g: ['G1', 'G2', 'GX'] }, { stage: 'IB', t: ['T1a'], n: ['N0'], g: ['G2'] }, { stage: 'IA', t: ['T1a'], n: ['N0'], g: ['G1', 'GX'] },
+        { stage: '0', t: ['Tis'], n: ['N0'] }] },
+      yp: ESO_YP },
+    { id: 'stomach', name: 'Stomach', edition: 'AJCC 8th', match: 'gastric|stomach',
       t: [['Tis', 'carcinoma in situ / high-grade dysplasia'], ['T1a', 'lamina propria / muscularis mucosae'], ['T1b', 'submucosa'], ['T2', 'muscularis propria'],
         ['T3', 'subserosa, no visceral peritoneum'], ['T4a', 'serosa (visceral peritoneum)'], ['T4b', 'adjacent structures / organs']],
       n: [['N0', 'no regional node'], ['N1', '1–2 nodes'], ['N2', '3–6 nodes'], ['N3a', '7–15 nodes'], ['N3b', '≥16 nodes']], m: M01,
       rules: [{ stage: 'IVB', m: ['M1'] }, { stage: 'IVA', t: ['T4b'] }, { stage: 'III', t: ['T3', 'T4a'], n: ['N1', 'N2', 'N3*'] }, { stage: 'IIB', t: ['T3', 'T4a'] },
-        { stage: 'IIA', n: ['N1', 'N2', 'N3*'] }, { stage: 'I', t: ['T1*', 'T2'] }, { stage: '0', t: ['Tis'] }] },
+        { stage: 'IIA', n: ['N1', 'N2', 'N3*'] }, { stage: 'I', t: ['T1*', 'T2'] }, { stage: '0', t: ['Tis'] }],
+      // 病理與術前治療後（yp）期別表各自不同（第 8 版）
+      p: { rules: [{ stage: 'IV', m: ['M1'] },
+        { stage: 'IIIC', t: ['T3', 'T4a'], n: ['N3b'] }, { stage: 'IIIC', t: ['T4b'], n: ['N3*'] },
+        { stage: 'IIIB', t: ['T1*', 'T2'], n: ['N3b'] }, { stage: 'IIIB', t: ['T3', 'T4a'], n: ['N3a'] }, { stage: 'IIIB', t: ['T4b'], n: ['N1', 'N2'] },
+        { stage: 'IIIA', t: ['T2'], n: ['N3a'] }, { stage: 'IIIA', t: ['T3'], n: ['N2'] }, { stage: 'IIIA', t: ['T4a'], n: ['N1', 'N2'] }, { stage: 'IIIA', t: ['T4b'], n: ['N0'] },
+        { stage: 'IIB', t: ['T1*'], n: ['N3a'] }, { stage: 'IIB', t: ['T2'], n: ['N2'] }, { stage: 'IIB', t: ['T3'], n: ['N1'] }, { stage: 'IIB', t: ['T4a'], n: ['N0'] },
+        { stage: 'IIA', t: ['T1*'], n: ['N2'] }, { stage: 'IIA', t: ['T2'], n: ['N1'] }, { stage: 'IIA', t: ['T3'], n: ['N0'] },
+        { stage: 'IB', t: ['T1*'], n: ['N1'] }, { stage: 'IB', t: ['T2'], n: ['N0'] }, { stage: 'IA', t: ['T1*'], n: ['N0'] }, { stage: '0', t: ['Tis'], n: ['N0'] }] },
+      yp: { rules: [{ stage: 'IV', m: ['M1'] }, { stage: 'III', t: ['T4b'] }, { stage: 'III', t: ['T4a'], n: ['N1', 'N2', 'N3*'] }, { stage: 'III', t: ['T3'], n: ['N2', 'N3*'] },
+        { stage: 'III', t: ['T2'], n: ['N3*'] }, { stage: 'II', t: ['T4a'], n: ['N0'] }, { stage: 'II', t: ['T3'], n: ['N0', 'N1'] }, { stage: 'II', t: ['T2'], n: ['N1', 'N2'] },
+        { stage: 'II', t: ['T1*'], n: ['N2', 'N3*'] }, { stage: 'I', t: ['T2'], n: ['N0'] }, { stage: 'I', t: ['T1*'], n: ['N0', 'N1'] }] } },
     { id: 'hcc', name: 'Liver HCC', edition: 'AJCC 8th', match: 'hepatocellular|HCC\\b|hepatoma',
       t: [['T1a', 'solitary ≤2 cm'], ['T1b', 'solitary >2 cm, no vascular invasion'], ['T2', 'solitary >2 cm with vascular invasion, or multiple none >5 cm'],
         ['T3', 'multiple, at least one >5 cm'], ['T4', 'major portal / hepatic vein branch, adjacent organ (not GB), visceral peritoneum perforation']],
@@ -431,6 +532,7 @@
         ['T2', 'corpus spongiosum'], ['T3', 'corpora cavernosa'], ['T4', 'adjacent structures (scrotum, prostate, pubic bone)']],
       n: [['N0', 'no palpable / enlarged inguinal node'], ['N1', 'palpable mobile unilateral inguinal node'], ['N2', 'palpable mobile ≥2 unilateral or bilateral inguinal nodes'],
         ['N3', 'fixed inguinal mass or pelvic lymphadenopathy']], m: M01,
+      p: { n: [['N0', 'no lymph node metastasis'], ['N1', '≤2 unilateral inguinal, no ENE'], ['N2', '≥3 unilateral or bilateral inguinal, no ENE'], ['N3', 'ENE, or pelvic node(s)']] },
       rules: [{ stage: 'IV', m: ['M1'] }, { stage: 'IV', n: ['N3'] }, { stage: 'IV', t: ['T4'] }, { stage: 'IIIB', n: ['N2'] }, { stage: 'IIIA', n: ['N1'] }, { stage: 'IIB', t: ['T3'] },
         { stage: 'IIA', t: ['T1b', 'T2'] }, { stage: 'I', t: ['T1a'] }, { stage: '0a', t: ['Ta'] }, { stage: '0is', t: ['Tis'] }] },
 
@@ -558,9 +660,26 @@
     return null;
   }
 
-  /** 勾選欄位：TNM 三欄＋額外欄位 */
-  function colsOf(site) {
+  /**
+   * 依前綴換成那一套定義：p／rp 用 site.p，yp 用 site.yp（沒有就用 site.p），yc 用 site.yc；
+   * 沒定義的部分沿用臨床。例如攝護腺 pT 沒有 T1、乳癌 pN 依顆數、食道病理期別要 grade。
+   */
+  function kindOf(prefix) {
+    const x = String(prefix || 'c').toLowerCase();
+    return x === 'yp' ? 'yp' : x === 'yc' ? 'yc' : /^r?p$/.test(x) ? 'p' : 'c';
+  }
+  function forPrefix(site, prefix) {
+    if (!site || site.none) return site;
+    const k = kindOf(prefix);
+    const over = k === 'yp' ? site.yp || site.p : k === 'p' ? site.p : k === 'yc' ? site.yc : null;
+    if (!over) return site;
+    return { ...site, ...over, p: site.p, yp: site.yp, yc: site.yc, variant: k === 'yp' && !site.yp ? 'p' : k };
+  }
+
+  /** 勾選欄位：TNM 三欄＋額外欄位（給 prefix 就用那一套定義） */
+  function colsOf(site, prefix) {
     if (!site || site.none) return [];
+    if (prefix !== undefined) site = forPrefix(site, prefix);
     const out = [];
     if (site.t) {
       out.push({ key: 't', title: 'T', opts: site.t }, { key: 'n', title: 'N', opts: site.n || [], hint: site.nHint }, { key: 'm', title: 'M', opts: site.m || [] });
@@ -569,7 +688,7 @@
   }
 
   const hit = (list, code) => !!code && list.some((p) => (p.endsWith('*') ? code.startsWith(p.slice(0, -1)) : p === code));
-  const SKIP = new Set(['stage', 'gg', 'psaMin', 'psaMax']);
+  const SKIP = new Set(['stage', 'gg', 'psaMin', 'psaMax', 'need']);
 
   function rulesOf(site) {
     const out = [...(site.rules || [])];
@@ -587,6 +706,7 @@
   function computeStage(site, sel) {
     sel = sel || {};
     if (!site || site.none) return { stage: null, need: [] };
+    site = forPrefix(site, sel.prefix);
     const missing = colsOf(site).filter((c) => !c.optional && !sel[c.key]).map((c) => c.title);
     if (missing.length) return { stage: null, need: missing };
     if (site.stageFrom) return { stage: site.stageFrom.map((k) => sel[k] || '').join(''), need: [] };
@@ -596,6 +716,7 @@
       let ok = true;
       for (const [k, v] of Object.entries(r)) if (!SKIP.has(k) && Array.isArray(v) && !hit(v, sel[k])) { ok = false; break; }
       if (!ok) continue;
+      if (r.need) return { stage: null, need: r.need };
       const need = [];
       if (r.gg) { if (gg == null) need.push('Gleason'); else if (!r.gg.includes(gg)) continue; }
       if (r.psaMin != null || r.psaMax != null) {
@@ -623,7 +744,8 @@
   }
   /** 臨床局限（N0 M0）才分組；PSA／Gleason 沒填時，結果不受影響才給答案 */
   function computeRisk(site, sel) {
-    if (!site || site.risk !== 'nccn-prostate' || !sel || !sel.t || sel.n !== 'N0' || sel.m !== 'M0') return { risk: null, need: [] };
+    // NCCN 風險分組用治療前的臨床分期；病理（p／yp）或治療後（yc）不分組
+    if (!site || site.risk !== 'nccn-prostate' || !sel || kindOf(sel.prefix) !== 'c' || !sel.t || sel.n !== 'N0' || sel.m !== 'M0') return { risk: null, need: [] };
     const psa = numOrNull(sel.psa);
     const gg = gradeGroup(sel.gleason);
     const pos = numOrNull(sel.coresPos), tot = numOrNull(sel.coresTotal);
@@ -702,6 +824,7 @@
   function stageText(site, sel, res, notes) {
     const r = res || {};
     const nt = notes || {};
+    if (site) site = forPrefix(site, sel.prefix);
     const parts = [];
     if (site && site.t) parts.push((sel.prefix || '') + sel.t + (nt.t || '') + sel.n + (nt.n || '') + sel.m + (nt.m || '') + (site.inline || []).map((k) => sel[k] || '').join(''));
     if (sel.psa !== '' && sel.psa != null) parts.push('iPSA ' + sel.psa);
@@ -746,13 +869,19 @@
   function applyToDx(dx, site, sel, res) {
     let text = String(dx || '');
     const r = res || {};
+    site = forPrefix(site, sel.prefix);
     const found = site.t ? findTnm(text, sel.prefix) : { same: null, all: [] };
     if (site.t && !found.same && found.all.length) {
-      // 另一種前綴（例如原本 cTNM，這次 ypTNM）：整段接在最後一個 TNM 那行的行尾
+      // 另一種前綴（例如原本 cTNM，這次 pTNM）：整段接在最後一個 TNM 那行的行尾，原本的不動；
+      // Dx 已寫了一樣的 iPSA／GS 就不重複
       const last = found.all[found.all.length - 1];
       const at = lineEndAt(text, last.index);
       const head = text.slice(0, at).replace(/[\s,;]+$/, '');
-      return head + ', ' + stageText(site, sel, r) + text.slice(at);
+      const ps = PSA_RE.exec(text), gs = GS_RE.exec(text);
+      const s2 = { ...sel };
+      if (ps && sel.psa != null && Number(ps[3]) === Number(sel.psa)) s2.psa = '';
+      if (gs && sel.gleason === gs[3] + '+' + gs[4]) s2.gleason = '';
+      return head + ', ' + stageText(site, s2, r) + text.slice(at);
     }
     let cursor;
     let from = 0;
@@ -809,9 +938,9 @@
       const want = outOf(site, c, sel[c.key]).replace(/^,\s*/, '');
       step(re, want, () => want);
     }
-    if (site.risk) step(RISK_RE, r.risk && r.risk + ' risk group', () => r.risk + ' risk group');
+    if (site.risk && kindOf(sel.prefix) === 'c') step(RISK_RE, r.risk && r.risk + ' risk group', () => r.risk + ' risk group');
     return text;
   }
 
-  return { DEFAULT_SITES, DEFAULT_JSON, GLEASON, gradeGroup, parseSites, sitesOf, guessSite, colsOf, computeStage, computeRisk, readDx, stageText, applyToDx, stripStaging };
+  return { DEFAULT_SITES, DEFAULT_JSON, GLEASON, gradeGroup, parseSites, sitesOf, guessSite, colsOf, forPrefix, computeStage, computeRisk, readDx, stageText, applyToDx, stripStaging };
 });

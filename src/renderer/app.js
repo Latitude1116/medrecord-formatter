@@ -660,15 +660,17 @@
   function openStaging(btn) {
     const sites = Staging.sitesOf(config.staging);
     const dx = inputs.dx || '';
-    let site = Staging.guessSite(dx, sites) || sites.find((s) => !s.none) || sites[0];
+    let base = Staging.guessSite(dx, sites) || sites.find((s) => !s.none) || sites[0];
+    let site = base; // 依前綴（c／p／yp…）換成的那一套定義
     let sel = {};
     const PREFIXES = ['c', 'p', 'yc', 'yp', 'rc', 'rp'];
     // 依目前癌別從 Dx 預先勾選；Dx 裡不屬於這個癌別的值（例如換癌別後殘留的 PSA）不帶入
     const prefill = () => {
-      const read = Staging.readDx(inputs.dx || '', site);
+      const read = Staging.readDx(inputs.dx || '', base);
+      sel = { prefix: PREFIXES.includes(read.prefix) ? read.prefix : base.prefix || 'c' };
+      site = Staging.forPrefix(base, sel.prefix);
       const keys = new Set(Staging.colsOf(site).map((c) => c.key));
       const ex = site.extras || [];
-      sel = { prefix: PREFIXES.includes(read.prefix) ? read.prefix : site.prefix || 'c' };
       for (const k of keys) if (read[k] && Staging.colsOf(site).find((c) => c.key === k).opts.some((o) => o[0] === read[k])) sel[k] = read[k];
       if (ex.includes('psa')) sel.psa = read.psa;
       if (ex.includes('gleason')) sel.gleason = read.gleason;
@@ -724,8 +726,9 @@
       return label ? el('label', { class: 'staging-psa' }, label, i) : i;
     };
     const render = () => {
-      siteSel.value = site.id;
-      edition.textContent = site.edition || '';
+      siteSel.value = base.id;
+      const v = { p: '病理分期表', yp: '術前治療後（yp）分期表', yc: '治療後臨床分期表' }[site.variant];
+      edition.textContent = (site.edition || '') + (v ? ' · ' + v : '');
       edition.hidden = !site.edition;
       prefixSel.hidden = !site.t;
       prefixSel.value = sel.prefix;
@@ -763,13 +766,20 @@
       update();
     };
     siteSel.addEventListener('change', () => {
-      site = sites.find((s) => s.id === siteSel.value) || sites[0];
+      base = sites.find((s) => s.id === siteSel.value) || sites[0];
       const keep = { prefix: sel.prefix };
       prefill();
-      if (site.t) sel.prefix = keep.prefix;
+      if (base.t) { sel.prefix = keep.prefix; site = Staging.forPrefix(base, sel.prefix); dropInvalid(); }
       render();
     });
-    prefixSel.addEventListener('change', () => { sel.prefix = prefixSel.value; update(); });
+    const dropInvalid = () => { for (const c of Staging.colsOf(site)) if (sel[c.key] && !c.opts.some((o) => o[0] === sel[c.key])) sel[c.key] = ''; };
+    // 換前綴：臨床與病理定義不同的癌別（攝護腺、乳癌 pN、食道 grade…）換一套選項；新的一套沒有的勾選清掉
+    prefixSel.addEventListener('change', () => {
+      sel.prefix = prefixSel.value;
+      site = Staging.forPrefix(base, sel.prefix);
+      dropInvalid();
+      render();
+    });
 
     const close = () => {
       pop.remove();

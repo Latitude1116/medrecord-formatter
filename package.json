@@ -1,7 +1,7 @@
 {
   "name": "medrecord-formatter",
   "productName": "病歷整理工具",
-  "version": "0.9.14",
+  "version": "0.9.15",
   "description": "離線病歷去識別化與格式化工具（本機執行，不連網）",
   "main": "src/main/main.js",
   "private": true,
@@ -9,6 +9,9 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test tests/*.test.js",
+    "smoke": "electron tests/e2e/smoke.js",
+    "webtest": "electron tests/e2e/webtest.js",
+    "phiscan": "node tests/e2e/phiscan.js",
     "dist:mac": "electron-builder --mac",
     "dist:win": "electron-builder --win",
     "dist": "electron-builder --mac --win"

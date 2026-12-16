@@ -56,6 +56,18 @@
     return s === 8 ? 4 : 5;
   }
 
+  // 乳癌預後分期（AJCC 第 8 版 revised，2018 起適用）用的 grade、ER、PR、HER2；選填，只影響 prognostic stage
+  const BR_BIO = [
+    { key: 'g', title: 'Grade', optional: true, marker: true, stack: true, hint: 'Nottingham histologic grade（非 nuclear grade）',
+      opts: [['G1', 'low (SBR 3–5)', ', grade 1'], ['G2', 'intermediate (SBR 6–7)', ', grade 2'], ['G3', 'high (SBR 8–9)', ', grade 3']] },
+    { key: 'er', title: 'ER', optional: true, marker: true, stack: true, opts: [['+', '≥1%', ', ER+'], ['-', '<1%', ', ER-']] },
+    { key: 'pr', title: 'PR', optional: true, marker: true, stack: true, opts: [['+', '≥1%', ', PR+'], ['-', '<1%', ', PR-']] },
+    { key: 'her2', title: 'HER2', optional: true, marker: true, stack: true, hint: 'ISH equivocal 以 negative 分期',
+      opts: [['+', 'IHC 3+ / ISH amp', ', HER2+'], ['-', 'IHC 0–1+ / ISH non-amp', ', HER2-']] },
+  ];
+  const BR_RS = { key: 'rs', title: 'Oncotype DX RS', optional: true, stack: true, hint: 'T1–2 N0、ER+、HER2- 且 <11 → 病理預後 IA',
+    opts: [['<11', '', ', Oncotype DX RS <11'], ['≥11', '', '']] };
+
   const BASE = [
     {
       id: 'prostate', name: 'Prostate', edition: 'AJCC 8th', match: 'prostat', extras: ['psa', 'gleason', 'cores'], risk: 'nccn-prostate',
@@ -93,7 +105,25 @@
       ],
     },
     {
-      id: 'breast', name: 'Breast (anatomic)', edition: 'AJCC 8th', match: 'breast|DCIS',
+      id: 'breast', name: 'Breast', edition: 'AJCC 8th', match: 'breast|DCIS',
+      // 預後分期表：5 組 TNM × grade 1–3，每格 8 個期別依序為 HER2+（ER+PR+、ER+PR-、ER-PR+、ER-PR-）、HER2-（同順序）
+      // 組別：A = T1 N0、T0/T1 N1mi；B = T0/T1 N1、T2 N0；C = T2 N1、T3 N0；D = T0–3 N2、T3 N1；E = T4 N0–2、any T N3
+      cols: BR_BIO,
+      prog: 'breast-ajcc8',
+      progTable: {
+        c: [
+        ['IA IA IA IA IA IA IA IB', 'IA IA IA IA IA IA IA IB', 'IA IA IA IA IA IB IB IB'],
+        ['IB IIA IIA IIA IB IIA IIA IIA', 'IB IIA IIA IIA IB IIA IIA IIB', 'IB IIA IIA IIA IIA IIB IIB IIB'],
+        ['IB IIA IIA IIB IIA IIB IIB IIB', 'IB IIA IIA IIB IIA IIB IIB IIIB', 'IB IIB IIB IIB IIB IIIA IIIA IIIB'],
+        ['IIA IIIA IIIA IIIA IIA IIIA IIIA IIIB', 'IIA IIIA IIIA IIIA IIA IIIA IIIA IIIB', 'IIB IIIA IIIA IIIA IIIA IIIB IIIB IIIC'],
+        ['IIIA IIIB IIIB IIIB IIIB IIIB IIIB IIIC', 'IIIA IIIB IIIB IIIB IIIB IIIB IIIB IIIC', 'IIIB IIIB IIIB IIIB IIIB IIIC IIIC IIIC']],
+        p: [
+        ['IA IA IA IA IA IA IA IA', 'IA IA IA IA IA IA IA IB', 'IA IA IA IA IA IA IA IB'],
+        ['IA IB IB IIA IA IB IB IIA', 'IA IB IB IIA IA IIA IIA IIA', 'IA IIA IIA IIA IB IIA IIA IIA'],
+        ['IA IIB IIB IIB IA IIB IIB IIB', 'IB IIB IIB IIB IB IIB IIB IIB', 'IB IIB IIB IIB IIA IIB IIB IIIA'],
+        ['IB IIIA IIIA IIIA IB IIIA IIIA IIIA', 'IB IIIA IIIA IIIA IB IIIA IIIA IIIB', 'IIA IIIA IIIA IIIA IIB IIIA IIIA IIIC'],
+        ['IIIA IIIB IIIB IIIB IIIA IIIB IIIB IIIB', 'IIIA IIIB IIIB IIIB IIIA IIIB IIIB IIIC', 'IIIB IIIB IIIB IIIB IIIB IIIC IIIC IIIC']],
+      },
       t: [
         ['Tis', 'DCIS / Paget without invasive tumor'],
         ['T0', 'no primary tumor found'],
@@ -119,7 +149,7 @@
         ['N3c', 'supraclavicular'],
       ],
       // 病理 N 以淋巴結顆數分（第 8 版）；ypN 同一套。pCR（ypT0 ypN0）不給 anatomic stage
-      p: { n: [
+      p: { cols: [...BR_BIO, BR_RS], n: [
         ['N0', 'none, or ITCs only ≤0.2 mm — (i+) / (mol+) 寫在括號'],
         ['N1mi', 'micrometastasis >0.2–2 mm'],
         ['N1a', '1–3 axillary, ≥1 deposit >2 mm'],
@@ -759,18 +789,86 @@
     return { risk: RISK_LABEL[r], need: r === 'int' ? ['陽性針數／總針數'] : [] };
   }
 
+  // ---------------- 乳癌預後分期（AJCC 第 8 版） ----------------
+  const PROG_KIND = (prefix) => { const x = String(prefix || 'c').toLowerCase(); return x === 'c' ? 'c' : x === 'p' ? 'p' : null; };
+  const PROG_LABEL = { c: 'clinical prognostic stage', p: 'pathological prognostic stage' };
+  /** TNM → 預後表的組別（0–4）；表上沒有的組合回傳 -1 */
+  function progGroup(t, n) {
+    const T = String(t || ''), N = String(n || '');
+    if (/^N3/.test(N) || /^T4/.test(T)) return 4;
+    if (/^N2/.test(N)) return /^T[0-3]/.test(T) ? 3 : -1;
+    const n1 = /^N1(?!mi)/.test(N), mi = N === 'N1mi', n0 = N === 'N0';
+    if (T === 'T3') return n1 || mi ? 3 : n0 ? 2 : -1;
+    if (T === 'T2') return n1 || mi ? 2 : n0 ? 1 : -1;
+    if (T === 'T0' || /^T1/.test(T)) {
+      if (n1) return 1;
+      if (mi || (n0 && T !== 'T0')) return 0;
+    }
+    return -1;
+  }
+  /**
+   * 臨床（c）或病理（p）預後分期：yp／yc／r 前綴不給（AJCC：術前治療後不分預後期別）。
+   * 回傳 { stage, label, need }；need 列出缺的 grade／ER／PR／HER2。
+   */
+  function computePrognostic(site, sel) {
+    sel = sel || {};
+    const k = PROG_KIND(sel.prefix);
+    if (!site || site.prog !== 'breast-ajcc8' || !k || !site.progTable || !site.progTable[k] || !sel.t || !sel.n || !sel.m) return { stage: null, label: '', need: [] };
+    const label = PROG_LABEL[k];
+    if (/^M1/.test(sel.m)) return { stage: 'IV', label, need: [] };
+    if (sel.t === 'Tis' && sel.n === 'N0') return { stage: '0', label, need: [] };
+    const gi = progGroup(sel.t, sel.n);
+    if (gi < 0) return { stage: null, label, need: [] };
+    const need = [['g', 'Grade'], ['her2', 'HER2'], ['er', 'ER'], ['pr', 'PR']].filter(([x]) => !sel[x]).map((x) => x[1]);
+    // Oncotype DX RS <11：T1–2 N0 M0、ER+、HER2-（PR 不拘）→ 病理預後 IA
+    if (k === 'p' && sel.rs === '<11' && /^T[12]/.test(sel.t) && sel.n === 'N0' && sel.er === '+' && sel.her2 === '-') return { stage: 'IA', label, need: [] };
+    if (need.length) return { stage: null, label, need };
+    const row = String(site.progTable[k][gi][Number(sel.g.slice(1)) - 1] || '').split(/\s+/);
+    const idx = (sel.her2 === '+' ? 0 : 4) + (sel.er === '+' ? 0 : 2) + (sel.pr === '+' ? 0 : 1);
+    return { stage: row[idx] || null, label, need: [] };
+  }
+
+  // Dx 裡原本的 grade／ER／PR／HER2（各種寫法）→ 勾選值；看不出陰陽性的回傳 val: null
+  const MARKER = {
+    g: /(?<!nuclear\s)(?<![\w-])(?:Nottingham\s+|histologic(?:al)?\s+|SBR\s+)?grade\s*[:：]?\s*(III|II|I|[1-3])(?![\w+])|\bG([1-3])\b/i,
+    er: /\bER\s*(?:[:：=]\s*)?(?:\(\s*)?(\+|-|−|positive|negative|pos\b|neg\b|\d{1,3}\s*%)\s*\)?/i,
+    pr: /\b(?:PR|PgR)\s*(?:[:：=]\s*)?(?:\(\s*)?(\+|-|−|positive|negative|pos\b|neg\b|\d{1,3}\s*%)\s*\)?/i,
+    her2: /\bHER-?2(?:\/neu)?\s*(?:[:：=]\s*)?(?:\(\s*)?(\+|-|−|positive|negative|pos\b|neg\b|(?:IHC\s*)?[0-3]\+?)\s*\)?/i,
+  };
+  function markerFind(text, key) {
+    const m = MARKER[key] && MARKER[key].exec(text);
+    if (!m) return null;
+    const v = String(m[1] || m[2] || '').trim();
+    let val = null;
+    if (key === 'g') val = 'G' + ({ I: 1, II: 2, III: 3 }[v.toUpperCase()] || v);
+    else if (/^(\+|positive|pos)$/i.test(v)) val = '+';
+    else if (/^(-|−|negative|neg)$/i.test(v)) val = '-';
+    else if (/%$/.test(v)) val = parseInt(v, 10) >= 1 ? '+' : '-';
+    else if (key === 'her2') {
+      const score = /([0-3])/.exec(v);
+      if (score && score[1] === '3') val = '+';
+      else if (score && (score[1] === '0' || score[1] === '1')) val = '-';
+      else if (score && score[1] === '2') {
+        const ish = /\b(?:FISH|ISH|SISH|CISH|DISH)\b[^,;\n]{0,20}?(not\s+amplified|non-?amplified|negative|\(\s*-\s*\)|-|amplified|positive|\(\s*\+\s*\)|\+)/i.exec(text.slice(m.index));
+        if (ish) val = /not|non|neg|-/i.test(ish[1]) ? '-' : '+';
+      }
+    }
+    return { m, val };
+  }
+
   // ---------------- Dx 文字 ----------------
   const ANN = '(\\s*\\([^)]*\\))?';
   const TNM_SRC = '(?<![A-Za-z])(yc|yp|r?c|r?p|c|p|y)?(T(?:is|x|X|a|[0-4](?:mi|[a-d])?))' + ANN + '\\s*(N(?:x|X|[0-3](?:mi|[a-c])?))' + ANN +
     '\\s*(M(?:x|X|b|[01](?:[a-d][12]?)?))' + ANN + '(S[0-3X])?';
   const tnmRe = (g) => new RegExp(TNM_SRC, g || '');
   const VAL = '(?:0(?:is|a)?|[IV]{1,4}[A-E]{0,2}(?:[12](?:ii?|[rp])?)?(?:\\((?:ii?)\\))?(?:m(?:POLEmut|p53abn))?|[1-4][A-Ca-c]?)';
-  const STAGE_DEFAULT = '\\b(?:(?:FIGO|Lugano|AJCC)\\s+)?stage\\s+' + VAL + '(?![\\w(])';
+  const STAGE_DEFAULT = '\\b(?:(?:FIGO|Lugano|AJCC)\\s+)?(?<!prognostic\\s)stage\\s+' + VAL + '(?![\\w(])';
+  const PROG_RE = { c: /\bclinical\s+prognostic\s+stage\s+(?:0|I[ABC]?|II[ABC]?|III[ABC]?|IV)(?![\w])/i, p: /\bpatholog(?:ic|ical)\s+prognostic\s+stage\s+(?:0|I[ABC]?|II[ABC]?|III[ABC]?|IV)(?![\w])/i };
   const stageRe = (site) => new RegExp(site && site.stageRe ? site.stageRe : STAGE_DEFAULT, 'i');
   const PSA_RE = /\b(iPSA|initial PSA)(\s*[:：=]?\s*)([\d.]+)/i;
   const GS_RE = /\b(GS|Gleason(?:\s+score)?)(\s*[:：=]?\s*)([1-5])\s*\+\s*([1-5])(\s*=\s*\d+)?/i;
   const RISK_RE = /\b(?:very\s+low|low|(?:un)?favou?rable\s+intermediate|intermediate|very\s+high|high)[\s-]+risk(?:\s+group)?/i;
-  const ANY_STAGE = [new RegExp(STAGE_DEFAULT, 'i'), /\bR-ISS\s*(?:stage\s*)?I{1,3}(?![\w])/i, /\b(?:CNS\s+)?WHO grade\s*[1-4IV]+(?![\w])/i, /\b(?:BCLC\s+)?stage\s+[0A-D](?![\w])/i];
+  const ANY_STAGE = [PROG_RE.c, PROG_RE.p, new RegExp(STAGE_DEFAULT, 'i'), /\bR-ISS\s*(?:stage\s*)?I{1,3}(?![\w])/i, /\b(?:CNS\s+)?WHO grade\s*[1-4IV]+(?![\w])/i, /\b(?:BCLC\s+)?stage\s+[0A-D](?![\w])/i];
   const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
   /** 額外欄位寫進 Dx 的文字（空字串 = 不寫，例如年齡、ISS 只用來算期別） */
@@ -815,7 +913,10 @@
         }
         if (!v) Object.assign(out, got);
       }
-      for (const c of site.cols || []) for (const o of c.opts) if (o[2] && new RegExp(esc(o[2].replace(/^,\s*/, '')), 'i').test(t)) out[c.key] = o[0];
+      for (const c of colsOf(site, out.prefix)) {
+        if (c.marker) { const f = markerFind(t, c.key); if (f && f.val && c.opts.some((o) => o[0] === f.val)) out[c.key] = f.val; continue; }
+        for (const o of c.opts) if (o[2] && new RegExp(esc(o[2].replace(/^,\s*/, '')), 'i').test(t)) out[c.key] = o[0];
+      }
     }
     return out;
   }
@@ -829,8 +930,12 @@
     if (site && site.t) parts.push((sel.prefix || '') + sel.t + (nt.t || '') + sel.n + (nt.n || '') + sel.m + (nt.m || '') + (site.inline || []).map((k) => sel[k] || '').join(''));
     if (sel.psa !== '' && sel.psa != null) parts.push('iPSA ' + sel.psa);
     if (sel.gleason) parts.push('GS ' + sel.gleason);
+    const cs = colsOf(site);
+    const push = (c) => { const o = outOf(site, c, sel[c.key]); if (o) parts.push(o.replace(/^,\s*/, '')); };
+    cs.filter((c) => c.marker).forEach(push);
     if (r.stage) parts.push(((site && site.label) || 'stage') + ' ' + r.stage);
-    for (const c of colsOf(site)) { const o = outOf(site, c, sel[c.key]); if (o) parts.push(o.replace(/^,\s*/, '')); }
+    if (r.prog) parts.push(r.progLabel + ' ' + r.prog);
+    cs.filter((c) => !c.marker).forEach(push);
     if (r.risk) parts.push(r.risk + ' risk group');
     return parts.join(', ');
   }
@@ -881,6 +986,7 @@
       const s2 = { ...sel };
       if (ps && sel.psa != null && Number(ps[3]) === Number(sel.psa)) s2.psa = '';
       if (gs && sel.gleason === gs[3] + '+' + gs[4]) s2.gleason = '';
+      for (const c of colsOf(site)) if (c.marker && sel[c.key]) { const f = markerFind(text, c.key); if (f && f.val === sel[c.key]) s2[c.key] = ''; }
       return head + ', ' + stageText(site, s2, r) + text.slice(at);
     }
     let cursor;
@@ -930,8 +1036,18 @@
       return m[1] + m[2] + a + '+' + b + (m[5] ? '=' + (Number(a) + Number(b)) : '');
     });
     const label = site.label || 'stage';
+    // grade／ER／PR／HER2：Dx 原本就有（任何寫法）且一致就不動；不一致才改；沒勾的不刪
+    for (const c of colsOf(site).filter((x) => x.marker && sel[x.key])) {
+      const want = outOf(site, c, sel[c.key]).replace(/^,\s*/, '');
+      const f = markerFind(text, c.key);
+      const re = new RegExp(MARKER[c.key].source, 'i');
+      step(re, want, (m) => (f && f.val === sel[c.key] ? m[0] : want));
+    }
     step(stageRe(site), r.stage && label + ' ' + r.stage, () => label + ' ' + r.stage, from);
+    const pk = PROG_KIND(sel.prefix);
+    if (site.prog && pk) step(PROG_RE[pk], r.prog && r.progLabel + ' ' + r.prog, () => r.progLabel + ' ' + r.prog, from);
     for (const c of colsOf(site)) {
+      if (c.marker) continue;
       const outs = c.opts.map((o) => outOf(site, c, o[0])).filter(Boolean);
       if (!outs.length) continue;
       const re = new RegExp(outs.map((o) => esc(o.replace(/^,\s*/, ''))).join('|'), 'i');
@@ -942,5 +1058,5 @@
     return text;
   }
 
-  return { DEFAULT_SITES, DEFAULT_JSON, GLEASON, gradeGroup, parseSites, sitesOf, guessSite, colsOf, forPrefix, computeStage, computeRisk, readDx, stageText, applyToDx, stripStaging };
+  return { DEFAULT_SITES, DEFAULT_JSON, GLEASON, gradeGroup, parseSites, sitesOf, guessSite, colsOf, forPrefix, computeStage, computeRisk, computePrognostic, readDx, stageText, applyToDx, stripStaging };
 });

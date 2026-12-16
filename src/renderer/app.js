@@ -690,7 +690,8 @@
     const evaluate = () => {
       const r = Staging.computeStage(site, sel);
       const k = Staging.computeRisk(site, sel);
-      return { stage: r.stage, need: r.need, risk: k.risk, riskNeed: k.need };
+      const g = Staging.computePrognostic(site, sel);
+      return { stage: r.stage, need: r.need, risk: k.risk, riskNeed: k.need, prog: g.stage, progLabel: g.label, progNeed: g.need };
     };
     const update = () => {
       result.replaceChildren();
@@ -699,25 +700,31 @@
       const r = evaluate();
       result.append(el('span', { class: 'staging-preview', text: ok ? Staging.stageText(site, sel, r) : '請勾選 ' + required().filter((c) => !sel[c.key]).map((c) => c.title).join('、') }));
       if (ok && !r.stage) result.append(el('span', { class: 'staging-warn', text: r.need.length ? '期別：缺 ' + r.need.join('、') : '期別：此組合不在表上' }));
+      if (ok && site.prog && r.progLabel && !r.prog) {
+        result.append(el('span', { class: 'staging-warn', text: '預後分期：' + (r.progNeed.length ? '缺 ' + r.progNeed.join('、') : '此組合不在表上') }));
+      }
       if (ok && site.risk && sel.n === 'N0' && sel.m === 'M0' && r.riskNeed.length) {
         result.append(el('span', { class: 'staging-warn', text: (r.risk ? '要分 favorable／unfavorable' : '風險分組') + '：缺 ' + r.riskNeed.join('、') }));
       }
       applyBtn.disabled = !ok;
     };
-    const column = (c) => {
-      const col = el('div', { class: 'staging-col' }, el('h4', { text: c.title + (c.optional ? '（可不選）' : '') }));
+    const column = (c, into) => {
+      const col = into || el('div', { class: 'staging-col' });
+      const group = into ? el('div', { class: 'staging-group' + (c.opts.length === 2 ? ' two' : '') }) : col;
+      if (into) into.append(group);
+      group.append(el('h4', { text: c.title + (c.optional ? '（可不選）' : '') }));
       // 代碼欄寬依最長的代碼（例如 IAmPOLEmut），免得和定義重疊
-      col.style.setProperty('--code-w', Math.max(4, Math.max(...c.opts.map((o) => o[0].length)) + 1.5) + 'ch');
+      group.style.setProperty('--code-w', Math.max(4, Math.max(...c.opts.map((o) => o[0].length)) + 1.5) + 'ch');
       for (const [code, def] of c.opts) {
         const b = el('input', { type: 'checkbox', value: code, 'data-staging-k': c.key, checked: sel[c.key] === code });
         b.addEventListener('change', () => {
           sel[c.key] = b.checked ? code : '';
-          for (const o of col.querySelectorAll('input')) if (o !== b) o.checked = false;
+          for (const o of group.querySelectorAll('input')) if (o !== b) o.checked = false;
           update();
         });
-        col.append(el('label', { class: 'staging-opt' }, b, el('b', { text: code }), el('span', { text: def })));
+        group.append(el('label', { class: 'staging-opt' }, b, el('b', { text: code }), el('span', { text: def })));
       }
-      if (c.hint) col.append(el('p', { class: 'note', text: c.hint }));
+      if (c.hint) group.append(el('p', { class: 'note', text: c.hint }));
       return col;
     };
     const smallInput = (key, label, ph, cls) => {
@@ -738,9 +745,18 @@
         update();
         return;
       }
-      const cols = Staging.colsOf(site);
-      body.style.gridTemplateColumns = cols.map((c) => (c.key === 't' ? '1.3fr' : c.key === 'n' ? '1.1fr' : '0.9fr')).join(' ');
-      body.replaceChildren(...cols.map(column));
+      // 乳癌 grade／ER／PR／HER2／Oncotype 疊成一欄，免得太寬
+      const all = Staging.colsOf(site);
+      const cols = all.filter((c) => !c.stack);
+      const stack = all.filter((c) => c.stack);
+      const nodes = cols.map((c) => column(c));
+      if (stack.length) {
+        const box = el('div', { class: 'staging-col staging-stack' });
+        for (const c of stack) column(c, box);
+        nodes.push(box);
+      }
+      body.style.gridTemplateColumns = cols.map((c) => (c.key === 't' ? '1.3fr' : c.key === 'n' ? '1.1fr' : '0.9fr')).concat(stack.length ? ['1fr'] : []).join(' ');
+      body.replaceChildren(...nodes);
       const ex = site.extras || [];
       extras.hidden = !ex.length;
       const parts = [];
@@ -801,7 +817,7 @@
       close();
       processAll();
       scheduleLLM('dx');
-      toast(r.stage ? '已帶入 ' + (site.label || 'stage') + ' ' + r.stage + (r.risk ? '、' + r.risk + ' risk' : '') : '已帶入（期別無法判定）');
+      toast(r.stage ? '已帶入 ' + (site.label || 'stage') + ' ' + r.stage + (r.prog ? '、' + r.progLabel + ' ' + r.prog : '') + (r.risk ? '、' + r.risk + ' risk' : '') : '已帶入（期別無法判定）');
     });
 
     pop.append(

@@ -25,7 +25,7 @@ RT initial note 的輸入區分成兩個分頁（輸出順序不變），在預�
   - 版本：有 AJCC Version 9 的用 V9（鼻咽、HPV 相關口咽、肺、胸腺、間皮瘤、唾液腺、肛門；子宮頸、外陰用與 V9 一致的 FIGO 2018／2021），其餘 AJCC 第 8 版。
   - **臨床（c）與病理（p）分期分開**：前綴選 p／rp 改用病理定義，選 yp 用術前治療後的表（沒有另訂的沿用病理），c／rc／yc 用臨床；換前綴時選項跟著換，新的一套沒有的勾選清掉，標題標示「病理分期表」等。定義或期別表不同的癌別：
     - 攝護腺：pT 沒有 T1、pT2 不細分（pT3a 含膀胱頸顯微侵犯）；p／yp 不分 NCCN 風險（臨床的 risk group 保留不動），已寫過一樣的 iPSA／GS 不重複。
-    - 乳癌：pN 依顆數（pN1mi、pN1a–c、pN2a–b、pN3a–c），ypN 同；ypT0 ypN0（pCR）不給期別。目前算的是 **anatomic stage**；AJCC 第 8 版另有含 grade、ER/PR/HER2 的臨床／病理預後分期，尚未納入。
+    - 乳癌：pN 依顆數（pN1mi、pN1a–c、pN2a–b、pN3a–c），ypN 同；ypT0 ypN0（pCR）不給期別。除 anatomic stage 外，可勾 grade（Nottingham）、ER、PR、HER2（病理另有 Oncotype DX RS），算出 AJCC 第 8 版（revised）**臨床預後分期**（c）或**病理預後分期**（p），例如「cT2N0M0, grade 2, ER+, PR-, HER2-, stage IIA, clinical prognostic stage IIA」。Dx 原本已有 ER／PR／HER2／grade（任何寫法，如 ER (+) 90%、HER2 IHC 2+ FISH not amplified）會自動勾選且不重複寫；yp／yc 依 AJCC 不給預後分期；HER2 ISH equivocal 以 negative 分期；pT1–2 N0、ER+、HER2- 且 RS <11 為 IA。
     - 非 HPV 頭頸癌與頭頸皮膚癌：pN2a 含「≤3 cm 但病理 ENE(+)」，pN3b 的定義也不同。
     - HPV 相關口咽癌（V9）：pN 依顆數與病理 ENE（pN1a／pN1b／pN2／pN3），病理期別表與臨床不同（例如 T2N3：臨床 III、病理 II）。
     - 黑色素瘤：臨床 III 期不細分；病理分 IIIA–IIID。

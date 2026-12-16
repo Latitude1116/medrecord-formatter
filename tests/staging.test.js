@@ -361,3 +361,56 @@ test('penis / mesothelioma pathological definitions', () => {
   assert.doesNotMatch(t.find((o) => o[0] === 'T1')[1], /Psum/);
   assert.strictEqual(stage('meso', { prefix: 'p', t: 'T2', n: 'N1', m: 'M0' }), 'IIIA');
 });
+
+test('breast prognostic stage (AJCC 8th revised; examples from the AJCC breast slides)', () => {
+  const pg = (o) => Staging.computePrognostic(site('breast'), { m: 'M0', ...o });
+  // 例 1：G2, ER+, PR-, HER2-；cT2N0 → IIA；pT2N0 → IIA；Oncotype RS 9 → IA
+  const ex1 = { g: 'G2', er: '+', pr: '-', her2: '-' };
+  assert.deepStrictEqual(pg({ prefix: 'c', t: 'T2', n: 'N0', ...ex1 }), { stage: 'IIA', label: 'clinical prognostic stage', need: [] });
+  assert.strictEqual(pg({ prefix: 'p', t: 'T2', n: 'N0', ...ex1 }).stage, 'IIA');
+  assert.strictEqual(pg({ prefix: 'p', t: 'T2', n: 'N0', rs: '<11', ...ex1 }).stage, 'IA');
+  // 例 2：G1, ER+, PR+, HER2+；cT3N1 → IIA；pT3N1a → IB
+  const ex2 = { g: 'G1', er: '+', pr: '+', her2: '+' };
+  assert.strictEqual(pg({ prefix: 'c', t: 'T3', n: 'N1', ...ex2 }).stage, 'IIA');
+  assert.strictEqual(pg({ prefix: 'p', t: 'T3', n: 'N1a', ...ex2 }).stage, 'IB');
+  // 例 3：G3 triple negative；cT1cN0 → IB；pT1cN1a → IIA
+  const ex3 = { g: 'G3', er: '-', pr: '-', her2: '-' };
+  assert.strictEqual(pg({ prefix: 'c', t: 'T1c', n: 'N0', ...ex3 }).stage, 'IB');
+  assert.strictEqual(pg({ prefix: 'p', t: 'T1c', n: 'N1a', ...ex3 }).stage, 'IIA');
+  // 例 4：G1, ER+, PR+, HER2+；cT1cN0 → IA；pT1cN1a → IA
+  assert.strictEqual(pg({ prefix: 'c', t: 'T1c', n: 'N0', ...ex2 }).stage, 'IA');
+  assert.strictEqual(pg({ prefix: 'p', t: 'T1c', n: 'N1a', ...ex2 }).stage, 'IA');
+  // 表上逐格核對過的幾格（與 PDQ 原文一致）
+  assert.strictEqual(pg({ prefix: 'c', t: 'T2', n: 'N1', g: 'G1', her2: '+', er: '-', pr: '+' }).stage, 'IIA');
+  assert.strictEqual(pg({ prefix: 'c', t: 'T3', n: 'N2', g: 'G3', her2: '-', er: '+', pr: '+' }).stage, 'IIIA');
+  assert.strictEqual(pg({ prefix: 'p', t: 'T1b', n: 'N0', g: 'G3', her2: '-', er: '+', pr: '+' }).stage, 'IA');
+  // N1mi：T1 併入 N0 組，T2 併入 N1 組
+  assert.strictEqual(pg({ prefix: 'c', t: 'T2', n: 'N1mi', ...ex1 }).stage, pg({ prefix: 'c', t: 'T2', n: 'N1', ...ex1 }).stage);
+  assert.strictEqual(pg({ prefix: 'p', t: 'T1a', n: 'N1mi', ...ex3 }).stage, pg({ prefix: 'p', t: 'T1a', n: 'N0', ...ex3 }).stage);
+  // 缺資料、M1、Tis、yp
+  assert.deepStrictEqual(pg({ prefix: 'c', t: 'T2', n: 'N0', g: 'G2' }).need, ['HER2', 'ER', 'PR']);
+  assert.strictEqual(pg({ prefix: 'c', t: 'T2', n: 'N0', m: 'M1' }).stage, 'IV');
+  assert.strictEqual(pg({ prefix: 'p', t: 'Tis', n: 'N0' }).stage, '0');
+  assert.strictEqual(pg({ prefix: 'yp', t: 'T2', n: 'N1a', ...ex1 }).stage, null);
+  assert.strictEqual(pg({ prefix: 'yp', t: 'T2', n: 'N1a', ...ex1 }).label, '');
+});
+
+test('breast markers: read from Dx in any wording, write without duplicates', () => {
+  const b = site('breast');
+  const r = Staging.readDx('Left breast IDC, grade 2, ER (+) 90%, PgR: negative, HER2 IHC 2+, FISH not amplified', b);
+  assert.deepStrictEqual([r.g, r.er, r.pr, r.her2], ['G2', '+', '-', '-']);
+  assert.deepStrictEqual((({ er, pr, her2 }) => [er, pr, her2])(Staging.readDx('breast IDC, ER 0%, PR 5%, HER2 3+', b)), ['-', '+', '+']);
+  assert.strictEqual(Staging.readDx('DCIS, nuclear grade 3', b).g, undefined);
+  const apply = (dx, sel) => { const res = Staging.computeStage(b, sel); const g = Staging.computePrognostic(b, sel);
+    return Staging.applyToDx(dx, b, sel, { ...res, prog: g.stage, progLabel: g.label }); };
+  const sel = { prefix: 'c', t: 'T2', n: 'N0', m: 'M0', g: 'G2', er: '+', pr: '-', her2: '-' };
+  assert.strictEqual(apply('Left breast IDC', sel), 'Left breast IDC, cT2N0M0, grade 2, ER+, PR-, HER2-, stage IIA, clinical prognostic stage IIA');
+  // 原本就有（不同寫法）且一致：不重複、不改寫
+  assert.strictEqual(apply('Left breast IDC, ER(+), PR(-), HER2 (-)', sel), 'Left breast IDC, ER(+), PR(-), HER2 (-), cT2N0M0, grade 2, stage IIA, clinical prognostic stage IIA');
+  // 病理另接一段，臨床預後分期保留
+  const c = apply('Left breast IDC', sel);
+  const p = apply(c, { ...sel, prefix: 'p', n: 'N1a' });
+  assert.strictEqual(p, c + ', pT2N1aM0, stage IIB, pathological prognostic stage IIB');
+  // anatomic 的 stage 不會誤抓 prognostic stage
+  assert.strictEqual(apply(p, { ...sel, prefix: 'c', t: 'T3' }), 'Left breast IDC, cT3N0M0, grade 2, ER+, PR-, HER2-, stage IIB, clinical prognostic stage IIB, pT2N1aM0, stage IIB, pathological prognostic stage IIB');
+});

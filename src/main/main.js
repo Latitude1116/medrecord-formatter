@@ -17,6 +17,9 @@ const RtCodes = require('../shared/codes.js');
 
 app.commandLine.appendSwitch('disable-features', 'SpellcheckService,AutofillServerCommunication');
 
+// 畫面回報的「還沒存的內容」（只有一行說明文字，例如「整理中名單 2 位還沒匯出」，不含病歷內容）
+let unsavedText = '';
+ipcMain.on('unsaved:set', (e, t) => { unsavedText = String(t || '').slice(0, 500); });
 const configPath = () => path.join(app.getPath('userData'), 'config.json');
 
 async function readConfig() {
@@ -58,7 +61,7 @@ function createWindow() {
     const choice = dialog.showMessageBoxSync(win, {
       type: 'warning', buttons: ['回去', '不存，直接關閉'], defaultId: 0, cancelId: 0,
       message: '還有內容沒有存起來',
-      detail: '可能是：Excel 名單還沒匯出、展示名單的修改還沒另存，或正在整理的病歷還沒加入名單。這些只在記憶體中，關閉後就會消失。',
+      detail: (unsavedText ? unsavedText + '\n\n' : '可能是：Excel 名單還沒匯出、展示名單的修改還沒另存，或正在整理的病歷還沒加入名單。') + '這些只在記憶體中，關閉後就會消失。',
     });
     if (choice === 1) e.preventDefault();
   });

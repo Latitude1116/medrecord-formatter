@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('medApi', {
   configPath: () => ipcRenderer.invoke('config:path'),
   saveText: (defaultName, content) => ipcRenderer.invoke('file:saveText', { defaultName, content }),
   copyText: (text) => ipcRenderer.invoke('clipboard:write', text),
+  setUnsaved: (text) => ipcRenderer.send('unsaved:set', String(text || '')),
   exportExcel: (req) => call('xlsx:export', req),
   saveXlsx: (defaultName, bytes) => call('xlsx:saveEdited', { defaultName, bytes }),
   openNccn: (url) => call('nccn:open', url),

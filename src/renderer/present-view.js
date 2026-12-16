@@ -31,7 +31,10 @@
   const SIZES = { dx: [34, 24], plan: [34, 24], line: [18, 13], exam: [18, 13], raw: [18, 13], note: [18, 12], pop: [30, 16] };
   const TABS = [['summary', '概要'], ['note', 'RT initial note']];
 
-  let list = []; // { p: 原始列, v: 畫面資料 }
+  // 展示的來源：沒開 Excel＝整理中名單（MedRoster）；開了 Excel 可「合併」整理中的病人或「只看 Excel」
+  let fileItems = []; // Excel 讀進來的 { p: 原始列, v: 畫面資料, src: 'file' }
+  let mode = 'roster'; // 'roster' | 'merge' | 'file'
+  let previewItem = null; // 整理頁「展示這位」：暫時的預覽，關掉就消失
   let order = []; // 展示順序（根治在前、緩和在後；與 Excel 相同）
   let at = 0;
   let tab = 'summary';
@@ -47,8 +50,9 @@
   function show(on) {
     present.hidden = !on;
     document.body.classList.toggle('presenting', on);
-    if (on) render();
+    if (on) { rebuild(); render(); }
     else {
+      if (previewItem) { previewItem = null; rebuild(); }
       closeDrawer();
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     }
@@ -62,19 +66,98 @@
       const data = new Uint8Array(await file.arrayBuffer());
       const r = await Xlsx.readPatients(data, Xlsx.streamCodec);
       if (!r.patients.length) return alert('這份名單沒有病人資料');
+      // 整理中名單有病人：合併展示／先匯出／只展示 Excel
+      let next = 'file';
+      if (roster() && roster().count()) {
+        const c = await askMode(roster().count());
+        if (!c) return;
+        if (c === 'export') { await roster().exportNow(); next = roster().count() ? 'merge' : 'file'; }
+        else next = c;
+      }
       bytes = data;
       edited.clear();
       editing = null;
-      list = r.patients.map((p) => ({ p, v: Present.view(p) }));
-      order = [...list.filter((x) => !x.v.palliative), ...list.filter((x) => x.v.palliative)];
+      fileItems = r.patients.map((p) => ({ p, v: Present.view(p), src: 'file' }));
       fileName = file.name;
-      at = 0;
+      mode = next;
+      rebuild(true);
       tab = 'summary';
       render();
-      toast('已讀取 ' + list.length + ' 位' + (r.hasSex ? '' : '（這份名單沒有性別欄，能從內文判斷的才顯示）'));
+      toast('已讀取 ' + fileItems.length + ' 位' + (mode === 'merge' ? '，加上整理中名單一起展示' : '') + (r.hasSex ? '' : '（這份名單沒有性別欄，能從內文判斷的才顯示）'));
     } catch (e) {
       alert('讀取失敗：' + e.message);
     }
+  }
+
+  const roster = () => window.MedRoster;
+
+  /** 開 Excel 時整理中名單有病人：三選一（回傳 'merge'｜'export'｜'file'｜null） */
+  function askMode(n) {
+    return new Promise((resolve) => {
+      const d = el('dialog', { class: 'pv-ask', 'aria-label': '整理中名單' });
+      const done = (v) => { d.close(); d.remove(); resolve(v); };
+      d.append(el('h3', { text: '整理中名單有 ' + n + ' 位病人' }),
+        el('p', { text: '要怎麼展示？整理中的病人只在記憶體，選哪一項都不會被清掉。' }),
+        el('div', { class: 'pv-ask-btns' },
+          el('button', { type: 'button', class: 'btn btn-primary', text: '合併展示（Excel＋整理中）', onclick: () => done('merge') }),
+          el('button', { type: 'button', class: 'btn', text: '先匯出整理中名單，再展示', onclick: () => done('export') }),
+          el('button', { type: 'button', class: 'btn', text: '只展示 Excel', onclick: () => done('file') }),
+          el('button', { type: 'button', class: 'btn', text: '取消', onclick: () => done(null) })),
+        el('p', { class: 'status', text: '合併時同一病歷號以整理中的版本為準（比較新），旁邊標「未匯出」。' }));
+      d.addEventListener('cancel', (e) => { e.preventDefault(); done(null); });
+      document.body.append(d);
+      d.showModal();
+    });
+  }
+
+  /** 依來源重組展示清單；keep＝盡量停在原本那一位 */
+  function rebuild(reset) {
+    const cur = order[at];
+    const curId = cur && (cur.key || cur.p.mrn || cur.p.row);
+    const rItems = mode === 'file' || !roster() ? [] : roster().list().map((e) => {
+      const p = { ...e.p, palliative: !!e.p.below || /^p/i.test(e.p.intent || '') };
+      return { p, v: Present.view(p), src: 'roster', key: e.key, pending: e.pending, dirty: e.dirty };
+    });
+    let items;
+    if (mode === 'roster') items = rItems;
+    else if (mode === 'file') items = fileItems;
+    else {
+      const byMrn = new Map(rItems.filter((x) => String(x.p.mrn || '').trim()).map((x) => [String(x.p.mrn).trim(), x]));
+      const used = new Set();
+      items = fileItems.map((f) => {
+        const r = byMrn.get(String(f.p.mrn || '').trim());
+        // 整理中的較新；但整理中這位還沒整理、Excel 有內容時用 Excel 的
+        if (!r || (r.pending && String(f.p.summary || '').trim())) return f;
+        used.add(r);
+        return r;
+      });
+      items.push(...rItems.filter((x) => !used.has(x)));
+    }
+    order = [...items.filter((x) => !x.v.palliative), ...items.filter((x) => x.v.palliative)];
+    if (previewItem) order.unshift(previewItem);
+    const i = reset ? -1 : order.findIndex((x) => (x.key || x.p.mrn || x.p.row) === curId && curId);
+    at = i >= 0 ? i : Math.min(at, Math.max(0, order.length - 1));
+    if (reset) at = 0;
+  }
+
+  /** 整理頁「展示這位」：預覽目前這位（不在名單裡，不能編輯） */
+  function preview(row) {
+    const p = { ...row, palliative: /^p/i.test(row.intent || '') };
+    previewItem = { p, v: Present.view(p), src: 'preview', key: 'preview' };
+    show(true);
+    at = 0;
+    tab = 'summary';
+    render();
+  }
+
+  /** 開了 Excel 之後改回只看整理中名單 */
+  function closeFile() {
+    if (edited.size && !confirm('Excel 有 ' + edited.size + ' 位的修改還沒另存，改看整理中名單會放棄這些修改。要繼續嗎？')) return;
+    if (editing) cancelEdit();
+    edited.clear();
+    fileItems = []; fileName = ''; bytes = null; mode = 'roster';
+    rebuild(true);
+    render();
   }
 
   function pick() {
@@ -103,12 +186,12 @@
   }
 
   function render() {
-    $('#pvFile').textContent = fileName ? fileName + ' · ' + order.length + ' 位' : '';
+    renderSource();
     $('#pvPrev').disabled = $('#pvNext').disabled = order.length < 2;
     const card = $('#pvCard');
     if (!order.length) {
       card.replaceChildren(el('div', { class: 'pv-empty' },
-        el('p', { text: '按「開啟名單 Excel…」或把名單檔拖到這裡' }),
+        el('p', { text: '整理中名單沒有病人：按「開啟名單 Excel…」或把名單檔拖到這裡' }),
         el('p', { class: 'status', text: '檔案只在這台電腦的記憶體裡讀取，不會上傳；修改後要按「另存 Excel…」才會寫檔。' })));
       renderSaveState();
       return;
@@ -125,7 +208,8 @@
       el('div', { class: 'pv-who' },
         el('span', {}, 'VS ', el('b', { text: dash(v.vs) })),
         el('span', {}, '整理 ', el('b', { text: dash(v.by) })),
-        v.intent.label ? el('span', { class: 'pv-intent ' + v.intent.kind, text: v.intent.label }) : null),
+        v.intent.label ? el('span', { class: 'pv-intent ' + v.intent.kind, text: v.intent.label }) : null,
+        tagOf(order[at])),
       // 姓名下方一行：ECOG（只取 PE 裡的 ECOG）＋ Initial presentation（一行，放不下縮字再放不下以…截斷，滑鼠移上去看全文）
       v.raw ? null : el('div', { class: 'pv-brief' },
         el('span', { class: 'pv-ecog' }, 'ECOG ', el('b', { text: dash(v.ecog) })),
@@ -151,11 +235,41 @@
       el('button', { type: 'button', class: 'btn', text: '‹ 上一位', onclick: () => go(at - 1), disabled: order.length < 2 }),
       el('span', { class: 'pv-pos', text: (at + 1) + ' / ' + order.length + (v.palliative ? '（緩和）' : '') }),
       el('button', { type: 'button', class: 'btn btn-primary', text: '下一位 ›', onclick: () => go(at + 1), disabled: order.length < 2 }));
-    card.replaceChildren(head, tabs, body, foot);
+    const x = order[at];
+    const notice = x.pending
+      ? el('div', { class: 'pv-pending', role: 'status' }, el('span', { text: '○ 這位還沒整理：匯入的名單裡還沒有 Summary，下面的內容可能是空的。' }),
+        el('button', { type: 'button', class: 'btn btn-sm', text: '到整理頁整理', onclick: toEditor }))
+      : null;
+    card.replaceChildren(head, ...(notice ? [notice] : []), tabs, body, foot);
     renderPop();
     fitAll();
     renderItems();
     renderSaveState();
+  }
+
+  /** 來源標籤：整理中名單（未匯出／未整理）、Excel、合併、預覽 */
+  function tagOf(x) {
+    if (!x) return null;
+    if (x.src === 'preview') return el('span', { class: 'pv-tag preview', text: '預覽（尚未加入名單）' });
+    if (x.pending) return el('span', { class: 'pv-tag todo', text: '○ 未整理' });
+    if (x.src === 'roster' && x.dirty) return el('span', { class: 'pv-tag dirty', text: '未匯出' });
+    return null;
+  }
+
+  function renderSource() {
+    const box = $('#pvFile');
+    const r = order.filter((x) => x.src === 'roster');
+    const dirty = r.filter((x) => x.dirty).length, todo = r.filter((x) => x.pending).length;
+    const extra = [dirty ? '未匯出 ' + dirty + ' 位' : '', todo ? '未整理 ' + todo + ' 位' : ''].filter(Boolean).join('、');
+    const parts = [];
+    if (mode === 'roster') {
+      const imp = roster() && roster().importedName();
+      parts.push('來源：整理中名單' + (imp ? '（匯入 ' + imp + '）' : '') + ' · ' + r.length + ' 位' + (extra ? '（' + extra + '）' : ''));
+    } else {
+      parts.push(fileName + ' · ' + fileItems.length + ' 位' + (mode === 'merge' ? '＋整理中 ' + r.length + ' 位' + (extra ? '（' + extra + '）' : '') : ''));
+    }
+    if (previewItem) parts.push('＋預覽 1 位');
+    box.replaceChildren(parts.join(' '), mode !== 'roster' ? el('button', { type: 'button', class: 'btn btn-sm', text: '改看整理中名單', title: '關閉這份 Excel（不會改檔）', onclick: closeFile }) : '');
   }
 
   /** 概要下方：Exam 選單，一份報告一顆按鈕；點了在暫時視窗放大展示 */
@@ -216,6 +330,7 @@
 
   function startEdit() {
     if (!order.length || editing) return;
+    if (order[at].src === 'preview') return toast('預覽中的這位還沒加入名單，請回整理頁修改');
     if (tab === 'note') tab = 'summary';
     popAt = -1;
     editing = {};
@@ -294,6 +409,12 @@
     drafts = {};
     if (!Object.keys(changed).length) return;
     const values = Present.applyEdits(x.p, changed);
+    if (x.src === 'roster') { // 整理中名單的病人：改回名單，最後在整理頁匯出
+      roster().update(x.key, values);
+      rebuild();
+      toast('已修改整理中名單（尚未匯出）');
+      return;
+    }
     Object.assign(x.p, values);
     x.p.palliative = !!x.p.below || /^p/i.test(x.p.intent || '');
     x.v = Present.view(x.p);
@@ -306,6 +427,13 @@
     if (!order.length || !window.MedEditor) return;
     if (editing) commitEdit();
     const x = order[at];
+    if (x.src === 'preview') { show(false); return; } // 預覽：本來就在整理頁
+    if (x.src === 'roster') {
+      const key = x.key;
+      const back = () => { show(true); const i = order.findIndex((y) => y.key === key); if (i >= 0) go(i); };
+      if (roster().edit(key, back)) show(false);
+      return;
+    }
     const back = () => { show(true); go(order.indexOf(x)); };
     const ok = window.MedEditor.editFromPresent({ ...x.p }, (row) => {
       const values = {};
@@ -333,6 +461,7 @@
     $('#pvEdit').disabled = !order.length;
     $('#pvToEditor').disabled = !order.length || !window.MedEditor;
     $('#pvEdit').textContent = editing ? '編輯中…' : '編輯';
+    if (window.MedUnsaved) window.MedUnsaved('present', edited.size ? '展示名單（Excel）' + edited.size + ' 位的修改還沒另存' : editing ? '展示名單正在編輯' : '');
   }
 
   async function saveEdited() {
@@ -388,9 +517,21 @@
   function fitAll() {
     if (!isOpen()) return;
     const sum = present.querySelector('.pv-summary');
+    // Exam 選單至少保留兩列按鈕（只有一列就一列）的高度：Dx 再長也不能把選單擠掉，Dx 放不下就在格內捲動
+    let keep = 0;
+    const menu = sum && sum.querySelector('.pv-exam-menu');
+    if (menu) {
+      const btn = menu.querySelector('.pv-exam-btn');
+      const cols = getComputedStyle(menu).gridTemplateColumns.split(' ').filter(Boolean).length || 1;
+      const rows = Math.min(2, Math.ceil(menu.children.length / cols));
+      const gap = parseFloat(getComputedStyle(menu).rowGap) || 0;
+      const box = menu.parentElement, row = box.parentElement;
+      const extra = row.getBoundingClientRect().height - menu.getBoundingClientRect().height; // 標題與上方間距
+      keep = Math.ceil((btn ? btn.offsetHeight : 0) * rows + gap * Math.max(0, rows - 1) + extra + 2);
+    } else if (sum && sum.querySelector('.pv-row.bottom .status')) keep = 60;
     for (const [top, dx] of SPLITS) {
       if (sum) {
-        sum.style.gridTemplateRows = 'minmax(0, ' + top + 'fr) minmax(0, ' + (100 - top) + 'fr)';
+        sum.style.gridTemplateRows = 'minmax(0, ' + top + 'fr) minmax(' + keep + 'px, ' + (100 - top) + 'fr)';
         sum.querySelector('.pv-row.top').style.gridTemplateColumns = 'minmax(0, ' + dx + 'fr) minmax(0, ' + (100 - dx) + 'fr)';
       }
       for (const n of present.querySelectorAll('.fit')) fit(n);
@@ -416,7 +557,7 @@
           },
           el('span', { class: 'pv-no', text: String(i + 1) }),
           el('span', { class: 'pv-item-main' },
-            el('span', { class: 'pv-item-name', text: x.v.name + '　' + [x.v.sex, x.v.age].filter(Boolean).join(' ') }),
+            el('span', { class: 'pv-item-name', text: (x.pending ? '○ ' : '') + x.v.name + '　' + [x.v.sex, x.v.age].filter(Boolean).join(' ') + (x.src === 'preview' ? '（預覽）' : x.src === 'roster' && x.dirty ? '（未匯出）' : '') }),
             el('span', { class: 'pv-item-dx', text: Present.shortDx(x.v.dx) })));
         }));
     };
@@ -441,6 +582,9 @@
 
   // ------------------------------------------------------------------ 事件
   $('#btnPresent').addEventListener('click', () => show(true));
+  // 整理中名單有變動（加入、修改、匯出、匯入）：展示中就即時更新
+  if (window.MedRoster) window.MedRoster.onChange(() => { if (mode !== 'file') { rebuild(); if (isOpen() && !editing) render(); } });
+  window.PresentView = { preview };
   $('#pvClose').addEventListener('click', () => { if (editing) { commitEdit(); render(); } show(false); });
   $('#pvEdit').addEventListener('click', startEdit);
   $('#pvSave').addEventListener('click', saveEdited);

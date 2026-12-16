@@ -22,7 +22,9 @@ app.setPath('userData', UD);
 // 結束時刪掉這次的 userData（只有虛構資料，但不留暫存）；app.exit 不會觸發 process 的 exit 事件，所以包一層
 const realExit = app.exit.bind(app);
 app.exit = (code) => { try { fs.rmSync(UD, { recursive: true, force: true }); } catch (e) { /* 略過 */ } realExit(code); };
-dialog.showMessageBoxSync = () => 1; // 關閉時「仍要關閉」
+let closeDetail = '';
+let closeChoice = 1;
+dialog.showMessageBoxSync = (w, o) => { closeDetail = ((o || w) && (o || w).detail) || ''; return closeChoice; }; // 關閉時「仍要關閉」，並記下對話框列出的內容
 dialog.showMessageBox = async () => ({ response: 0 });
 require(path.join(ROOT, 'src/main/main.js'));
 const Xlsx = require(path.join(ROOT, 'src/main/xlsx.js'));
@@ -163,12 +165,40 @@ app.whenReady().then(async () => {
     await wait(400);
     check('轉移類癌別不自動開分期', /bone metastasis/.test(meta) && !(await js(`!!document.querySelector('.staging-pop')`)), meta);
 
+    console.log('整理中名單 ⇄ 展示名單');
+    await js(`__t.setText('[data-roster=mrn]', '9001'); __t.setText('[data-roster=name]', '張三豐'); __t.setText('textarea[data-id=plan]', '8Gy in 1fx to T10')`);
+    await wait(300);
+    await js(`document.querySelector('#btnRosterAdd').click()`);
+    await wait(300);
+    await js(`document.querySelector('#btnPresent').click()`);
+    await wait(500);
+    const r1 = await js(`({ src: document.querySelector('#pvFile').textContent, name: document.querySelector('.pv-name').textContent, tag: (document.querySelector('.pv-tag') || {}).textContent, dx: document.querySelector('.pv-row.top .pv-text').textContent })`);
+    check('沒開 Excel：展示整理中名單，標「未匯出」', /整理中名單/.test(r1.src) && /1 位/.test(r1.src) && r1.name === '張○豐' && r1.tag === '未匯出' && /bone metastasis/.test(r1.dx), r1);
+    await js(`document.querySelector('#pvClose').click()`);
+    await js(`__t.setText('textarea[data-id=plan]', '30Gy in 10fx to T10')`);
+    await wait(200);
+    await js(`document.querySelector('#btnRosterShow').click()`);
+    await wait(500);
+    const r2 = await js(`({ tag: (document.querySelector('.pv-tag') || {}).textContent, plan: document.querySelectorAll('.pv-row.top .pv-text')[1].textContent, pos: document.querySelector('.pv-pos').textContent })`);
+    check('整理頁「展示這位」：預覽目前內容（未加入名單）', r2.tag === '預覽（尚未加入名單）' && /30Gy in 10fx/.test(r2.plan) && /1 \/ 2/.test(r2.pos), r2);
+    await js(`document.querySelector('#pvClose').click()`);
+    await wait(200);
+    await js(`document.querySelector('#btnPresent').click()`);
+    await wait(300);
+    check('關掉後預覽消失', /1 \/ 1/.test(await js(`document.querySelector('.pv-pos').textContent`)));
+    await js(`document.querySelector('#pvClose').click()`);
+
     console.log('展示名單');
     const buf = (await Xlsx.addPatients(null, FAKE)).buffer;
     await js(`__t.nextFile = new File([Uint8Array.from(atob('${buf.toString('base64')}'), (c) => c.charCodeAt(0))], 'fake.xlsx'); document.querySelector('#btnPresent').click()`);
     await wait(300);
     await js(`document.querySelector('#pvOpen').click()`);
+    await wait(500);
+    const ask = await js(`(() => { const d = document.querySelector('dialog.pv-ask[open]'); return d ? [...d.querySelectorAll('button')].map((b) => b.textContent) : null; })()`);
+    check('開 Excel 時整理中有病人：詢問合併／先匯出／只展示 Excel', ask && ask.length === 4 && /合併/.test(ask[0]) && /匯出/.test(ask[1]), ask);
+    await js(`document.querySelector('dialog.pv-ask button').click()`);
     await wait(800);
+    check('合併展示：Excel 2 位＋整理中 1 位', /＋整理中 1 位/.test(await js(`document.querySelector('#pvFile').textContent`)) && /1 \/ 3/.test(await js(`document.querySelector('.pv-pos').textContent`)));
     const pv = await js(`({ shown: !document.querySelector('#present').hidden, text: document.querySelector('#present').innerText })`);
     check('展示名單讀入虛構名單，姓名部分遮蔽', pv.shown && pv.text.includes('王○明') && !pv.text.includes('王小明'), pv.shown);
     const pvScroll = await js(`document.scrollingElement.scrollHeight - innerHeight`);
@@ -198,6 +228,20 @@ app.whenReady().then(async () => {
     const note = await js(`document.querySelector('.pv-note') && document.querySelector('.pv-note').textContent`);
     check('第二頁顯示完整 RT initial note', /Brief History:/.test(note || '') && /Indication:/.test(note || '') && /40Gy in 15fx/.test(note || ''));
     await shot('03-present-note');
+    // 修改整理中名單的病人：寫回名單，不算 Excel 的另存
+    await js(`[...document.querySelectorAll('.pv-tab')][0].click()`);
+    await js(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'End' }))`);
+    await wait(300);
+    await js(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }))`);
+    await wait(300);
+    await js(`(() => { const t = document.querySelectorAll('.pv-edit-text')[1]; t.value = '20Gy in 5fx to T10'; })()`);
+    await js(`[...document.querySelectorAll('.pv-foot .btn')].find((b) => b.textContent === '完成修改').click()`);
+    await wait(400);
+    const r3 = await js(`({ plan: MedRoster.list()[0].p.plan, save: document.querySelector('#pvSave').hidden, shown: document.querySelectorAll('.pv-row.top .pv-text')[1].textContent })`);
+    check('展示中修改整理中名單的病人 → 寫回名單（不進 Excel 另存）', /20Gy in 5fx/.test(r3.plan) && r3.save && /20Gy in 5fx/.test(r3.shown), r3);
+    await js(`[...document.querySelectorAll('#pvFile button')].find((b) => /改看整理中名單/.test(b.textContent)).click()`);
+    await wait(300);
+    check('「改看整理中名單」回到整理中名單', /來源：整理中名單/.test(await js(`document.querySelector('#pvFile').textContent`)) && /1 \/ 1/.test(await js(`document.querySelector('.pv-pos').textContent`)));
     await js(`document.querySelector('#pvClose').click()`);
 
     console.log('病解分頁');
@@ -242,7 +286,36 @@ app.whenReady().then(async () => {
     await wait(300);
     check('回到病歷分頁恢復輸出區', (await js(`getComputedStyle(document.querySelector('.output-panel')).display`)) !== 'none' && (await js(`document.querySelector('#eduView').hidden`)));
 
+    console.log('匯入名單的未整理病人');
+    const buf2 = (await Xlsx.addPatients(null, [FAKE[0], { ...FAKE[1], mrn: '1003', summary: '', dx: '', plan: '' }])).buffer;
+    await js(`__t.nextFile = new File([Uint8Array.from(atob('${buf2.toString('base64')}'), (c) => c.charCodeAt(0))], 'fake2.xlsx'); document.querySelector('#btnRosterImport').click()`);
+    await wait(1000);
+    await js(`document.querySelector('#btnPresent').click()`);
+    await wait(500);
+    await js(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'End' }))`);
+    await wait(300);
+    const imp = await js(`({ src: document.querySelector('#pvFile').textContent, pending: !!document.querySelector('.pv-pending'), tag: (document.querySelector('.pv-tag') || {}).textContent, pos: document.querySelector('.pv-pos').textContent })`);
+    check('匯入名單：未整理的也展示，標「○ 未整理」並提醒', /匯入 fake2\.xlsx/.test(imp.src) && /未整理 1 位/.test(imp.src) && imp.pending && imp.tag === '○ 未整理' && /2 \/ 2/.test(imp.pos), imp);
+    await shot('03-present-pending');
+    await js(`document.querySelector('.pv-pending .btn').click()`);
+    await wait(500);
+    const link = await js(`({ present: !document.querySelector('#present').hidden, bar: document.querySelector('#linkBar').textContent, mrn: document.querySelector('[data-roster=mrn]').value })`);
+    check('「到整理頁整理」帶回整理頁，改完更新回整理中名單', !link.present && /整理中名單/.test(link.bar) && link.mrn === '1003', link);
+    await js(`__t.setText('textarea[data-id=dx]', 'prostate adenocarcinoma, cT2aN0M0')`);
+    await wait(200);
+    await js(`[...document.querySelectorAll('#linkBar button')].find((b) => /更新回展示名單/.test(b.textContent)).click()`);
+    await wait(600);
+    const after = await js(`({ present: !document.querySelector('#present').hidden, pending: !!document.querySelector('.pv-pending'), tag: (document.querySelector('.pv-tag') || {}).textContent, dx: document.querySelector('.pv-row.top .pv-text').textContent })`);
+    check('更新後回到展示，這位變成「未匯出」', after.present && !after.pending && after.tag === '未匯出' && /cT2aN0M0/.test(after.dx), after);
+    await js(`document.querySelector('#pvClose').click()`);
+
     check('沒有 console 錯誤', !consoleErrors.length, consoleErrors);
+    await wait(400);
+    closeChoice = 0; // 選「回去」：視窗留著
+    win.close();
+    await wait(800);
+    closeChoice = 1;
+    check('關閉時對話框列出還沒存的內容', /整理中名單 \d+ 位還沒匯出/.test(closeDetail), closeDetail);
   } catch (e) {
     check('執行到最後', false, e.message);
   }

@@ -534,3 +534,9 @@ body.presenting .toast { bottom: auto; top: 64px; } /* 不蓋住底部的「上�
 .pv-ask p { margin: 0 0 12px; line-height: 1.5; }
 .pv-ask-btns { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
 .pv-ask-btns .btn { font-size: 15px; padding: 8px 14px; text-align: left; }
+
+/* 0.9.21 整理頁的「展示中的 Excel」 */
+.file-roster { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); }
+.file-roster[hidden] { display: none; }
+.file-roster-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 4px; font-size: 13px; }
+.chip.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); }

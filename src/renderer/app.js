@@ -21,6 +21,8 @@
     return n;
   }
   const clone = (o) => JSON.parse(JSON.stringify(o));
+  /** 畫面上顯示的病人姓名一律部分遮蔽（王○明）；沒有姓名用病歷號。名單欄位裡的姓名仍是完整的（匯出用） */
+  const who = (name, mrn, fallback) => Present.maskName(name) || String(mrn || '').trim() || fallback || '';
   const toEsc = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/\t/g, '\\t');
   const fromEsc = (s) => String(s || '').replace(/\\(n|t|\\)/g, (m, c) => (c === 'n' ? '\n' : c === 't' ? '\t' : '\\'));
   const pad = (n) => String(n).padStart(2, '0');
@@ -101,7 +103,7 @@
             name = file.name.replace(/\.xlsx$/i, '') + '_更新.xlsx';
             const have = new Set((await Xlsx.existingMrns(source, codec)).map((x) => x.replace(/^0+/, '')));
             const dup = rows.filter((r) => r.mrn && have.has(r.mrn.replace(/^0+/, '')));
-            if (dup.length && !confirm('這份 Excel 已經有 ' + dup.length + ' 位相同病歷號的病人：\n' + dup.map((r) => r.name + '（' + r.mrn + '）').join('、') + '\n\n仍要加入嗎？')) return { saved: false };
+            if (dup.length && !confirm('這份 Excel 已經有 ' + dup.length + ' 位相同病歷號的病人：\n' + dup.map((r) => who(r.name) + '（' + r.mrn + '）').join('、') + '\n\n仍要加入嗎？')) return { saved: false };
           } else {
             const res = await fetch('assets/patient_list_template.xlsx');
             if (!res.ok) throw new Error('讀不到名單範本（' + res.status + '）');
@@ -943,8 +945,8 @@
 
   function identityProblem() {
     const ids = found();
-    if (ids.length > 1) return '貼上的報告屬於不同病人：' + ids.map((x) => x.name + '（' + x.mrn + '）').join('、');
-    if (ids.length && (rosterValue('mrn').trim() !== ids[0].mrn || rosterValue('name').trim() !== ids[0].name)) return '病歷號或姓名和報告表頭不同：' + ids[0].name + '（' + ids[0].mrn + '）';
+    if (ids.length > 1) return '貼上的報告屬於不同病人：' + ids.map((x) => who(x.name) + '（' + x.mrn + '）').join('、');
+    if (ids.length && (rosterValue('mrn').trim() !== ids[0].mrn || rosterValue('name').trim() !== ids[0].name)) return '病歷號或姓名和報告表頭不同：' + who(ids[0].name) + '（' + ids[0].mrn + '）';
     return '';
   }
 
@@ -983,14 +985,14 @@
     inputsUnsaved = false;
     rememberVs([row.vs]);
     renderRoster();
-    toast((at >= 0 ? '已更新名單中的 ' : '已加入名單：') + (row.name || row.mrn || '未命名'));
+    toast((at >= 0 ? '已更新名單中的 ' : '已加入名單：') + who(row.name, row.mrn, '未命名'));
     return true;
   }
 
   const hasWork = () => allKeys().some((k) => (inputs[k] || '').trim() && inputs[k] !== filledDefaults[k]);
 
   function loadFromRoster(x) {
-    if (hasWork() && !confirm('載入「' + (x.row.name || x.row.mrn) + '」會取代目前欄位的內容，繼續嗎？')) return;
+    if (hasWork() && !confirm('載入「' + who(x.row.name, x.row.mrn) + '」會取代目前欄位的內容，繼續嗎？')) return;
     const s = clone(x.snap);
     for (const k in llmSeq) llmSeq[k]++;
     ({ inputs, autoInputs, boxCount, manual, clipPicks, clipOff, llmTerms, sessionTerms, person, visitDate } = s);
@@ -1004,12 +1006,12 @@
   // ------------------------------------------------------------------
   // 展示名單 ⇄ 整理頁：把名單的一位帶回整理頁修改，改完更新回展示名單（只改記憶體，另存 Excel 才寫檔）
   // ------------------------------------------------------------------
-  function editFromPresent(p, done, cancel) {
-    if (hasWork() && inputsUnsaved && !confirm('整理頁目前有還沒加入名單的內容，帶入「' + (p.name || p.mrn) + '」會取代它們。要繼續嗎？')) return false;
+  function editFromPresent(p, done, cancel, opts) {
+    if (hasWork() && inputsUnsaved && !confirm('整理頁目前有還沒加入名單的內容，帶入「' + who(p.name, p.mrn) + '」會取代它們。要繼續嗎？')) return false;
     if (linked) endLink();
     clearPatient();
     fillFromRow(p);
-    linked = { name: p.name || p.mrn || '這位病人', done, cancel };
+    linked = { name: who(p.name, p.mrn, '這位病人'), done, cancel, stay: !!(opts && opts.stay), onEnd: opts && opts.onEnd };
     renderLink();
     return true;
   }
@@ -1052,26 +1054,31 @@
     for (const b of [$('#btnRosterAdd'), $('#btnRosterNext')]) b.disabled = !!linked;
     if (!linked) return;
     bar.replaceChildren(
-      el('span', { text: '正在修改展示名單中的「' + linked.name + '」。改完按「更新回展示名單」，整份 Summary 會依範本重新產生；' + (linked.toRoster ? '這位在整理中名單，最後在整理頁「匯出」才寫檔。' : '最後在展示名單按「另存 Excel…」才寫檔。') }),
-      el('button', { type: 'button', class: 'btn', text: '取消，回展示名單', onclick: () => { const c = linked.cancel; endLink(); clearPatient(); c(); } }),
-      el('button', { type: 'button', class: 'btn btn-primary', text: '更新回展示名單', onclick: updateLinked }));
+      el('span', { text: linked.stay
+        ? '正在修改展示中 Excel 的「' + linked.name + '」。改完按「更新到展示名單」（整份 Summary 依範本重新產生），再點下方「展示中的 Excel」換下一位；最後在展示名單按「另存 Excel…」才寫檔。'
+        : '正在修改展示名單中的「' + linked.name + '」。改完按「更新回展示名單」，整份 Summary 會依範本重新產生；' + (linked.toRoster ? '這位在整理中名單，最後在整理頁「匯出」才寫檔。' : '最後在展示名單按「另存 Excel…」才寫檔。') }),
+      el('button', { type: 'button', class: 'btn', text: linked.stay ? '取消修改' : '取消，回展示名單', onclick: () => { const c = linked.cancel; endLink(); clearPatient(); c(); } }),
+      el('button', { type: 'button', class: 'btn btn-primary', text: linked.stay ? '更新到展示名單' : '更新回展示名單', onclick: updateLinked }));
   }
 
   function endLink() {
+    const f = linked && linked.onEnd;
     linked = null;
+    if (f) f();
     renderLink();
   }
 
   function updateLinked() {
-    if (!linked) return;
+    if (!linked) return false;
     const warn = [identityProblem(), reviewCount() ? '還有 ' + reviewCount() + ' 行黃色的可能陽性發現沒確認' : ''].filter(Boolean);
-    if (warn.length && !confirm('請確認：\n\n• ' + warn.join('\n• ') + '\n\n仍要更新嗎？')) return;
+    if (warn.length && !confirm('請確認：\n\n• ' + warn.join('\n• ') + '\n\n仍要更新嗎？')) return false;
     const row = rosterRow();
     const snap = clone({ inputs, autoInputs, boxCount, manual, clipPicks, clipOff, llmTerms, sessionTerms, person: { ...person, mrn: row.mrn, name: row.name, icd9: row.icd9, icd10: row.icd10, intent: row.intent }, visitDate });
     const done = linked.done;
     endLink();
     clearPatient();
     done(row, snap);
+    return true;
   }
 
   // ------------------------------------------------------------------
@@ -1115,13 +1122,14 @@
 
   /** 點名單上的人：這次整理過的載回快照；匯入但還沒動過的從 Excel 內容帶入 */
   function loadEntry(x, quiet) {
+    if (linked && x.snap) endLink();
     if (x.snap) return loadFromRoster(x);
     if (!x.orig) x.orig = { ...x.row };
-    if (!quiet && hasWork() && inputsUnsaved && !confirm('載入「' + (x.row.name || x.row.mrn) + '」會取代目前欄位的內容，繼續嗎？')) return;
+    if (!quiet && hasWork() && inputsUnsaved && !confirm('載入「' + who(x.row.name, x.row.mrn) + '」會取代目前欄位的內容，繼續嗎？')) return;
     if (linked) endLink();
     clearPatient();
     fillFromRow(x.orig);
-    toast((pending(x) ? '開始整理：' : '已帶入：') + (x.row.name || x.row.mrn) + '（整理完按「加入名單」）');
+    toast((pending(x) ? '開始整理：' : '已帶入：') + who(x.row.name, x.row.mrn) + '（整理完按「加入名單」）');
   }
 
   /** 存回匯入的名單：原本的列就地更新、新加的病人接在後面；另存新檔 */
@@ -1155,9 +1163,9 @@
   function renderRoster() {
     $('#rosterList').replaceChildren(...roster.map((x, i) => el('span', { class: 'chip' },
       el('button', { type: 'button', class: 'chip-name' + (pending(x) ? ' todo' : ''), title: pending(x) ? '還沒整理，點一下帶入' : '點一下載回來修改',
-        text: (imported ? (pending(x) ? '○ ' : '✓ ') : '') + (i + 1) + '. ' + (x.row.name || x.row.mrn || '未命名') + (/^p/i.test(x.row.intent) ? '（緩和）' : ''), onclick: () => loadEntry(x) }),
-      el('button', { type: 'button', title: '從名單移除', 'aria-label': '移除 ' + x.row.name, text: '×', onclick: () => {
-        if (!confirm('從名單移除「' + (x.row.name || x.row.mrn) + '」？')) return;
+        text: (imported ? (pending(x) ? '○ ' : '✓ ') : '') + (i + 1) + '. ' + who(x.row.name, x.row.mrn, '未命名') + (/^p/i.test(x.row.intent) ? '（緩和）' : ''), onclick: () => loadEntry(x) }),
+      el('button', { type: 'button', title: '從名單移除', 'aria-label': '移除 ' + who(x.row.name, x.row.mrn), text: '×', onclick: () => {
+        if (!confirm('從名單移除「' + who(x.row.name, x.row.mrn) + '」？')) return;
         roster.splice(i, 1);
         rosterDirty = rosterDirty && roster.length > 0;
         renderRoster();
@@ -1782,7 +1790,12 @@
   }
   if (darkQuery) darkQuery.addEventListener('change', applyTheme);
 
-  window.MedEditor = { editFromPresent };
+  window.MedEditor = {
+    editFromPresent,
+    /** 正在修改展示名單的某位、且已經改過（換人前要先問是否更新） */
+    busy: () => !!linked && inputsUnsaved && hasWork(),
+    commit: () => updateLinked(),
+  };
 
   // ------------------------------------------------------------------
   // 整理中的名單 ⇄ 展示名單（只在記憶體）：展示沒開 Excel 時展示這份；開了 Excel 可合併展示
@@ -1811,11 +1824,11 @@
     edit(key, back) {
       const x = roster.find((e) => e.key === key);
       if (!x) return false;
-      if (hasWork() && inputsUnsaved && !confirm('整理頁目前有還沒加入名單的內容，帶入「' + (x.row.name || x.row.mrn) + '」會取代它們。要繼續嗎？')) return false;
+      if (hasWork() && inputsUnsaved && !confirm('整理頁目前有還沒加入名單的內容，帶入「' + who(x.row.name, x.row.mrn) + '」會取代它們。要繼續嗎？')) return false;
       if (linked) endLink();
       if (x.snap) { clearPatient(); const s = clone(x.snap); ({ inputs, autoInputs, boxCount, manual, clipPicks, clipOff, llmTerms, sessionTerms, person, visitDate } = s); otherOpen = {}; results = {}; clipped = {}; renderSessionTerms(); buildSections(); }
       else { clearPatient(); fillFromRow(x.orig || x.row); }
-      linked = { name: x.row.name || x.row.mrn || '這位病人', toRoster: true,
+      linked = { name: who(x.row.name, x.row.mrn, '這位病人'), toRoster: true,
         done: (row, snap) => { Object.assign(x, { row, snap, dirty: true }); rosterDirty = true; renderRoster(); back(); toast('已更新名單（尚未匯出）'); },
         cancel: back };
       renderLink();

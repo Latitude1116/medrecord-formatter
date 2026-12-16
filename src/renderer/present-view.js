@@ -436,22 +436,65 @@
     }
     const back = () => { show(true); go(order.indexOf(x)); };
     const ok = window.MedEditor.editFromPresent({ ...x.p }, (row) => {
-      const values = {};
-      for (const k of Object.keys(Xlsx.HEADERS)) {
-        if (row[k] === undefined) continue;
-        const v = String(row[k] == null ? '' : row[k]).trim();
-        if (v !== String(x.p[k] == null ? '' : x.p[k]).trim()) values[k] = v;
-      }
-      if (Object.keys(values).length) {
-        Object.assign(x.p, values);
-        x.p.palliative = !!x.p.below || /^p/i.test(x.p.intent || '');
-        x.v = Present.view(x.p);
-        edited.set(x.p.row, { ...(edited.get(x.p.row) || {}), ...values });
-      }
+      const n = applyRow(x, row);
       back();
-      toast(Object.keys(values).length ? '已更新（尚未存檔）：按右上「另存 Excel…」' : '沒有變更');
+      toast(n ? '已更新（尚未存檔）：按右上「另存 Excel…」' : '沒有變更');
     }, back);
     if (ok) show(false);
+  }
+
+  /** 整理頁改完的一列套回 Excel 的這位：只記下有變的欄位，等「另存 Excel…」 */
+  function applyRow(x, row) {
+    const values = {};
+    for (const k of Object.keys(Xlsx.HEADERS)) {
+      if (row[k] === undefined) continue;
+      const v = String(row[k] == null ? '' : row[k]).trim();
+      if (v !== String(x.p[k] == null ? '' : x.p[k]).trim()) values[k] = v;
+    }
+    const n = Object.keys(values).length;
+    if (n) {
+      Object.assign(x.p, values);
+      x.p.palliative = !!x.p.below || /^p/i.test(x.p.intent || '');
+      x.v = Present.view(x.p);
+      edited.set(x.p.row, { ...(edited.get(x.p.row) || {}), ...values });
+    }
+    renderSaveState();
+    return n;
+  }
+
+  // ------------------------------------------------------------------ 整理頁也看得到展示中的 Excel：點名字帶到上方修改，可一位接一位改
+  let linkedFile = null;
+  function renderFileRoster() {
+    const box = $('#fileRoster');
+    if (!box) return;
+    box.hidden = !fileItems.length;
+    if (!fileItems.length) { box.replaceChildren(); return; }
+    box.replaceChildren(
+      el('div', { class: 'file-roster-head' },
+        el('strong', { text: '展示中的 Excel：' + fileName + '（' + fileItems.length + ' 位）' }),
+        el('span', { class: 'status', text: edited.size ? '✎＝已修改，按「另存 Excel…」才寫檔（原檔不會被覆蓋）' : '點名字帶到上方修改，可一位接一位改' })),
+      el('div', { class: 'roster-list' }, ...fileItems.map((x, i) => el('span', { class: 'chip' + (linkedFile === x ? ' active' : '') },
+        el('button', { type: 'button', class: 'chip-name', title: '帶到上方修改', 'aria-current': linkedFile === x ? 'true' : null,
+          text: (edited.has(x.p.row) ? '✎ ' : '') + (i + 1) + '. ' + (x.v.name || x.v.mrn || '未命名') + (x.v.palliative ? '（緩和）' : ''),
+          onclick: () => editFileItem(x) })))),
+      edited.size ? el('div', { class: 'roster-actions' }, el('button', { type: 'button', class: 'btn btn-primary', text: '另存 Excel…（' + edited.size + ' 位已修改）', onclick: saveEdited })) : '');
+  }
+  function editFileItem(x) {
+    const E = window.MedEditor;
+    if (!E) return;
+    if (linkedFile === x) return;
+    if (E.busy()) {
+      if (!confirm('目前這位的修改還沒更新到展示名單。\n按「確定」先更新再換到「' + (x.v.name || x.v.mrn) + '」，按「取消」留在目前這位。')) return;
+      if (!E.commit()) return;
+    }
+    const ok = E.editFromPresent({ ...x.p }, (row) => {
+      const n = applyRow(x, row);
+      linkedFile = null;
+      renderFileRoster();
+      if (isOpen()) render();
+      toast(n ? '已更新「' + (x.v.name || x.v.mrn) + '」（尚未另存）' : '沒有變更');
+    }, () => { linkedFile = null; renderFileRoster(); }, { stay: true, onEnd: () => { linkedFile = null; renderFileRoster(); } });
+    if (ok) { linkedFile = x; renderFileRoster(); }
   }
 
   function renderSaveState() {
@@ -461,6 +504,7 @@
     $('#pvEdit').disabled = !order.length;
     $('#pvToEditor').disabled = !order.length || !window.MedEditor;
     $('#pvEdit').textContent = editing ? '編輯中…' : '編輯';
+    renderFileRoster();
     if (window.MedUnsaved) window.MedUnsaved('present', edited.size ? '展示名單（Excel）' + edited.size + ' 位的修改還沒另存' : editing ? '展示名單正在編輯' : '');
   }
 

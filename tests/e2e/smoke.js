@@ -309,6 +309,38 @@ app.whenReady().then(async () => {
     check('更新後回到展示，這位變成「未匯出」', after.present && !after.pending && after.tag === '未匯出' && /cT2aN0M0/.test(after.dx), after);
     await js(`document.querySelector('#pvClose').click()`);
 
+    console.log('整理頁看得到展示中的 Excel、連續修改多位');
+    await js(`__t.nextFile = new File([Uint8Array.from(atob('${buf.toString('base64')}'), (c) => c.charCodeAt(0))], 'fake.xlsx'); document.querySelector('#btnPresent').click(); document.querySelector('#pvOpen').click()`);
+    await wait(500);
+    await js(`[...document.querySelectorAll('dialog.pv-ask button')].find((b) => b.textContent === '只展示 Excel').click()`);
+    await wait(800);
+    await js(`document.querySelector('#pvClose').click()`);
+    await wait(300);
+    const fr = await js(`({ shown: !document.querySelector('#fileRoster').hidden, chips: [...document.querySelectorAll('#fileRoster .chip-name')].map((b) => b.textContent), roster: document.querySelector('#rosterList').textContent })`);
+    check('整理頁姓名遮蔽，並列出展示中的 Excel', fr.shown && fr.chips.length === 2 && /王○明/.test(fr.chips[0]) && !/王小明|李大同/.test(fr.chips.join('') + fr.roster) && /○/.test(fr.roster), fr);
+    await js(`document.querySelectorAll('#fileRoster .chip-name')[0].click()`);
+    await wait(400);
+    const l1 = await js(`document.querySelector('#linkBar').textContent`);
+    await js(`__t.setText('textarea[data-id=plan]', '42.56Gy in 16fx to left whole breast')`);
+    await wait(200);
+    await js(`document.querySelectorAll('#fileRoster .chip-name')[1].click()`); // 換下一位：先問是否更新（confirm＝確定）
+    await wait(500);
+    const l2 = await js(`({ bar: document.querySelector('#linkBar').textContent, chips: [...document.querySelectorAll('#fileRoster .chip-name')].map((b) => b.textContent), mrn: document.querySelector('[data-roster=mrn]').value })`);
+    await js(`__t.setText('textarea[data-id=plan]', '60Gy in 20fx to prostate + SV')`);
+    await wait(200);
+    await js(`[...document.querySelectorAll('#linkBar button')].find((b) => /更新到展示名單/.test(b.textContent)).click()`);
+    await wait(500);
+    const l3 = await js(`({ chips: [...document.querySelectorAll('#fileRoster .chip-name')].map((b) => b.textContent), save: document.querySelector('#pvSave').textContent, fsave: /另存 Excel…（2 位/.test(document.querySelector('#fileRoster').textContent), bar: !document.querySelector('#linkBar').hidden })`);
+    check('在整理頁連續修改展示中 Excel 的兩位，都記為已修改，這一區也能另存', /王○明/.test(l1) && /更新到展示名單/.test(l1) && /李○同/.test(l2.bar) && l2.mrn === '1002' && /^✎/.test(l2.chips[0])
+      && l3.chips.every((c) => /^✎/.test(c)) && /2 位已修改/.test(l3.save) && l3.fsave && !l3.bar, { l1, l2, l3 });
+    await js(`document.querySelector('#btnPresent').click()`);
+    await wait(400);
+    check('展示名單顯示整理頁改過的 Plan', /42\.56Gy in 16fx/.test(await js(`document.querySelectorAll('.pv-row.top .pv-text')[1].textContent`)));
+    await shot('03-present-after-edits');
+    await js(`document.querySelector('#pvClose').click()`);
+    await wait(300);
+    await shot('06-editor-file-roster');
+
     check('沒有 console 錯誤', !consoleErrors.length, consoleErrors);
     await wait(400);
     closeChoice = 0; // 選「回去」：視窗留著

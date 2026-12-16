@@ -170,6 +170,48 @@ app.whenReady().then(async () => {
     await shot('03-present-1440');
     await js(`document.querySelector('#pvClose').click()`);
 
+    console.log('病解分頁');
+    const imgsOk = `[...document.querySelectorAll('#eduView img')].every((i) => i.complete && i.naturalWidth > 0)`;
+    const eduScroll = `Math.max(document.scrollingElement.scrollHeight - innerHeight, document.querySelector('.inputs').scrollHeight - document.querySelector('.inputs').clientHeight)`;
+    await js(`[...document.querySelectorAll('#inputTabs button')].find((b) => b.textContent.includes('病解')).click()`);
+    await wait(500);
+    const e1 = await js(`({ shown: !document.querySelector('#eduView').hidden, out: getComputedStyle(document.querySelector('.output-panel')).display, mold: document.querySelector('input[name=edu-fix][value=mold]').checked, imgs: ${imgsOk} })`);
+    check('病解分頁：全寬、Dx 為骨轉移時預設塑形模具、圖有載入', e1.shown && e1.out === 'none' && e1.mold && e1.imgs, e1);
+    await shot('05-edu-1-mold');
+    await js(`[...document.querySelectorAll('.edu-sub')][2].click()`);
+    await wait(200);
+    await js(`for (const v of ['fullbladder', 'emptyrectum', 'rectalmarker']) document.querySelector('.edu-checks input[value=' + v + ']').click()`);
+    await wait(500);
+    const e2 = await js(`({ n: document.querySelectorAll('.edu-grid .edu-card').length, imgs: ${imgsOk}, scroll: ${eduScroll} })`);
+    check('定位前準備勾 3 項 → 出現 3 張圖，1440×920 不用捲動', e2.n === 3 && e2.imgs && e2.scroll <= 0, e2);
+    await shot('05-edu-1-prep');
+    await js(`document.querySelectorAll('.edu-step')[1].click()`);
+    await wait(500);
+    const e3 = await js(`({ alt: document.querySelector('.edu-draw img').alt, wait: document.querySelector('#eduView').innerText.includes('等待時間以主治醫師說明為主'), imgs: ${imgsOk}, scroll: ${eduScroll} })`);
+    check('治療計畫：骨轉移 → 骨骼圖，有「等待時間以主治醫師說明為主」，不用捲動', e3.alt === '骨骼與脊椎' && e3.wait && e3.imgs && e3.scroll <= 0, e3);
+    // 畫筆
+    const drew = await js(`(() => { const c = document.querySelector('.edu-canvas'); const r = c.getBoundingClientRect();
+      const ev = (t, x, y) => c.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerId: 1, clientX: r.left + x, clientY: r.top + y }));
+      ev('pointerdown', 100, 100); for (let i = 1; i < 20; i++) ev('pointermove', 100 + i * 8, 100 + i * 5); ev('pointerup', 260, 200);
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return { w: c.width, n }; })()`);
+    check('治療計畫圖可用畫筆畫範圍', drew.w > 100 && drew.n > 500, drew);
+    await shot('05-edu-2-plan');
+    await js(`__t.setText('textarea[data-id=dx]', '')`);
+    await wait(300);
+    await js(`document.querySelectorAll('.edu-step')[1].click()`);
+    await wait(400);
+    check('沒有 Dx → 治療計畫範例圖', (await js(`document.querySelector('.edu-draw img').alt`)) === '放射治療計畫（範例）');
+    await js(`document.querySelectorAll('.edu-step')[2].click()`);
+    await wait(300);
+    await js(`document.querySelector('.edu-igrt input').click()`);
+    await wait(500);
+    const e4 = await js(`({ n: document.querySelectorAll('.edu-grid .edu-card').length, text: document.querySelector('#eduView').innerText, imgs: ${imgsOk}, scroll: ${eduScroll} })`);
+    check('上機治療：勾 IGRT 出現 CBCT 圖，有 10 分鐘與門診說明，不用捲動', e4.n === 2 && /CBCT/.test(e4.text) && /10 分鐘/.test(e4.text) && /1–2 週門診/.test(e4.text) && e4.imgs && e4.scroll <= 0, { n: e4.n, scroll: e4.scroll });
+    await shot('05-edu-3-treat');
+    await js(`document.querySelector('#inputTabs button').click()`);
+    await wait(300);
+    check('回到病歷分頁恢復輸出區', (await js(`getComputedStyle(document.querySelector('.output-panel')).display`)) !== 'none' && (await js(`document.querySelector('#eduView').hidden`)));
+
     check('沒有 console 錯誤', !consoleErrors.length, consoleErrors);
   } catch (e) {
     check('執行到最後', false, e.message);

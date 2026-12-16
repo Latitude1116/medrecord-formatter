@@ -72,6 +72,14 @@ app.whenReady().then(async () => {
     check('選完癌別與側別自動打開分期視窗', await js(`!!document.querySelector('.staging-pop')`));
     await js(`document.querySelector('.staging-pop .btn:not(.btn-primary)').click()`);
 
+    // 病解：乳癌 → 乳房解剖圖，圖片都載入
+    await js(`[...document.querySelectorAll('#inputTabs button')].find((b) => b.textContent.includes('病解')).click()`);
+    await wait(300);
+    await js(`document.querySelectorAll('.edu-step')[1].click()`);
+    await wait(800);
+    const edu = await js(`({ alt: document.querySelector('.edu-draw img').alt, ok: [...document.querySelectorAll('#eduView img')].every((i) => i.complete && i.naturalWidth > 0), src: document.querySelector('.edu-draw img').getAttribute('src') })`);
+    check('病解分頁：乳癌顯示乳房圖、圖片網址帶版本號且載入', edu.alt === '乳房' && edu.ok && /\?v=/.test(edu.src), edu);
+
     if (server) {
       await wait(1000);
       const sw = await js(`navigator.serviceWorker.getRegistration().then((r) => !!(r && r.active))`);
@@ -82,6 +90,8 @@ app.whenReady().then(async () => {
       await win.loadURL(base).catch(() => null);
       await wait(1500);
       const ok = await js(`window.__before === undefined && !!document.querySelector('textarea[data-id=dx]') && typeof StagingView === 'object'`).catch(() => false);
+      const offImg = await js(`new Promise((r) => { const i = new Image(); i.onload = () => r(i.naturalWidth > 0); i.onerror = () => r(false); i.src = 'assets/edu/s3-cbct.webp' + (/\\?v=[^"]+$/.exec(document.querySelector('script[src*="app.js"]').src) || [''])[0]; })`).catch(() => false);
+      check('離線時病解圖片仍可載入', offImg);
       check('伺服器關掉後重新整理仍可使用（離線）', ok);
     }
     check('沒有對外連線', !outside.length, outside);

@@ -22,6 +22,10 @@ const copyJs = (from, to) => {
 copyJs(path.join(ROOT, 'src/renderer'), OUT);
 copyJs(path.join(ROOT, 'src/shared'), path.join(OUT, 'shared'));
 fs.copyFileSync(path.join(ROOT, 'src/assets/patient_list_template.xlsx'), path.join(OUT, 'assets/patient_list_template.xlsx'));
+// 病解分頁的卡通圖（開發時生成、隨程式發布；執行時不連網）
+fs.mkdirSync(path.join(OUT, 'assets/edu'), { recursive: true });
+const eduImgs = fs.readdirSync(path.join(ROOT, 'src/assets/edu')).filter((f) => f.endsWith('.webp'));
+for (const f of eduImgs) fs.copyFileSync(path.join(ROOT, 'src/assets/edu', f), path.join(OUT, 'assets/edu', f));
 
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";
 let html = fs.readFileSync(path.join(ROOT, 'src/renderer/index.html'), 'utf8');
@@ -43,6 +47,7 @@ fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
 const assets = ['./'].concat(
   [...html.matchAll(/(?:src|href)="([^"]+\?v=[^"]+)"/g)].map((m) => m[1]),
   ['assets/patient_list_template.xlsx'],
+  eduImgs.map((f) => 'assets/edu/' + f + '?v=' + pkg.version),
 );
 fs.writeFileSync(path.join(OUT, 'sw-register.js'), `'use strict';
 // 網頁版離線支援：註冊 Service Worker（只快取程式檔）

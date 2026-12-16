@@ -1,4 +1,4 @@
-/* global Deid, Defaults, RtCodes, Roster, ReportClip, LocalLLM, NoteFormat, LlmSetup, Xlsx, Staging, StagingView */
+/* global Deid, Defaults, RtCodes, Roster, ReportClip, LocalLLM, NoteFormat, LlmSetup, Xlsx, Staging, StagingView, EduView, Edu */
 (function () {
   'use strict';
 
@@ -406,17 +406,26 @@
   // ------------------------------------------------------------------
   const tabNames = () => [...new Set(config.template.sections.filter((s) => !s.attachTo && s.tab).map((s) => s.tab))];
 
+  const EDU = '病解'; // 向病人說明放療流程的分頁（edu-view.js），永遠排在最後
+  const allTabs = () => ['', ...tabNames(), EDU];
+
   function buildInputTabs() {
     const names = tabNames();
     const bar = $('#inputTabs');
-    if (!names.includes(inputTab)) inputTab = '';
-    bar.hidden = !names.length;
-    bar.replaceChildren(...['', ...names].map((t, i) => el('button', {
+    if (inputTab !== EDU && !names.includes(inputTab)) inputTab = '';
+    bar.hidden = false;
+    bar.replaceChildren(...allTabs().map((t, i) => el('button', {
       type: 'button', class: 'tab' + (t === inputTab ? ' active' : ''), 'data-input-tab': t,
       title: (t || '病歷') + '（' + (navigator.platform.startsWith('Mac') ? '⌘' : 'Ctrl+') + (i + 1) + '）',
       onclick: () => showInputTab(t),
     }, el('span', { text: t || '病歷' }), el('span', { class: 'tab-badge', 'data-badge': t }))));
     for (const c of $('#sections').children) c.hidden = (c.dataset.tab || '') !== inputTab;
+    // 病解：整個畫面給圖（隱藏輸出區與欄位標題），每次切過來依目前 Dx 重畫
+    const edu = inputTab === EDU;
+    $('.layout').classList.toggle('edu-mode', edu);
+    $('#eduView').hidden = !edu;
+    $('.col-heads').hidden = edu;
+    if (edu) EduView.render();
     updateTabBadges();
   }
 
@@ -1182,6 +1191,7 @@
     renderSessionTerms();
     buildSections();
     inputTab = '';
+    EduView.reset();
     buildInputTabs();
     $('.inputs').scrollTop = 0;
   }
@@ -1747,8 +1757,8 @@
   // ⌘1／Ctrl+1 病歷、⌘2／Ctrl+2 Exam …（設定視窗開著時不切換）
   window.addEventListener('keydown', (e) => {
     if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || !/^[1-9]$/.test(e.key)) return;
-    const names = ['', ...tabNames()];
-    if (names.length < 2 || $('dialog[open]') || !$('#present').hidden) return;
+    const names = allTabs();
+    if ($('dialog[open]') || !$('#present').hidden) return;
     const t = names[Number(e.key) - 1];
     if (t === undefined) return;
     e.preventDefault();
@@ -1780,6 +1790,13 @@
     renderSessionTerms();
     buildRoster();
     renderRoster();
+    // 病解分頁：圖在本機（桌面版 src/assets/edu，網頁版 assets/edu），只依 Dx 與性別挑解剖圖
+    EduView.mount($('#eduView'), {
+      el, imgBase: platform.name === 'browser' ? 'assets/edu/' : '../assets/edu/',
+      // 網頁版圖片網址帶版本號（與 Service Worker 快取一致），取自 app.js 自己的 ?v=
+      imgQuery: (/\?v=[^"]+$/.exec(($('script[src*="app.js"]') || {}).src || '') || [''])[0],
+      getDx: () => inputs.dx || '', getSex: () => autoInputs.sex || '',
+    });
     buildSections();
   }
 

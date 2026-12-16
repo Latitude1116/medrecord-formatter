@@ -447,10 +447,10 @@
       ['IIIA', 'lower 1/3 vagina, not pelvic wall'], ['IIIB', 'pelvic wall and/or hydronephrosis / nonfunctioning kidney'],
       ['IIIC1r', 'pelvic nodes (imaging)'], ['IIIC1p', 'pelvic nodes (pathology)'], ['IIIC2r', 'para-aortic nodes (imaging)'], ['IIIC2p', 'para-aortic nodes (pathology)'],
       ['IVA', 'bladder / rectal mucosa (biopsy-proven)'], ['IVB', 'distant organs']]),
-    one('endometrium', 'Endometrium (FIGO 2009 / AJCC 8th)', 'FIGO 2009', 'endometri|uterine (?:cancer|carcinoma|corpus)|corpus uteri|uterus', 'FIGO stage', 'FIGO', [
+    one('endometrium', 'Endometrium (FIGO 2009 / AJCC 8th)', 'FIGO 2009', 'FIGO 2009', 'FIGO stage', 'FIGO', [
       ['IA', '<50% myometrial invasion'], ['IB', '≥50% myometrial invasion'], ['II', 'cervical stroma'], ['IIIA', 'serosa and/or adnexa'], ['IIIB', 'vagina and/or parametrium'],
       ['IIIC1', 'pelvic nodes'], ['IIIC2', 'para-aortic nodes ± pelvic'], ['IVA', 'bladder and/or bowel mucosa'], ['IVB', 'distant, incl. intra-abdominal and/or inguinal nodes']]),
-    one('endometrium-2023', 'Endometrium (FIGO 2023)', 'FIGO 2023', 'FIGO 2023', 'FIGO stage', 'FIGO 2023', [
+    one('endometrium-2023', 'Endometrium (FIGO 2023)', 'FIGO 2023', 'endometri|uterine (?:cancer|carcinoma|corpus)|corpus uteri|uterus', 'FIGO stage', 'FIGO 2023', [
       ['IA1', 'non-aggressive, limited to polyp or endometrium'], ['IA2', 'non-aggressive, <50% myometrium, no / focal LVSI'], ['IA3', 'low-grade endometrioid limited to uterus and ovary'],
       ['IB', 'non-aggressive, ≥50% myometrium, no / focal LVSI'], ['IC', 'aggressive histology limited to polyp or endometrium'], ['IIA', 'non-aggressive, cervical stroma'],
       ['IIB', 'non-aggressive, substantial LVSI'], ['IIC', 'aggressive histology with any myometrial invasion'], ['IIIA1', 'ovary / fallopian tube (not IA3)'], ['IIIA2', 'uterine subserosa / serosa'],
@@ -516,7 +516,7 @@
   const ORDER = ['prostate', 'breast', 'npc', 'opc-hpv', 'opc', 'hypopharynx', 'supraglottis', 'subglottis', 'glottis', 'sinonasal-max', 'sinonasal-eth', 'salivary',
     'thyroid-mtc', 'thyroid-atc', 'thyroid', 'oral', 'melanoma', 'skin-scc', 'thymus', 'meso', 'sclc', 'lung', 'esoph-scc', 'esoph-ac', 'stomach', 'bclc', 'hcc',
     'chol-ph', 'chol-d', 'chol-ih', 'pancreas', 'colorectal', 'anus', 'bladder', 'kidney', 'testis', 'penis', 'uterine-sarcoma', 'adenosarcoma', 'cervix',
-    'endometrium', 'endometrium-2023', 'ovary', 'vulva', 'vagina', 'sarcoma-rp', 'sarcoma', 'hodgkin', 'nhl', 'myeloma', 'cns', 'none-meta', 'none-plasma'];
+    'endometrium-2023', 'endometrium', 'ovary', 'vulva', 'vagina', 'sarcoma-rp', 'sarcoma', 'hodgkin', 'nhl', 'myeloma', 'cns', 'none-meta', 'none-plasma'];
 
   const clone = (x) => JSON.parse(JSON.stringify(x));
   const lungSite = BASE.find((s) => s.id === 'lung');

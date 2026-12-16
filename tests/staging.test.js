@@ -212,6 +212,8 @@ test('other sites: GI, GU, thorax, gyn, heme, CNS', () => {
   assert.strictEqual(g('Classic Hodgkin lymphoma'), 'hodgkin');
   assert.strictEqual(g('Cervical SCC'), 'cervix');
   assert.strictEqual(g('Uterine leiomyosarcoma'), 'uterine-sarcoma');
+  assert.strictEqual(g('Endometrial endometrioid adenocarcinoma'), 'endometrium-2023');
+  assert.strictEqual(g('Endometrial carcinoma, FIGO 2009 stage IB'), 'endometrium-2023');
   assert.strictEqual(g('Glioblastoma, IDH-wildtype'), 'cns');
   // FIGO、Lugano、R-ISS、WHO grade 寫法
   const ap = (id, dx, sel) => Staging.applyToDx(dx, site(id), sel, Staging.computeStage(site(id), sel));

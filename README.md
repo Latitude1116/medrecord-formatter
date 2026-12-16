@@ -21,7 +21,7 @@ RT initial note 的輸入區分成兩個分頁（輸出順序不變），在預�
 - **Dx**：一行高。標題旁的「部位…」選單先選部位（H&N、Breast、Thorax、UGI、LGI、GU、Gyn、CNS、Heme、Skin/Sarcoma、Metastasis），再選癌別，就會帶入最常見的組織型態（例如 GU → Prostate 帶入 `prostate adenocarcinoma`），再接著打分期。已打好分期後換癌別，只會換掉開頭、保留分期。清單可在「設定 → 適應症代碼」修改。
 - **共病**：旁邊的 ▾ 可勾選常用共病（HTN、T2DM 等，可在「設定 → 適應症代碼」修改清單），也可以直接打字。
 - **分期**：Dx 旁「分期 ▾」依 Dx 判斷癌別（可改選），列出各欄選項與精簡定義供勾選，自動算出期別並寫入 Dx（例如「cT1cN0M0, iPSA 8.2, GS 3+4, stage IIB, favorable intermediate risk group」）。Dx 原有同前綴（c／p／yp…）的 TNM 會被取代（沒改的 T/N/M 保留括號註記），原有的 iPSA、Gleason、stage、risk group 就地更新；前綴不同（例如原本 cTNM、這次 ypTNM）則另外接一段。不屬於目前癌別的 PSA／Gleason 會刪掉；用「部位」選單換成另一種癌別時，舊的分期資訊一併拿掉。
-  - 涵蓋：頭頸（鼻咽、口腔、口咽 HPV 相關／p16 陰性、下咽、喉三區、上頜竇、鼻腔篩竇、唾液腺、甲狀腺分化型／髓質／未分化、頭頸皮膚 cSCC／BCC）、黑色素瘤、乳癌、肺（NSCLC、SCLC 加 limited／extensive）、胸腺、肋膜間皮瘤、食道（SCC／腺癌，臨床分期）、胃（臨床分期）、肝（TNM 與 BCLC）、膽管三區、胰臟、大腸直腸、肛門、膀胱、腎、睪丸（含 S）、陰莖、攝護腺、子宮頸／子宮內膜（FIGO 2009 與 2023）／子宮肉瘤／卵巢／外陰／陰道（FIGO）、軟組織肉瘤（軀幹四肢／後腹腔，含 FNCLCC grade）、淋巴瘤（Lugano）、多發性骨髓瘤（R-ISS）、中樞神經腫瘤（WHO grade）。轉移、脊髓壓迫、孤立性漿細胞瘤顯示「無分期」。
+  - 涵蓋：頭頸（鼻咽、口腔、口咽 HPV 相關／p16 陰性、下咽、喉三區、上頜竇、鼻腔篩竇、唾液腺、甲狀腺分化型／髓質／未分化、頭頸皮膚 cSCC／BCC）、黑色素瘤、乳癌、肺（NSCLC、SCLC 加 limited／extensive）、胸腺、肋膜間皮瘤、食道（SCC／腺癌，臨床分期）、胃（臨床分期）、肝（TNM 與 BCLC）、膽管三區、胰臟、大腸直腸、肛門、膀胱、腎、睪丸（含 S）、陰莖、攝護腺、子宮頸／子宮內膜（預設 FIGO 2023，可改選 FIGO 2009）／子宮肉瘤／卵巢／外陰／陰道（FIGO）、軟組織肉瘤（軀幹四肢／後腹腔，含 FNCLCC grade）、淋巴瘤（Lugano）、多發性骨髓瘤（R-ISS）、中樞神經腫瘤（WHO grade）。轉移、脊髓壓迫、孤立性漿細胞瘤顯示「無分期」。
   - 版本：有 AJCC Version 9 的用 V9（鼻咽、HPV 相關口咽、肺、胸腺、間皮瘤、唾液腺、肛門；子宮頸、外陰用與 V9 一致的 FIGO 2018／2021），其餘 AJCC 第 8 版。
   - 攝護腺：iPSA、Gleason（3+3…5+5，標示 Grade Group）、陽性針數／總針數；局限性（N0 M0）自動加 NCCN 風險分組（V2.2026：low、favorable／unfavorable intermediate、high、very high；very low 已併入 low）。針數沒填時寫「intermediate risk group」並提示。
   - 定義是精簡改寫、非原文，**待科內核對**，可在「設定 → 適應症代碼 → TNM 分期表」修改（JSON）。

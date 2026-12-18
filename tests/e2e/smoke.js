@@ -285,6 +285,14 @@ app.whenReady().then(async () => {
     await js(`document.querySelectorAll('.edu-step')[1].click()`);
     await wait(400);
     check('沒有 Dx → 治療計畫範例圖', (await js(`document.querySelector('.edu-draw img').alt`)) === '放射治療計畫（範例）');
+    for (const [id, name] of [['pelvis-m', '05-edu-2-pelvis-m'], ['pelvis-f', '05-edu-2-pelvis-f'], ['abdomen', '05-edu-2-abdomen']]) {
+      await js(`__t.pick('.edu-draw ~ * .edu-select, .edu-select', '${id}')`);
+      await wait(700);
+      const pv = await js(`({ w: document.querySelector('.edu-draw img').naturalWidth, alt: document.querySelector('.edu-draw img').alt, scroll: ${eduScroll},
+        canvas: document.querySelector('.edu-canvas').width })`);
+      check('解剖圖 ' + id + '：' + (id === 'abdomen' ? '正常臟器顏色' : '冠狀＋矢狀切面並排') + '，載入且不用捲動', pv.w === (id === 'abdomen' ? 1024 : 2048) && pv.scroll <= 0 && pv.canvas > 100, pv);
+      await shot(name);
+    }
     await js(`document.querySelectorAll('.edu-step')[2].click()`);
     await wait(300);
     await js(`document.querySelector('.edu-igrt input').click()`);

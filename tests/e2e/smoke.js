@@ -346,10 +346,10 @@ app.whenReady().then(async () => {
     // 所有癌別 × 所有 regimen：表格不溢出、頁面不捲動
     const allOar = await js(`(async () => {
       const bad = []; let n = 0; const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-      const sites = [...document.querySelector('#refView select[aria-label=部位]').options].map((o) => o.value);
+      const sites = [...document.querySelector('#refView select[aria-label=部位]').options].map((o) => o.value).filter(Boolean);
       for (const s of sites) {
         const ss = document.querySelector('#refView select[aria-label=部位]'); ss.value = s; ss.dispatchEvent(new Event('change')); await sleep(30);
-        const cs = [...document.querySelector('#refView select[aria-label=癌別]').options].map((o) => o.value);
+        const cs = [...document.querySelector('#refView select[aria-label=癌別]').options].map((o) => o.value).filter(Boolean);
         for (const c of cs) {
           const cc = document.querySelector('#refView select[aria-label=癌別]'); cc.value = c; cc.dispatchEvent(new Event('change')); await sleep(30);
           const k = document.querySelectorAll('#refView .ref-nav-item').length;
@@ -364,6 +364,20 @@ app.whenReady().then(async () => {
       return { n, bad };
     })()`);
     check('所有癌別的 OAR 表（含 NRG 範本）都不溢出、頁面不捲動', allOar.n > 40 && allOar.bad.length === 0, allOar);
+    const otherSel = async (group, label) => js(`(async () => {
+      const ss = document.querySelector('#refView select[aria-label=部位]'); ss.value = ${JSON.stringify(group)}; ss.dispatchEvent(new Event('change')); await new Promise((r) => setTimeout(r, 50));
+      const cc = document.querySelector('#refView select[aria-label=癌別]'); const o = [...cc.options].find((x) => x.textContent.startsWith(${JSON.stringify(label)}));
+      cc.value = o.value; cc.dispatchEvent(new Event('change')); await new Promise((r) => setTimeout(r, 80));
+      return { groups: [...document.querySelector('#refView select[aria-label=部位]').options].map((x) => x.value).filter(Boolean),
+        cancers: [...document.querySelector('#refView select[aria-label=癌別]').options].map((x) => x.textContent),
+        hint: (document.querySelector('#refView .ref-hint') || {}).textContent || '', warn: !!document.querySelector('#refView .ref-hint.warn'),
+        nav: [...document.querySelectorAll('#refView .ref-nav-item')].map((x) => x.textContent) };
+    })()`);
+    const o1 = await otherSel('UGI', 'Esophagus');
+    check('「其他」選單＝整理頁 Dx 部位與癌別（11 個部位），選食道顯示 NRG 食道表', o1.groups.length === 11 && o1.groups.includes('Heme') && o1.cancers.includes('Stomach（通用）') && o1.nav.some((x) => /NRG 食道/.test(x)) && !o1.warn, o1);
+    const o2 = await otherSel('Heme', 'DLBCL');
+    check('沒有專屬資料的癌別（DLBCL）顯示通用表並提示', o2.warn && /DLBCL/.test(o2.hint) && o2.nav.some((x) => /QUANTEC/.test(x)), { hint: o2.hint, nav: o2.nav.length });
+    await shot('08-ref-other');
     await js(`[...document.querySelectorAll('#refView .ref-seg button')].find((b) => b.textContent === '攝護腺癌').click()`);
     await wait(200);
     await js(`${navItems}.find((c) => /62 Gy\\/20 fx/.test(c.textContent)).click()`);

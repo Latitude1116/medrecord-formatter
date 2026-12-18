@@ -1974,6 +1974,7 @@
     let refCache = null;
     RefView.mount($('#refView'), {
       el, toast, getDx: () => inputs.dx || '',
+      getSites: () => Defaults.parseDxSites(config.dxSites),
       copy: (t) => platform.copyText(t),
       open: (url) => platform.openLink(url).catch((e) => toast(e.message)),
       openNccn: (url) => platform.openNccn(url).catch((e) => toast(e.message)),

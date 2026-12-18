@@ -581,6 +581,7 @@ body.presenting .toast { bottom: auto; top: 64px; } /* 不蓋住底部的「上�
 .ref-sep { width: 1px; height: 22px; background: var(--border); margin: 0 4px; }
 .ref-label { color: var(--muted); font-size: 13px; }
 .ref-hint { font-size: 12.5px; padding: 1px 8px; border-radius: 10px; color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, var(--panel)); }
+.ref-hint.warn { color: var(--warn, #9a6700); background: color-mix(in srgb, var(--warn, #9a6700) 12%, var(--panel)); }
 
 .ref-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .ref-body.two { grid-template-columns: 230px minmax(0, 1fr); }

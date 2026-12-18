@@ -4,7 +4,7 @@
  * 版面一律「左邊清單、右邊內容」：使用者點選想看的項目，一次只顯示一項；整頁不捲動，必要時只有內容區捲動。
  * 只顯示內建／設定裡的參考資料，不讀也不存任何病歷；Dx 只用來自動選癌別。
  * app.js 呼叫 RefView.mount(host, ctx)、RefView.render(kind)；
- * ctx：el、toast、copy(text)、open(url)、openNccn(url)、getDx()、getData()（RefData.load 的結果）。
+ * ctx：el、toast、copy(text)、open(url)、openNccn(url)、getDx()、getData()（RefData.load 的結果）、getSites()（Dx 部位選單）。
  */
 (function () {
   'use strict';
@@ -12,22 +12,55 @@
   let host = null;
   let ctx = null;
   const state = {
-    cancer: '', picked: false, lastDx: null,
+    cancer: '', picked: false, pick: null, lastDx: null,
     regimen: {}, tox: {}, toxView: 'grade', mo: {},
     calc: { total: '', perFx: '', fx: '' }, order: [], customAb: '',
   };
 
   function mount(node, c) { host = node; ctx = c; }
 
-  /** Dx 變了就重新依 Dx 選癌別；使用者手動選過、且 Dx 沒變則保留 */
+  /** Dx 變了就重新依 Dx 選癌別（沒有專屬資料的癌別用「其他」通用表）；使用者手動選過、且 Dx 沒變則保留 */
   function syncCancer() {
     const dx = ctx.getDx();
     if (dx !== state.lastDx) {
       state.lastDx = dx;
-      const id = RefData.cancerFromDx(dx);
-      if (id) { state.cancer = id; state.picked = false; }
+      if (String(dx || '').trim()) {
+        state.cancer = RefData.cancerFromDx(dx) || 'general';
+        state.picked = false;
+        state.pick = null;
+      }
     }
     if (!state.cancer) state.cancer = 'hn';
+  }
+
+  /** Dx 部位選單（設定「Dx 部位選單」，與整理頁相同）→ [{ group, label, dx, id }]，id＝對應的參考資料癌別 */
+  function dxItems() {
+    const groups = (ctx.getSites && ctx.getSites()) || [];
+    const out = [];
+    for (const g of groups) for (const it of g.items) out.push({ group: g.group, label: it.label, dx: it.dx, id: RefData.cancerFromDx(it.dx) || 'general' });
+    return out;
+  }
+
+  /** 目前在選單上要顯示的 Dx 項目：手動選的 > 依 Dx 文字找到的 > 第一個對應到目前癌別的 */
+  function curItem(items) {
+    if (state.pick) {
+      const it = items.find((x) => x.group === state.pick.group && x.label === state.pick.label);
+      if (it) return it;
+    }
+    const dx = String(ctx.getDx() || '').toLowerCase();
+    if (!state.picked && dx) {
+      const it = items.find((x) => x.id === state.cancer && dx.includes(x.dx.toLowerCase()))
+        || items.find((x) => x.id === state.cancer && dx.includes(x.label.toLowerCase()));
+      if (it) return it;
+    }
+    if (state.cancer === 'general') return null;
+    return items.find((x) => x.id === state.cancer) || null;
+  }
+
+  /** 畫面上的癌別名稱（選了 Dx 項目就用它的名稱） */
+  function curName() {
+    const it = curItem(dxItems());
+    return it && it.id === state.cancer && state.cancer === 'general' ? it.label : cancerOf(state.cancer).name;
   }
 
   const cancerOf = (id) => RefData.CANCERS.find((c) => c.id === id) || RefData.CANCERS[0];
@@ -44,23 +77,28 @@
   // ---------------------------------------------------------------- 共用：癌別列、左側清單
   function header(kind) {
     const { el } = ctx;
-    const cur = cancerOf(state.cancer);
-    const fromDx = !state.picked && RefData.cancerFromDx(ctx.getDx()) === state.cancer;
-    const pick = (id) => { state.cancer = id; state.picked = true; render(kind); };
-    // CANCERS 的順序是 Dx 比對順序；選單依解剖位置排
-    const ORDER = ['頭頸', '中樞', '胸腔', '乳房', '上消化', '下消化', '泌尿', '婦科'];
-    const rank = (s) => { const i = ORDER.findIndex((k) => s.startsWith(k)); return i < 0 ? 99 : i; };
-    const sites = [...new Set(RefData.CANCERS.map((c) => c.site))].sort((a, b) => rank(a) - rank(b));
-    const siteSel = el('select', { 'aria-label': '部位', onchange: (e) => pick(RefData.CANCERS.find((c) => c.site === e.target.value).id) },
-      ...sites.map((s) => el('option', { value: s, text: s, selected: s === cur.site })));
-    const cancerSel = el('select', { 'aria-label': '癌別', onchange: (e) => pick(e.target.value) },
-      ...RefData.CANCERS.filter((c) => c.site === cur.site).map((c) => el('option', { value: c.id, text: c.name, selected: c.id === cur.id })));
+    const fromDx = !state.picked && String(ctx.getDx() || '').trim() && (RefData.cancerFromDx(ctx.getDx()) || 'general') === state.cancer;
+    const pick = (id) => { state.cancer = id; state.picked = true; state.pick = null; render(kind); };
+    const pickItem = (it) => { state.cancer = it.id; state.picked = true; state.pick = { group: it.group, label: it.label }; render(kind); };
+    const items = dxItems();
+    const cur = curItem(items);
+    const groups = [...new Set(items.map((x) => x.group))];
+    const curGroup = cur ? cur.group : '';
+    const siteSel = el('select', { 'aria-label': '部位', title: '與整理頁 Dx 部位選單相同（設定可改）', onchange: (e) => pickItem(items.find((x) => x.group === e.target.value)) },
+      cur ? null : el('option', { value: '', text: '部位…', selected: true, disabled: true }),
+      ...groups.map((g) => el('option', { value: g, text: g, selected: g === curGroup })));
+    const cancerSel = el('select', { 'aria-label': '癌別', onchange: (e) => pickItem(items[Number(e.target.value)]) },
+      cur ? null : el('option', { value: '', text: '癌別…', selected: true, disabled: true }),
+      ...items.map((x, i) => [x, i]).filter(([x]) => x.group === curGroup).map(([x, i]) => el('option', { value: String(i), text: x.label + (x.id === 'general' ? '（通用）' : ''), selected: x === cur })));
+    const general = state.cancer === 'general';
+    const hint = general
+      ? el('span', { class: 'ref-hint warn', text: (cur ? '「' + cur.label + '」' : '此癌別') + '沒有專屬資料，顯示通用表（轉移 SBRT、QUANTEC）', title: '可在「其他」選其他癌別' })
+      : (fromDx ? el('span', { class: 'ref-hint', text: '依 Dx 帶入' }) : null);
     return el('div', { class: 'ref-head' },
       el('div', { class: 'ref-seg', role: 'group', 'aria-label': '常見癌別' },
         ...RefData.COMMON.map(([id, t]) => el('button', { type: 'button', class: id === state.cancer ? 'active' : '', 'aria-pressed': String(id === state.cancer), text: t, onclick: () => pick(id) }))),
       el('span', { class: 'ref-sep' }),
-      el('span', { class: 'ref-label', text: '其他' }), siteSel, cancerSel,
-      fromDx ? el('span', { class: 'ref-hint', text: '依 Dx 帶入' }) : null);
+      el('span', { class: 'ref-label', text: '其他' }), siteSel, cancerSel, hint);
   }
 
   /** 左側清單：items＝[{ id, title, sub, group }]，cur＝目前選的 id；group 改變時插入分組標題 */
@@ -148,7 +186,7 @@
     const cur = state.cancer;
     const tumor = [];
     const t = data.TUMOR_AB[cur];
-    if (t) tumor.push({ name: cancerOf(cur).name, ab: t.ab, src: t.src, note: t.note, hl: true });
+    if (t) tumor.push({ name: cur === 'general' ? curName() + '（慣用）' : cancerOf(cur).name, ab: t.ab, src: t.src, note: t.note, hl: true });
     for (const [id] of RefData.COMMON) {
       if (id === cur || !data.TUMOR_AB[id]) continue;
       const x = data.TUMOR_AB[id];
@@ -181,7 +219,7 @@
   function toxView(data) {
     const { el } = ctx;
     const ids = (data.TOX_BY_CANCER[state.cancer] || []).filter((id) => data.TOX[id]);
-    if (!ids.length) return emptyBody('「' + cancerOf(state.cancer).name + '」尚未建立副作用資料。');
+    if (!ids.length) return emptyBody('「' + curName() + '」尚未建立副作用資料。');
     const curId = ids.includes(state.tox[state.cancer]) ? state.tox[state.cancer] : ids[0];
     const t = data.TOX[curId];
     const left = nav('副作用', ids.map((id) => ({ id, title: data.TOX[id].name, sub: (RefData.CTC[data.TOX[id].ctc] || {}).term || '' })), curId,
@@ -241,7 +279,7 @@
     const list = data.MO[state.cancer] || [];
     const nccn = (RefData.NCCN || {})[state.cancer];
     const nccnBtn = nccn && ctx.openNccn ? el('button', { type: 'button', class: 'btn btn-sm ref-nccn', text: 'NCCN 指引 ↗', title: '用瀏覽器開啟 nccn.org（需自行登入）；不會送出病人資料', onclick: () => ctx.openNccn(nccn) }) : null;
-    if (!list.length) return emptyBody('「' + cancerOf(state.cancer).name + '」尚未建立藥物資料。', nccnBtn);
+    if (!list.length) return emptyBody('「' + curName() + '」尚未建立藥物資料。', nccnBtn);
     const idx = Math.min(state.mo[state.cancer] || 0, list.length - 1);
     const m = list[idx];
     const left = nav('藥物', list.map((x, i) => ({ id: i, title: x.drug, sub: x.stage ? '' : x.timing, group: x.stage })), idx, (i) => { state.mo[state.cancer] = i; render('mo'); }, nccnBtn);

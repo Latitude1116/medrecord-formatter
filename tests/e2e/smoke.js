@@ -328,7 +328,7 @@ app.whenReady().then(async () => {
     await wait(300);
     const refCopied = lastCopied;
     const refGroups = await js(`document.querySelectorAll('.oar-table tbody tr.grp').length`);
-    check('一個 OAR 一列，複製得到該 OAR 完整限制（不含來源）', refCopied === 'Rectum: V24.6（41%） <80%（optimal）; V32.4（54%） <70%（optimal）; V40.8（68%） <60%; V48.6（81%） <50%; V52.8（88%） <30%; V57（95%） <15%; V60（100%） <3%' && refGroups === 5, { refCopied, refGroups });
+    check('一個 OAR 一列，複製得到該 OAR 完整限制（每個指標只取一種：optimal 優先，不含來源）', refCopied === 'Rectum: V24.6（41%） <80%; V32.4（54%） <70%; V40.8（68%） <60%; V48.6（81%） <50%; V52.8（88%） <30%; V57（95%） <15%; V60（100%） <3%' && refGroups === 5, { refCopied, refGroups });
     await js(`__t.setText('.bed input[data-k=total]', '60'); __t.setText('.bed input[data-k=fx]', '20')`);
     await wait(300);
     const refBed = await js(`({ ph: document.querySelector('.bed input[data-k=perFx]').placeholder,

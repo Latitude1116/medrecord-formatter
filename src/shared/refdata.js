@@ -1131,15 +1131,24 @@
   /** 備註裡屬於限制本身的標記（optimal、建議、soft）才複製；併發症機率等說明不複製 */
   function noteTag(note) {
     const n = String(note || '').trim();
-    if (n === '*') return 'optimal';
-    return /^(建議|soft|optimal)/.test(n) ? n : '';
+    return /^(建議|soft)/.test(n) ? n : '';
   }
 
-  /** 複製一個 OAR 的完整限制（不含來源）：「Rectum: V40 <60%（可接受 optimal <50%）; V48 <50% …」 */
+  /** 一個指標只取一種限制：有 optimal 用 optimal，沒有才用一般限制（不帶可接受偏差） */
+  function pickLimit(r) {
+    const v = /^optimal\s+(.+)$/i.exec(String(r.variation || '').trim());
+    if (v) return v[1];
+    const lim = String(r.limit || '').trim();
+    const inner = /^(.*?)\s*（optimal\s*([^）]+)）\s*$/i.exec(lim);
+    if (inner) return inner[2];
+    return lim === '—' ? '' : lim;
+  }
+
+  /** 複製一個 OAR 的完整限制（不含來源）：「Rectum: V40 <50%; V48 <35% …」 */
   function oarLine(group) {
     const parts = group.rows.map((r) => {
-      const extra = [r.variation && '可接受 ' + r.variation, noteTag(r.note)].filter(Boolean).join('，');
-      return [r.metric, r.limit].filter((x) => x && x !== '—').join(' ') + (extra ? '（' + extra + '）' : '');
+      const tag = noteTag(r.note);
+      return [r.metric, pickLimit(r)].filter(Boolean).join(' ') + (tag ? '（' + tag + '）' : '');
     });
     return group.oar + ': ' + parts.join('; ');
   }

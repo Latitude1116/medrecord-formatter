@@ -88,7 +88,16 @@ test('複製一個 OAR 的完整限制（不含來源）', () => {
   ];
   const g = RefData.groupRows(rows);
   assert.deepStrictEqual(g.map((x) => [x.oar, x.rows.length]), [['Rectum', 3], ['Bladder', 1], ['Lung', 1]]);
-  assert.strictEqual(RefData.oarLine(g[0]), 'Rectum: V40 <60%（可接受 optimal <50%）; V24（可接受 optimal <80%）; V60 <3%（optimal）');
+  assert.strictEqual(RefData.oarLine(g[0]), 'Rectum: V40 <50%; V24 <80%; V60 <3%');
+  assert.strictEqual(RefData.oarLine(g[1]), 'Bladder: V40 <50%');
+  // 限制欄內含 optimal、有可接受偏差、建議值
+  const g2 = RefData.groupRows([
+    { oar: 'Bladder', metric: 'V37', limit: '<10 cc（optimal <5 cc）', variation: '10–20 cc minor', note: '' },
+    { oar: 'Bladder', metric: 'V60', limit: '≤5%', variation: '<15%', note: '' },
+    { oar: 'Penile bulb', metric: 'Mean', limit: '≤40 Gy', variation: '', note: '建議值，不可犧牲靶區覆蓋' },
+  ]);
+  assert.strictEqual(RefData.oarLine(g2[0]), 'Bladder: V37 <5 cc; V60 ≤5%');
+  assert.strictEqual(RefData.oarLine(g2[1]), 'Penile bulb: Mean ≤40 Gy（建議值，不可犧牲靶區覆蓋）');
   assert.strictEqual(RefData.oarLine(g[2]), 'Lung: V20 ≤30%');
 });
 

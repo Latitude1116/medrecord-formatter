@@ -346,6 +346,8 @@ app.whenReady().then(async () => {
     await js(`document.querySelector('#btnPresent').click()`);
     await wait(400);
     check('展示名單顯示整理頁改過的 Plan', /42\.56Gy in 16fx/.test(await js(`document.querySelectorAll('.pv-row.top .pv-text')[1].textContent`)));
+    const red = await js(`[...document.querySelectorAll('.pv-row.top .pv-text')[1].querySelectorAll('.pv-red')].map((n) => n.textContent).join('|')`);
+    check('展示模式改過的字以紅字標示（只紅改掉的字詞）', /42\.56Gy/.test(red) && /16fx/.test(red) && !/whole breast/.test(red), red);
     await shot('03-present-after-edits');
     await js(`document.querySelector('#pvClose').click()`);
     await wait(300);
@@ -373,6 +375,7 @@ app.whenReady().then(async () => {
     const h3 = await js(`({ hidden: document.querySelector('#pvSave').hidden, list: MedRoster.list().filter((e) => e.dirty).length })`);
     check('合併另存：同一檔寫入 Excel 的修改並接上新病人，之後不再算未匯出', !!zhao && /25Gy in 5fx/.test(zhao.plan || '') && !!wang && /42\.56Gy/.test(wang.plan || wang.summary || '') && h3.hidden && h3.list === 0,
       { n: saved.patients.length, zhao: !!zhao, wangPlan: wang && wang.plan, h3 });
+    check('另存的 Excel 裡改過的字是紅字（讀回來仍是紅字）', !!wang && !!wang.marked && /\uE000[^\uE001]*42\.56Gy/.test(wang.marked.plan || ''), wang && wang.marked);
     await js(`document.querySelector('#pvClose').click()`);
     await wait(300);
 

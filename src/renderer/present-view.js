@@ -177,6 +177,30 @@
 
   // ------------------------------------------------------------------ 畫面
   const dash = (s) => (String(s || '').trim() ? s : '—');
+  /** 顯示用：展示模式改過的字（p.marked）標紅；p 本身的欄位是純文字 */
+  const shown = (x) => (x.p.marked && Object.keys(x.p.marked).length ? Present.view({ ...x.p, ...x.p.marked }) : x.v);
+  /** 把畫面上的紅字標記換成紅色 span；title 等屬性裡的標記去掉 */
+  function paintRed(root) {
+    if (!root) return;
+    for (const n of root.querySelectorAll('[title]')) if (/[\uE000\uE001]/.test(n.title)) n.title = Present.plainOf(n.title);
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const hits = [];
+    for (let t = walk.nextNode(); t; t = walk.nextNode()) if (/[\uE000\uE001]/.test(t.nodeValue)) hits.push(t);
+    for (const t of hits) {
+      const frag = document.createDocumentFragment();
+      for (const seg of Present.redSegments(t.nodeValue)) frag.append(seg.red ? el('span', { class: 'pv-red', title: '展示模式修改過', text: seg.text }) : document.createTextNode(seg.text));
+      t.replaceWith(frag);
+    }
+  }
+  /** 改過的欄位：新增或改掉的字標紅（原本的紅字保留） */
+  function markChanges(x, values) {
+    for (const [k, val] of Object.entries(values)) {
+      const old = (x.p.marked && x.p.marked[k]) || x.p[k] || '';
+      const m = Present.markDiff(old, val);
+      if (m) (x.p.marked = x.p.marked || {})[k] = m;
+      else if (x.p.marked) delete x.p.marked[k];
+    }
+  }
 
   function box(key, label, text, cls) {
     const [max, min] = SIZES[key];
@@ -196,7 +220,7 @@
       renderSaveState();
       return;
     }
-    const v = order[at].v;
+    const v = shown(order[at]);
     if (editing) return renderEdit();
     if (!TABS.some(([k]) => k === tab)) tab = 'summary';
     const head = el('header', { class: 'pv-head' },
@@ -241,6 +265,7 @@
         el('button', { type: 'button', class: 'btn btn-sm', text: '到整理頁整理', onclick: toEditor }))
       : null;
     card.replaceChildren(head, ...(notice ? [notice] : []), tabs, body, foot);
+    paintRed(card);
     renderPop();
     fitAll();
     renderItems();
@@ -332,7 +357,7 @@
   function renderPop() {
     const old = present.querySelector('.pv-pop');
     if (old) old.remove();
-    const items = order.length ? order[at].v.exams : [];
+    const items = order.length ? shown(order[at]).exams : [];
     if (popAt < 0 || !items[popAt] || editing) { popAt = -1; return; }
     const [max, min] = SIZES.pop;
     const step = (d) => { popAt = (popAt + d + items.length) % items.length; renderPop(); };
@@ -345,6 +370,7 @@
           items.length > 1 ? el('button', { type: 'button', class: 'btn', text: '下一份 ›', onclick: () => step(1) }) : null,
           el('button', { type: 'button', class: 'btn pv-pop-close', text: '關閉 ✕', 'aria-label': '關閉（Esc）', onclick: closePop })),
         el('div', { class: 'pv-pop-text fit', 'data-max': max, 'data-min': min, text: items[popAt] })));
+    paintRed(pop);
     present.append(pop);
     for (const n of pop.querySelectorAll('.fit')) fit(n);
     pop.querySelector('.pv-pop-close').focus();
@@ -450,11 +476,12 @@
       toast('已修改整理中名單（尚未匯出）');
       return;
     }
+    markChanges(x, values);
     Object.assign(x.p, values);
     x.p.palliative = !!x.p.below || /^p/i.test(x.p.intent || '');
     x.v = Present.view(x.p);
     edited.set(x.p.row, { ...(edited.get(x.p.row) || {}), ...values });
-    toast('已修改（尚未存檔）：按右上「另存 Excel…」');
+    toast('已修改（尚未存檔；改過的字以紅字標示）：按右上「另存 Excel…」');
   }
 
   /** 帶回整理頁修改；更新回來時只記下有變的欄位 */
@@ -488,6 +515,7 @@
     }
     const n = Object.keys(values).length;
     if (n) {
+      markChanges(x, values);
       Object.assign(x.p, values);
       x.p.palliative = !!x.p.below || /^p/i.test(x.p.intent || '');
       x.v = Present.view(x.p);
@@ -552,7 +580,8 @@
     try {
       const all = new Map(edited);
       for (const x of c.replace) all.set(x.fileRow, { ...(all.get(x.fileRow) || {}), ...x.values });
-      const edits = [...all].map(([row, values]) => ({ row, values }));
+      const markOf = (row) => { const it = fileItems.find((y) => y.p.row === row); return it && it.p.marked; };
+      const edits = [...all].map(([row, values]) => ({ row, values, marked: markOf(row) }));
       let buffer = bytes;
       if (edits.length) buffer = (await Xlsx.updatePatients(buffer, edits, Xlsx.streamCodec)).buffer;
       if (c.add.length) buffer = (await Xlsx.addPatients(buffer, c.add.map((x) => x.row), Xlsx.streamCodec, false)).buffer;

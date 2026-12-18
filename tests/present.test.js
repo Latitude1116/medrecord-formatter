@@ -182,3 +182,33 @@ test('展示：PE 只取 ECOG；view 帶完整 Summary 供 RT initial note 分�
   assert.match(v.summary, /^Initial presentation:/);
   assert.strictEqual(v.exams.length, 1);
 });
+
+test('修改處標紅：只紅新增或改掉的字詞，原本的紅字保留，標記不跨行', () => {
+  const R = (s) => s.replace(//g, '[').replace(//g, ']');
+  const m1 = Present.markDiff('Dx: prostate ca\n60Gy in 20fx to prostate', 'Dx: prostate ca\n66Gy in 22fx to prostate + SV');
+  assert.strictEqual(R(m1), 'Dx: prostate ca\n[66Gy] in [22fx] to prostate [+ SV]');
+  assert.strictEqual(R(Present.markDiff(m1, 'Dx: prostate adenocarcinoma\n66Gy in 22fx to prostate + SV')), 'Dx: prostate [adenocarcinoma]\n[66Gy] in [22fx] to prostate [+ SV]');
+  assert.strictEqual(Present.markDiff('same text', 'same text'), '');
+  assert.strictEqual(R(Present.markDiff('a', 'a\nnew line\nmore')), 'a\n[new line]\n[more]');
+  assert.strictEqual(Present.plainOf(m1), 'Dx: prostate ca\n66Gy in 22fx to prostate + SV');
+});
+
+test('展示模式另存：改過的字存成紅字（沿用儲存格字型），再讀回來仍是紅字', async () => {
+  const a = await Xlsx.addPatients(null, [p()]);
+  const t = (await Xlsx.readPatients(a.buffer)).patients[0];
+  assert.strictEqual(t.marked, undefined);
+  const vals = Present.applyEdits(t, { plan: '26Gy in 5fx to whole breast' });
+  const marked = { plan: Present.markDiff(t.plan, vals.plan) };
+  const { buffer } = await Xlsx.updatePatients(a.buffer, [{ row: t.row, values: vals, marked }]);
+  const b = await Xlsx.open(buffer);
+  const cell = b.rows.get(t.row).cells.get(b.cols.plan).body;
+  assert.match(cell, /<r><rPr>[^]*?<color rgb="FFFF0000"\/>[^]*?<\/rPr><t xml:space="preserve">26Gy<\/t><\/r>/);
+  assert.match(cell, /<rFont val="[^"]+"\/>/, '紅字 run 沿用儲存格字型');
+  const u = (await Xlsx.readPatients(buffer)).patients[0];
+  assert.strictEqual(u.plan, vals.plan); // 純文字欄位不受影響
+  assert.strictEqual(Present.plainOf(u.marked.plan), vals.plan);
+  assert.ok(u.marked.plan.includes(''));
+  // 標記和值對不上（例如另一處改了值）就存純文字，不會存錯
+  const r2 = await Xlsx.updatePatients(a.buffer, [{ row: t.row, values: { plan: 'other' }, marked }]);
+  assert.strictEqual((await Xlsx.readPatients(r2.buffer)).patients[0].marked, undefined);
+});

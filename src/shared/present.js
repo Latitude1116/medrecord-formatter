@@ -225,8 +225,83 @@
     return out;
   }
 
+  // ---------------------------------------------------------------- 修改處標紅（展示模式改過的字）
+  // 紅字以私用區字元包起來：RED_ON … RED_OFF；只存在 p.marked（顯示與寫 Excel 用），p 的欄位本身永遠是純文字
+  const RED_ON = '';
+  const RED_OFF = '';
+  const plainOf = (s) => String(s || '').replace(/[]/g, '');
+  /** 有標記的文字 → [{ text, red }] */
+  function redSegments(marked) {
+    const out = [];
+    let red = false;
+    for (const part of String(marked || '').split(/([])/)) {
+      if (part === RED_ON) red = true;
+      else if (part === RED_OFF) red = false;
+      else if (part) out.push({ text: part, red });
+    }
+    return out;
+  }
+  /** 每個字是否紅字 → 有標記的文字（標記不跨行，段落標題的偵測不受影響）；沒有紅字回傳 '' */
+  function toMarked(chars, flags) {
+    let out = '';
+    let red = false;
+    let any = false;
+    for (let i = 0; i < chars.length; i++) {
+      const want = flags[i] && chars[i] !== '\n';
+      if (want !== red) { out += want ? RED_ON : RED_OFF; red = want; }
+      if (want) any = true;
+      out += chars[i];
+    }
+    if (red) out += RED_OFF;
+    return any ? out : '';
+  }
+  const TOKEN = /[A-Za-z0-9]+(?:[.\/+~-][A-Za-z0-9]+)*|\s+|[^\sA-Za-z0-9]/g;
+  /**
+   * 修改前（可能已有紅字）→ 修改後：新增或改掉的字標紅，原本的紅字留著；刪掉的字不留。
+   * 以字詞比對（LCS），例如 60Gy→66Gy 只紅「66Gy」。回傳有標記的文字；沒有紅字回傳 ''。
+   */
+  function markDiff(oldMarked, next) {
+    const oldSegs = redSegments(oldMarked);
+    const oldText = oldSegs.map((x) => x.text).join('');
+    const oldFlags = oldSegs.flatMap((x) => Array.from(x.text, () => x.red));
+    const a = oldText.match(TOKEN) || [];
+    const b = String(next || '').match(TOKEN) || [];
+    // 頭尾相同的部分先略過，比對量小很多
+    let pre = 0;
+    while (pre < a.length && pre < b.length && a[pre] === b[pre]) pre++;
+    let suf = 0;
+    while (suf < a.length - pre && suf < b.length - pre && a[a.length - 1 - suf] === b[b.length - 1 - suf]) suf++;
+    const A = a.slice(pre, a.length - suf), B = b.slice(pre, b.length - suf);
+    const n = A.length, m = B.length;
+    const dp = new Uint32Array((n + 1) * (m + 1));
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) {
+      dp[i * (m + 1) + j] = A[i] === B[j] ? dp[(i + 1) * (m + 1) + j + 1] + 1 : Math.max(dp[(i + 1) * (m + 1) + j], dp[i * (m + 1) + j + 1]);
+    }
+    // 新文字每個 token 對到舊文字的哪個 token（-1 = 新增）
+    const from = new Array(b.length).fill(-1);
+    for (let k = 0; k < pre; k++) from[k] = k;
+    for (let k = 0; k < suf; k++) from[b.length - 1 - k] = a.length - 1 - k;
+    for (let i = 0, j = 0; i < n && j < m;) {
+      if (A[i] === B[j]) { from[pre + j] = pre + i; i++; j++; } else if (dp[(i + 1) * (m + 1) + j] >= dp[i * (m + 1) + j + 1]) i++; else j++;
+    }
+    const start = [];
+    for (let k = 0, pos = 0; k < a.length; k++) { start.push(pos); pos += a[k].length; }
+    const chars = [];
+    const flags = [];
+    b.forEach((tok, k) => {
+      const o = from[k];
+      for (let c = 0; c < tok.length; c++) {
+        chars.push(tok[c]);
+        flags.push(o >= 0 ? oldFlags[start[o] + c] : /^\s+$/.test(tok) ? null : true);
+      }
+    });
+    // 新增的空白：前後都是紅字才紅（「+ SV」連成一段）
+    for (let i = 0; i < flags.length; i++) if (flags[i] === null) { let j = i; while (j < flags.length && flags[j] === null) j++; const v = i > 0 && flags[i - 1] === true && flags[j] === true; for (; i < j; i++) flags[i] = v; i--; }
+    return toMarked(chars, flags);
+  }
+
   /** 名單抽屜裡顯示的一行簡短診斷 */
   const shortDx = (dx) => String(dx || '').split('\n').map((x) => x.trim()).find(Boolean) || '';
 
-  return { maskName, parseSummary, historyExtras, ecogOf, examItems, sortByDate, replaceSection, applyEdits, view, shortDx };
+  return { maskName, parseSummary, historyExtras, ecogOf, examItems, sortByDate, replaceSection, applyEdits, view, shortDx, markDiff, redSegments, plainOf, RED_ON, RED_OFF };
 });

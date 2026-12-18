@@ -562,3 +562,7 @@ body.presenting .toast { bottom: auto; top: 64px; } /* 不蓋住底部的「上�
 .infer-detail td:nth-child(-n+4) { white-space: nowrap; }
 .infer-detail tr.guess td:nth-child(3) { color: var(--warn, #b7791f); }
 .infer-warn { margin: 6px 0 0; padding-left: 18px; color: var(--warn, #b7791f); font-size: 12px; }
+
+/* 展示模式改過的字（另存 Excel 時也存成紅字） */
+.pv-red { color: #d1242f; }
+[data-theme="dark"] .pv-red { color: #ff6b6b; }

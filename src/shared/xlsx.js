@@ -105,6 +105,34 @@
   const attr = (tag, n) => { const m = new RegExp('(?:^|\\s)' + n + '="([^"]*)"').exec(tag); return m ? unesc(m[1]) : ''; };
   const textOf = (xml) => [...xml.replace(/<rPh\b[\s\S]*?<\/rPh>/g, '').matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((m) => unesc(m[1])).join('');
 
+  // 紅字：與 present.js 的 RED_ON／RED_OFF 相同
+  const RED_ON = '\uE000';
+  const RED_OFF = '\uE001';
+  const isRed = (rPr) => /<color\s[^>]*rgb="(?:FF)?FF0000"/i.test(rPr || '');
+  function markedOf(xml) {
+    const runs = [...String(xml || '').replace(/<rPh\b[\s\S]*?<\/rPh>/g, '').matchAll(/<r>([\s\S]*?)<\/r>/g)];
+    if (!runs.some((r) => isRed((/<rPr>([\s\S]*?)<\/rPr>/.exec(r[1]) || [])[1]))) return '';
+    return runs.map((r) => {
+      const t = textOf(r[1]);
+      return isRed((/<rPr>([\s\S]*?)<\/rPr>/.exec(r[1]) || [])[1]) ? t.split('\n').map((x) => (x ? RED_ON + x + RED_OFF : x)).join('\n') : t;
+    }).join('').trim();
+  }
+  /** 儲存格格式（s）的字型 → rich text run 的 rPr 內容；red = 改成紅色 */
+  function runProps(b, s, red) {
+    if (!b.fontCache) {
+      const st = b.files.has('xl/styles.xml') ? dec(b.files.get('xl/styles.xml')) : '';
+      const xfs = [...((/<cellXfs[^>]*>([\s\S]*?)<\/cellXfs>/.exec(st) || [])[1] || '').matchAll(/<xf\b([^>]*?)(?:\/>|>[\s\S]*?<\/xf>)/g)].map((m) => +attr(m[1], 'fontId') || 0);
+      const fonts = [...((/<fonts[^>]*>([\s\S]*?)<\/fonts>/.exec(st) || [])[1] || '').matchAll(/<font\b[^>]*?(?:\/>|>([\s\S]*?)<\/font>)/g)].map((m) => m[1] || '');
+      b.fontCache = { xfs, fonts };
+    }
+    const f = b.fontCache.fonts[b.fontCache.xfs[+s || 0] || 0] || '';
+    const tags = {};
+    for (const m of f.matchAll(/<(\w+)\b[^>]*\/>/g)) tags[m[1]] = m[0];
+    if (tags.name) tags.rFont = tags.name.replace('<name', '<rFont');
+    if (red) tags.color = '<color rgb="FFFF0000"/>';
+    return ['rFont', 'charset', 'family', 'b', 'i', 'strike', 'outline', 'shadow', 'condense', 'extend', 'color', 'sz', 'u', 'vertAlign', 'scheme'].map((k) => tags[k] || '').join('');
+  }
+
   /** 同一欄往下填的「共用公式」展開成一般公式，之後才能移動列；其他形式保留（addPatients 會改為接在最後） */
   function unshare(rows) {
     const cells = [...rows.values()].flatMap((r) => [...r.cells].map(([col, c]) => ({ n: r.n, col, c })));
@@ -127,7 +155,16 @@
     const get = (n) => (files.has(n) ? dec(files.get(n)) : '');
     const wb = get('xl/workbook.xml');
     const rels = get('xl/_rels/workbook.xml.rels');
-    const shared = [...get('xl/sharedStrings.xml').matchAll(/<si(?:\s[^>]*)?>([\s\S]*?)<\/si>|<si\s*\/>/g)].map((m) => textOf(m[1] || ''));
+    const sharedXml = [...get('xl/sharedStrings.xml').matchAll(/<si(?:\s[^>]*)?>([\s\S]*?)<\/si>|<si\s*\/>/g)].map((m) => m[1] || '');
+    const shared = sharedXml.map(textOf);
+    // 儲存格裡的紅字（rich text 的紅色 run）→ 有標記的文字；沒有紅字回傳 ''
+    const marked = (c) => {
+      if (!c) return '';
+      let xml = '';
+      if (attr(c.attrs, 't') === 'inlineStr') xml = c.body;
+      else if (attr(c.attrs, 't') === 's') { const v = /<v[^>]*>([\s\S]*?)<\/v>/.exec(c.body); xml = v ? sharedXml[+v[1]] || '' : ''; }
+      return markedOf(xml);
+    };
     const value = (c) => {
       if (!c) return '';
       if (attr(c.attrs, 't') === 'inlineStr') return textOf(c.body);
@@ -160,7 +197,7 @@
       if (lost.length) throw new Error('名單工作表缺少欄位：' + lost.map((k) => HEADERS[k]).join('、'));
       unshare(rows);
       const hasData = (r) => !!r && Object.values(cols).some((col) => value(r.cells.get(col)).trim());
-      return { files, file, xml, rows, cols, value, hasData, sheetName: attr(s[1], 'name'), wb, rels };
+      return { files, file, xml, rows, cols, value, marked, hasData, sheetName: attr(s[1], 'name'), wb, rels };
     }
     throw new Error('這不是「新治療病人名單」格式：第 2 列找不到「病歷號碼」「Summary」等標題');
   }
@@ -202,7 +239,7 @@
   }
 
   /** 把欄位 k 的值寫進這一列（沿用原儲存格格式；日期、純數字的病歷號／ICD9／年齡存成數字） */
-  function putCell(b, cells, n, k, v) {
+  function putCell(b, cells, n, k, v, marked) {
     v = String(v == null ? '' : v).trim();
     const col = b.cols[k];
     if (!col) return;
@@ -212,7 +249,17 @@
     if (v.length > 32767) throw new Error('「' + HEADERS[k] + '」超過 Excel 單格上限（32767 字）');
     if (!v) cells.set(col, { attrs: base, body: '' });
     else if (num != null) cells.set(col, { attrs: base, body: '<v>' + num + '</v>' });
-    else cells.set(col, { attrs: base + ' t="inlineStr"', body: '<is><t xml:space="preserve">' + esc(v) + '</t></is>' });
+    else if (marked && marked.includes(RED_ON) && marked.replace(/[\uE000\uE001]/g, '').trim() === v) {
+      // 展示模式改過的字存成紅色（rich text），其他字沿用儲存格字型
+      const runs = [];
+      let red = false;
+      for (const part of marked.trim().split(/([\uE000\uE001])/)) {
+        if (part === RED_ON) red = true;
+        else if (part === RED_OFF) red = false;
+        else if (part) runs.push('<r><rPr>' + runProps(b, s, red) + '</rPr><t xml:space="preserve">' + esc(part) + '</t></r>');
+      }
+      cells.set(col, { attrs: base + ' t="inlineStr"', body: '<is>' + runs.join('') + '</is>' });
+    } else cells.set(col, { attrs: base + ' t="inlineStr"', body: '<is><t xml:space="preserve">' + esc(v) + '</t></is>' });
   }
 
   /** 寫回工作表並讓 Excel 開啟時重算公式（舊的計算順序檔刪除後 Excel 會自動重建） */
@@ -233,7 +280,7 @@
    */
   async function updatePatients(bytes, edits, codec) {
     const b = await open(bytes, codec);
-    for (const { row, values } of edits) {
+    for (const { row, values, marked } of edits) {
       const r = b.rows.get(row);
       if (!r || !b.hasData(r)) throw new Error('名單第 ' + row + ' 列找不到病人資料，檔案可能已被改過');
       for (const [k, v] of Object.entries(values)) {
@@ -242,7 +289,7 @@
           if (!OPTIONAL.includes(k) || !String(v || '').trim()) continue;
           addMissingColumns(b);
         }
-        putCell(b, r.cells, r.n, k, v);
+        putCell(b, r.cells, r.n, k, v, marked && marked[k]);
       }
     }
     const body = [...b.rows.values()].sort((x, y) => x.n - y.n).map((r) => render(r, r.n)).join('');
@@ -296,6 +343,8 @@
       }
       const p = { row: n };
       for (const k of Object.keys(HEADERS)) p[k] = b.cols[k] ? b.value(r.cells.get(b.cols[k])).trim() : '';
+      // 之前存過的紅字（展示模式改過的地方）
+      for (const k of Object.keys(HEADERS)) { const m = b.cols[k] && b.marked(r.cells.get(b.cols[k])); if (m) (p.marked = p.marked || {})[k] = m; }
       p.date = isoDate(p.date);
       p.below = below; // 在 Palliation 分隔列下方
       p.palliative = below || /^p/i.test(p.intent);

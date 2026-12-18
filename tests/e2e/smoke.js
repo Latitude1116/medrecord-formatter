@@ -29,6 +29,12 @@ dialog.showMessageBox = async () => ({ response: 0 });
 const SAVED = path.join(UD, 'saved.xlsx');
 dialog.showSaveDialog = async () => ({ canceled: false, filePath: SAVED }); // 存檔視窗：存到測試用資料夾
 require(path.join(ROOT, 'src/main/main.js'));
+// 外部連結：不真的開瀏覽器，只記下網址
+const opened = [];
+require('electron').shell.openExternal = async (u) => { opened.push(u); };
+// 剪貼簿：不動使用者真正的剪貼簿，只記下最後一次複製的文字
+let lastCopied = null;
+require('electron').clipboard.writeText = (t) => { lastCopied = String(t); };
 const Xlsx = require(path.join(ROOT, 'src/main/xlsx.js'));
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -303,6 +309,49 @@ app.whenReady().then(async () => {
     await js(`document.querySelector('#inputTabs button').click()`);
     await wait(300);
     check('回到病歷分頁恢復輸出區', (await js(`getComputedStyle(document.querySelector('.output-panel')).display`)) !== 'none' && (await js(`document.querySelector('#eduView').hidden`)));
+
+    console.log('OAR／Toxicity／MO 參考分頁');
+    const refTab = (t) => js(`[...document.querySelectorAll('#inputTabs button')].find((b) => b.textContent.trim() === '${t}').click()`);
+    const refScroll = `document.scrollingElement.scrollHeight - innerHeight`;
+    await js(`__t.setText('textarea[data-id=dx]', 'prostate adenocarcinoma, cT2cN0M0')`);
+    await wait(200);
+    await refTab('OAR');
+    await wait(400);
+    const ref1 = await js(`({ shown: !document.querySelector('#refView').hidden, out: getComputedStyle(document.querySelector('.output-panel')).display,
+      active: (document.querySelector('.ref-common .btn.active') || {}).textContent, hint: document.querySelector('.ref-hint').textContent,
+      chips: [...document.querySelectorAll('.ref-chip')].map((c) => c.textContent), rows: document.querySelectorAll('.ref-main tbody tr').length, scroll: ${refScroll} })`);
+    check('OAR 分頁：全寬、依 Dx 帶入攝護腺癌、regimen 分開列（含 QUANTEC）、頁面本身不捲動', ref1.shown && ref1.out === 'none' && ref1.active === '攝護腺癌' && /Dx/.test(ref1.hint) && ref1.chips.length === 7 && /QUANTEC/.test(ref1.chips[6]) && ref1.rows > 5 && ref1.scroll <= 0, ref1);
+    await js(`[...document.querySelectorAll('.ref-chip')].find((c) => /CHHiP/.test(c.textContent)).click()`);
+    await wait(300);
+    await js(`document.querySelector('.ref-main tbody tr:nth-child(3) button').click()`);
+    await wait(300);
+    const refCopied = lastCopied;
+    check('一鍵複製一列 OAR（含試驗與分次）', refCopied === 'Rectum V40.8（68%） <60%［CHHiP 60 Gy/20 fx］', refCopied);
+    await js(`__t.setText('.bed-field input[data-k=total]', '60'); __t.setText('.bed-field input[data-k=fx]', '20')`);
+    await wait(300);
+    const refBed = await js(`({ ph: document.querySelector('.bed-field input[data-k=perFx]').placeholder,
+      row: [...document.querySelector('.bed-table tr.hl').children].map((c) => c.textContent), n: document.querySelectorAll('.bed-table tbody tr').length })`);
+    check('BED 計算器：60 Gy/20 fx → 3 Gy/fx；攝護腺 α/β 1.5 → BED 180.0、EQD2 77.1', refBed.ph === '3.0' && refBed.row[1] === '1.5' && refBed.row[2] === '180.0' && refBed.row[3] === '77.1' && refBed.n >= 9, refBed);
+    opened.length = 0;
+    await js(`document.querySelector('.ref-src .ref-link').click()`);
+    await wait(400);
+    check('來源連結用系統瀏覽器開（https）', opened.length === 1 && /^https:\/\//.test(opened[0]), opened);
+    await shot('08-ref-oar');
+    await refTab('Toxicity');
+    await wait(400);
+    const ref2 = await js(`({ cards: document.querySelectorAll('.ref-card').length, tw: document.querySelectorAll('.ref-card .ref-link[title*="gov.taipei"]').length, text: document.querySelector('#refView').innerText })`);
+    check('Toxicity 分頁：攝護腺 6 項，有 CTCAE／RTOG 分級、處理、藥物與台灣衛教單張', ref2.cards === 6 && ref2.tw >= 2 && /CTCAE v6\.0/.test(ref2.text) && /RTOG/.test(ref2.text) && /Tamsulosin/.test(ref2.text), { cards: ref2.cards, tw: ref2.tw });
+    await shot('08-ref-tox');
+    await refTab('MO');
+    await wait(400);
+    await js(`[...document.querySelectorAll('.ref-common .btn')].find((b) => b.textContent === '乳癌').click()`);
+    await wait(300);
+    const ref3 = await js(`({ rows: document.querySelectorAll('.ref-mo tbody tr').length, active: document.querySelector('.ref-common .btn.active').textContent, hint: document.querySelector('.ref-hint').textContent, scroll: ${refScroll} })`);
+    check('MO 分頁：手動改選乳癌（不再標依 Dx），列出 6 種藥物', ref3.rows === 6 && ref3.active === '乳癌' && !ref3.hint && ref3.scroll <= 0, ref3);
+    await shot('08-ref-mo');
+    await js(`document.querySelector('#inputTabs button').click()`);
+    await wait(300);
+    check('回到病歷分頁時參考分頁隱藏', await js(`document.querySelector('#refView').hidden && getComputedStyle(document.querySelector('.output-panel')).display !== 'none'`));
 
     console.log('匯入名單的未整理病人');
     const buf2 = (await Xlsx.addPatients(null, [FAKE[0], { ...FAKE[1], mrn: '1003', summary: '', dx: '', plan: '' }])).buffer;

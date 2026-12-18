@@ -1,0 +1,84 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const RefData = require('../src/shared/refdata');
+
+test('BED／EQD2：60 Gy/20 fx 攝護腺 α/β 1.8', () => {
+  const d = RefData.solveDose({ total: 60, fx: 20 });
+  assert.deepStrictEqual(d, { total: 60, perFx: 3, fx: 20 });
+  assert.ok(Math.abs(RefData.bed(60, 3, 1.8) - 160) < 1e-9);
+  assert.ok(Math.abs(RefData.eqd2(60, 3, 1.8) - 160 / (1 + 2 / 1.8)) < 1e-9);
+  // EQD2 在 2 Gy/fx 時等於總劑量
+  assert.ok(Math.abs(RefData.eqd2(70, 2, 10) - 70) < 1e-9);
+});
+
+test('solveDose：任兩個求第三個，不足回 null', () => {
+  assert.deepStrictEqual(RefData.solveDose({ perFx: 5, fx: 5 }), { total: 25, perFx: 5, fx: 5 });
+  assert.deepStrictEqual(RefData.solveDose({ total: 45, perFx: 1.8 }), { total: 45, perFx: 1.8, fx: 25 });
+  assert.strictEqual(RefData.solveDose({ total: 45 }), null);
+  assert.strictEqual(RefData.solveDose({ total: -1, fx: 5 }), null);
+});
+
+test('Dx 自動帶入癌別', () => {
+  const t = (dx, id) => assert.strictEqual(RefData.cancerFromDx(dx), id, dx);
+  t('nasopharyngeal carcinoma, cT2N1M0', 'hn');
+  t('oral cavity squamous cell carcinoma', 'hn');
+  t('small cell lung cancer, limited stage', 'sclc');
+  t('lung adenocarcinoma, cT2aN2M0', 'nsclc');
+  t('left breast invasive ductal carcinoma', 'breast');
+  t('prostate adenocarcinoma, cT2cN0M0', 'prostate');
+  t('cervical squamous cell carcinoma', 'cervix');
+  t('endometrial endometrioid adenocarcinoma', 'endometrium');
+  t('rectal adenocarcinoma, cT3N1M0', 'rectal');
+  t('glioblastoma', '');
+  t('', '');
+});
+
+test('每一筆資料的來源都存在、連結都是 https', () => {
+  const ids = new Set(Object.keys(RefData.SRC));
+  for (const s of Object.values(RefData.SRC)) assert.match(s.url, /^https:\/\//, s.name);
+  const all = Object.values(RefData.OAR).flat().concat([RefData.QUANTEC]);
+  for (const r of all) {
+    assert.ok(ids.has(r.src), r.id);
+    for (const row of r.rows) assert.ok(row.oar && row.metric && row.limit, r.id + ' ' + row.oar);
+  }
+  for (const list of Object.values(RefData.MO)) for (const m of list) assert.ok(ids.has(m.src), m.drug);
+  for (const t of Object.values(RefData.TOX)) {
+    assert.ok(RefData.CTC[t.ctc], t.name);
+    for (const k of t.rtog) assert.ok(RefData.RTOG[k], k);
+    for (const [, s] of t.mgmt) assert.ok(ids.has(s), t.name + ' ' + s);
+    for (const d of t.drugs) { assert.ok(ids.has(d.src), d.name); if (d.tw) assert.match(d.tw, /^https:\/\//); }
+  }
+  for (const v of Object.values(RefData.TUMOR_AB)) if (v.src) assert.ok(ids.has(v.src));
+  for (const v of RefData.OAR_AB) assert.ok(ids.has(v.src));
+  for (const c of RefData.CANCERS) {
+    assert.ok(c.id in RefData.OAR && c.id in RefData.MO && c.id in RefData.TOX_BY_CANCER && c.id in RefData.TUMOR_AB, c.id);
+    for (const id of RefData.TOX_BY_CANCER[c.id]) assert.ok(RefData.TOX[id], id);
+  }
+  // CTCAE 每項 5 級、RTOG 4 級
+  for (const c of Object.values(RefData.CTC)) assert.strictEqual(c.g.length, 5, c.term);
+  for (const r of Object.values(RefData.RTOG)) assert.strictEqual(r.g.length, 4, r.organ);
+});
+
+test('regimen 不混用：同一張表的 id 不重複，標籤都寫明分次', () => {
+  for (const [cancer, list] of Object.entries(RefData.OAR)) {
+    const ids = list.map((r) => r.id);
+    assert.strictEqual(new Set(ids).size, ids.length, cancer);
+    for (const r of list) assert.match(r.label, /fx|EQD2/, r.id);
+  }
+});
+
+test('JSON 覆蓋：只換有給的癌別；格式錯丟錯', () => {
+  const d = RefData.load(JSON.stringify({ OAR: { rectal: [{ id: 'x', label: '25 Gy/5 fx', src: 'quantec', rows: [] }] } }));
+  assert.strictEqual(d.OAR.rectal[0].id, 'x');
+  assert.strictEqual(d.OAR.prostate, RefData.OAR.prostate);
+  assert.deepStrictEqual(Object.keys(RefData.load('  ').OAR), Object.keys(RefData.OAR));
+  assert.throws(() => RefData.load('[1]'));
+  assert.throws(() => RefData.load('{"OAR": []}'));
+  assert.throws(() => RefData.load('{bad'));
+});
+
+test('複製一列 OAR 的文字', () => {
+  const row = { oar: 'Rectum', metric: 'V40', limit: '<60%', variation: 'optimal <50%' };
+  assert.strictEqual(RefData.oarLine(row, { short: '62 Gy/20 fx' }, { name: 'PACE' }), 'Rectum V40 <60%（可接受 optimal <50%）［PACE 62 Gy/20 fx］');
+});

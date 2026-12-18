@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('medApi', {
   exportExcel: (req) => call('xlsx:export', req),
   saveXlsx: (defaultName, bytes) => call('xlsx:saveEdited', { defaultName, bytes }),
   openNccn: (url) => call('nccn:open', url),
+  openLink: (url) => call('link:open', url),
   llmDetect: (req) => ipcRenderer.invoke('llm:detect', req),
   llmStatus: (req) => call('llm:status', req),
   llmPlan: (req) => call('llm:plan', req),

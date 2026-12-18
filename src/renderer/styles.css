@@ -566,3 +566,44 @@ body.presenting .toast { bottom: auto; top: 64px; } /* 不蓋住底部的「上�
 /* 展示模式改過的字（另存 Excel 時也存成紅字） */
 .pv-red { color: #d1242f; }
 [data-theme="dark"] .pv-red { color: #ff6b6b; }
+
+/* ---- OAR／Toxicity／MO 參考分頁（ref-view.js） ---- */
+.ref { display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+.ref[hidden] { display: none; }
+.ref-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; position: sticky; top: 0; z-index: 2;
+  padding: 6px 0; background: var(--bg, var(--panel)); }
+.ref-common { display: flex; flex-wrap: wrap; gap: 6px; }
+.ref-common .btn { font-size: 14px; padding: 4px 12px; }
+.ref-common .btn.active, .ref-chip.active { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.ref-pick { display: inline-flex; align-items: center; gap: 4px; }
+.ref-hint { color: var(--muted); font-size: 13px; }
+.ref-oar { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
+.ref-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ref-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ref-chip { border: 1px solid var(--border); background: var(--panel); color: var(--text); border-radius: 14px; padding: 4px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.ref-chip:hover { border-color: var(--accent); }
+.ref-src { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.ref-link { border: none; background: none; padding: 0 2px; color: var(--accent); cursor: pointer; font: inherit; font-size: 13px; text-decoration: underline; }
+.ref-table { width: 100%; border-collapse: collapse; background: var(--panel); }
+.ref-table th, .ref-table td { border: 1px solid var(--border); padding: 4px 8px; text-align: left; vertical-align: top; }
+.ref-table thead th { background: color-mix(in srgb, var(--accent) 8%, var(--panel)); font-weight: 600; }
+.ref-table td.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ref-table tr.hl td { background: color-mix(in srgb, var(--accent) 10%, var(--panel)); font-weight: 600; }
+.ref-table.grade td, .ref-table.grade th { font-size: 13px; }
+.ref-table.grade tbody th { width: 140px; font-weight: 600; }
+.ref-note { color: var(--muted); font-size: 12.5px; }
+.ref-empty { color: var(--muted); }
+.ref-tag { display: inline-block; padding: 1px 8px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 12%, var(--panel)); font-size: 12.5px; }
+.ref-card { border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: var(--panel); display: flex; flex-direction: column; gap: 6px; }
+.ref-card > summary { cursor: pointer; font-size: 16px; }
+.ref-card h4 { margin: 8px 0 2px; }
+.ref-mgmt { margin: 0; padding-left: 20px; line-height: 1.6; }
+.bed { position: sticky; top: 48px; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--panel); display: flex; flex-direction: column; gap: 8px; }
+.bed h3 { margin: 0; font-size: 16px; }
+.bed-inputs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.bed-field { display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; position: relative; }
+.bed-field input { width: 100%; font-size: 15px; }
+.bed-field .unit { position: absolute; right: 8px; bottom: 7px; color: var(--muted); font-size: 12px; pointer-events: none; }
+.bed .ref-table td, .bed .ref-table th { padding: 3px 6px; font-size: 12.5px; }
+.ref p.note { color: var(--muted); font-size: 12.5px; margin: 0; }
+.ref p.warn { color: var(--warn); font-size: 13px; margin: 0; }

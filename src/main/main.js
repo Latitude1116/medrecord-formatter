@@ -167,6 +167,14 @@ app.whenReady().then(() => {
     await shell.openExternal(url);
   }));
 
+  // OAR／Toxicity／MO 分頁的實證來源連結：只開 https，用系統瀏覽器；網址來自參考資料，不帶病人資料
+  ipcMain.handle('link:open', result(async (win, url) => {
+    let u;
+    try { u = new URL(String(url || '')); } catch (e) { throw new Error('網址格式錯誤'); }
+    if (u.protocol !== 'https:' || u.username || u.password) throw new Error('只能開啟 https 網址');
+    await shell.openExternal(u.href);
+  }));
+
   ipcMain.handle('clipboard:write', (e, text) => {
     clipboard.writeText(String(text || ''));
     return true;

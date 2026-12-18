@@ -1,4 +1,4 @@
-/* global Deid, Defaults, RtCodes, Roster, ReportClip, ExamInfer, LocalLLM, NoteFormat, LlmSetup, Xlsx, Staging, StagingView, EduView, Edu */
+/* global Deid, Defaults, RtCodes, Roster, ReportClip, ExamInfer, LocalLLM, NoteFormat, LlmSetup, Xlsx, Staging, StagingView, EduView, Edu, RefData, RefView */
 (function () {
   'use strict';
 
@@ -79,6 +79,7 @@
         llmDetect: (req) => api.llmDetect(req),
         exportExcel: (req) => api.exportExcel(req),
         openNccn: (url) => api.openNccn(url),
+        openLink: (url) => api.openLink(url),
       }
     : {
         name: 'browser',
@@ -114,6 +115,10 @@
           return { saved: true, path: name + '（已下載）', grouped };
         },
         async openNccn(url) { window.open(url, '_blank', 'noopener,noreferrer'); },
+        async openLink(url) {
+          if (!/^https:\/\//i.test(url)) throw new Error('只能開啟 https 網址');
+          window.open(url, '_blank', 'noopener,noreferrer');
+        },
         async copyText(t) {
           try {
             await navigator.clipboard.writeText(t);
@@ -412,12 +417,14 @@
   const tabNames = () => [...new Set(config.template.sections.filter((s) => !s.attachTo && s.tab).map((s) => s.tab))];
 
   const EDU = '病解'; // 向病人說明放療流程的分頁（edu-view.js），永遠排在最後
-  const allTabs = () => ['', ...tabNames(), EDU];
+  // OAR／Toxicity／MO 參考分頁（ref-view.js），排在病解後面
+  const REF = { OAR: 'oar', Toxicity: 'tox', MO: 'mo' };
+  const allTabs = () => ['', ...tabNames(), EDU, ...Object.keys(REF)];
 
   function buildInputTabs() {
     const names = tabNames();
     const bar = $('#inputTabs');
-    if (inputTab !== EDU && !names.includes(inputTab)) inputTab = '';
+    if (inputTab !== EDU && !REF[inputTab] && !names.includes(inputTab)) inputTab = '';
     bar.hidden = false;
     bar.replaceChildren(...allTabs().map((t, i) => el('button', {
       type: 'button', class: 'tab' + (t === inputTab ? ' active' : ''), 'data-input-tab': t,
@@ -427,10 +434,13 @@
     for (const c of $('#sections').children) c.hidden = (c.dataset.tab || '') !== inputTab;
     // 病解：整個畫面給圖（隱藏輸出區與欄位標題），每次切過來依目前 Dx 重畫
     const edu = inputTab === EDU;
-    $('.layout').classList.toggle('edu-mode', edu);
+    const ref = REF[inputTab];
+    $('.layout').classList.toggle('edu-mode', edu || !!ref);
     $('#eduView').hidden = !edu;
-    $('.col-heads').hidden = edu;
+    $('#refView').hidden = !ref;
+    $('.col-heads').hidden = edu || !!ref;
     if (edu) EduView.render();
+    if (ref) RefView.render(ref);
     updateTabBadges();
   }
 
@@ -1634,6 +1644,10 @@
         el('textarea', { rows: '8', class: 'mono', spellcheck: 'false', value: draft.staging || Staging.DEFAULT_JSON, oninput: (e) => { draft.staging = e.target.value; } }),
         el('div', { class: 'row-actions' },
           el('button', { type: 'button', class: 'btn', text: '還原預設分期表', onclick: (e) => { if (confirm('以預設值取代目前的分期表？')) { draft.staging = ''; e.target.closest('div').previousElementSibling.value = Staging.DEFAULT_JSON; } } })),
+        el('h3', { text: 'OAR／Toxicity／MO 參考資料' }),
+        el('p', { class: 'note', text: '空白＝用內建資料（每筆附來源連結）。要修改時貼 JSON，例如 {"OAR": {"rectal": [ … ]}, "MO": { … }, "SRC": { … }}，只會覆蓋有給的癌別；格式同 src/shared/refdata.js。' }),
+        el('p', { class: 'warn', text: '⚠ 內建內容整理自 2026-12 的試驗 protocol 與指引，可能不是最新，請科內定期核對。' }),
+        el('textarea', { rows: '4', class: 'mono', spellcheck: 'false', value: draft.refdata || '', placeholder: '（空白＝內建）', oninput: (e) => { draft.refdata = e.target.value; } }),
         el('h3', { text: '適應症代碼表' }),
         el('p', { class: 'note', text: '初始內容取自科內名單 Excel 的 code 工作表。主畫面會依 Dx 列出符合「癌別」的代碼，並標示期別、時機是否符合；這裡的修改只存在本機。' }),
         el('p', { class: 'warn', text: '⚠ 內容引用的試驗與劑量可能不是最新，請由科內定期更新。請勿整段貼入 NCCN 指引內容（受著作權保護）。' }),
@@ -1799,6 +1813,8 @@
     if (badSite) return setStatus($('#settingsMsg'), 'Dx 部位選單格式不對（需「部位 | 癌別 | Dx 文字」）：' + badSite.trim(), 'err');
     if (String(d.staging || '').trim() === Staging.DEFAULT_JSON.trim()) d.staging = '';
     try { Staging.parseSites(d.staging); } catch (e) { return setStatus($('#settingsMsg'), 'TNM 分期表格式錯誤：' + e.message, 'err'); }
+    d.refdata = String(d.refdata || '').trim();
+    try { RefData.load(d.refdata); } catch (e) { return setStatus($('#settingsMsg'), 'OAR／Toxicity／MO 參考資料格式錯誤：' + e.message, 'err'); }
     const badClip = ReportClip.validate(d.clip);
     if (badClip.length) return setStatus($('#settingsMsg'), '裁切規則格式錯誤：' + badClip[0], 'err');
     try {
@@ -1952,6 +1968,18 @@
       // 網頁版圖片網址帶版本號（與 Service Worker 快取一致），取自 app.js 自己的 ?v=
       imgQuery: (/\?v=[^"]+$/.exec(($('script[src*="app.js"]') || {}).src || '') || [''])[0],
       getDx: () => inputs.dx || '', getSex: () => autoInputs.sex || '',
+    });
+    // OAR／Toxicity／MO：參考資料（內建＋設定覆蓋），Dx 只用來自動選癌別
+    let refCache = null;
+    RefView.mount($('#refView'), {
+      el, toast, getDx: () => inputs.dx || '',
+      copy: (t) => platform.copyText(t),
+      open: (url) => platform.openLink(url).catch((e) => toast(e.message)),
+      getData: () => {
+        const key = config.refdata || '';
+        if (!refCache || refCache.key !== key) refCache = { key, data: RefData.load(key) };
+        return refCache.data;
+      },
     });
     buildSections();
   }

@@ -557,6 +557,7 @@
       dxSites: DEFAULT_DX_SITES,
       comorbidOptions: DEFAULT_COMORBID,
       staging: '', // 空白 = 用內建分期表（staging.js）
+      refdata: '', // 空白 = 用內建 OAR／Toxicity／MO 資料（refdata.js）
       keywords: [],
       settings: clone(DEFAULT_SETTINGS),
     };
@@ -701,6 +702,7 @@
       dxSites: typeof saved.dxSites === 'string' ? saved.dxSites : base.dxSites,
       comorbidOptions: typeof saved.comorbidOptions === 'string' ? saved.comorbidOptions : base.comorbidOptions,
       staging: typeof saved.staging === 'string' ? saved.staging : '',
+      refdata: typeof saved.refdata === 'string' ? saved.refdata : '',
       keywords: Array.isArray(saved.keywords) ? saved.keywords.filter((k) => k && k.text) : [],
       settings: {
         ...base.settings,

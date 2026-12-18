@@ -31,6 +31,7 @@
     embrace2: { name: 'EMBRACE II', cite: 'Pötter R, et al. Clin Transl Radiat Oncol 2018;9:48–60（Table 3／4）', url: PMC + 'PMC5862686/' },
     gy006: { name: 'NRG-GY006', cite: 'NCT02466971 protocol（2021-02-17 版）§5', url: CT + '71/NCT02466971/Prot_SAP_001.pdf' },
     prospect: { name: 'PROSPECT (N1048)', cite: 'NCT01515787 protocol（2022-08-25，Addendum 10）§6', url: CT + '87/NCT01515787/Prot_SAP_000.pdf' },
+    pcs5: { name: 'PCS5', cite: 'Niazi T, et al. Eur Urol 2025（存活）；Int J Radiat Oncol Biol Phys 2024;118:52–62（安全性）；NCT01444820。公開資料未列 OAR 限制', url: 'https://clinicaltrials.gov/study/NCT01444820' },
     rapidoProt: { name: 'RAPIDO', cite: 'NCT01558921 protocol（未列 OAR 限制）', url: CT + '21/NCT01558921/Prot_SAP_000.pdf' },
     // α/β
     chhipAb: { name: 'CHHiP', cite: 'Dearnaley D, et al. Lancet Oncol 2016;17:1047–60（α/β 1.8 Gy）', url: PMC + 'PMC4961874/' },
@@ -478,6 +479,11 @@
         ],
       },
       {
+        id: 'pcs5-68', label: '68/45 Gy/25 fx（PCS5，含骨盆）', src: 'pcs5',
+        note: '高風險攝護腺癌：攝護腺＋近端 1 cm 精囊 68 Gy、骨盆淋巴結 45 Gy，同 25 fx（SIB；T3b 整個精囊 68 Gy），合併長期 ADT。PCS5 的 OAR 限制未見於公開的試驗登錄與論文摘要（全文需訂閱，未能核對），故不列；請依各院常規，或參考 CHHiP（同為中度低分次）與 QUANTEC。',
+        rows: [],
+      },
+      {
         id: 'pace-78', label: '78 Gy/39 fx（PACE Table 4）', src: 'pace',
         note: '「限制」為 mandatory，「可接受偏差」欄改放 optimal 目標。',
         rows: [
@@ -804,6 +810,16 @@
     general: ['dermatitis', 'nausea', 'fatigue'],
   };
 
+
+  // 各癌別的 NCCN 指引頁（只放連結，不放 NCCN 內容；id 由搜尋確認，其餘連總目錄）
+  const NCCN_URL = (id) => 'https://www.nccn.org/guidelines/guidelines-detail?category=1&id=' + id;
+  const NCCN = {
+    hn: NCCN_URL(1437), breast: NCCN_URL(1419), prostate: NCCN_URL(1459), nsclc: NCCN_URL(1450),
+    endometrium: NCCN_URL(1473), rectal: NCCN_URL(1461),
+    sclc: 'https://www.nccn.org/guidelines/category_1', cervix: 'https://www.nccn.org/guidelines/category_1',
+    general: 'https://www.nccn.org/guidelines/category_1',
+  };
+
   // ------------------------------------------------------------------ MO
   // [藥物, 用法用量, 使用時機, 常見副作用, 來源, 備註]
   const M = (drug, dose, timing, ae, src, note) => ({ drug, dose, timing, ae, src, note: note || '' });
@@ -877,11 +893,32 @@
     return out;
   }
 
-  /** 複製一列 OAR：「Rectum V40 <60%（PACE 62 Gy/20 fx）」 */
-  function oarLine(row, regimen, src) {
-    const tag = [src && src.name, regimen && regimen.short].filter(Boolean).join(' ');
-    return [row.oar, row.metric, row.limit].filter((x) => x && x !== '—').join(' ') + (row.variation ? '（可接受 ' + row.variation + '）' : '') + (tag ? '［' + tag + '］' : '');
+  /** 同一張表裡同名的 OAR 合成一組（保留原順序），畫面一個 OAR 一列 */
+  function groupRows(rows) {
+    const out = [];
+    const by = new Map();
+    for (const r of rows || []) {
+      if (!by.has(r.oar)) { const g = { oar: r.oar, rows: [] }; by.set(r.oar, g); out.push(g); }
+      by.get(r.oar).rows.push(r);
+    }
+    return out;
   }
 
-  return { SRC, CANCERS, COMMON, QUANTEC, OAR, OAR_AB, TUMOR_AB, CTC, RTOG, TOX, TOX_BY_CANCER, MO, NO_TW, DEFAULT, cancerFromDx, solveDose, bed, eqd2, load, oarLine };
+  /** 備註裡屬於限制本身的標記（optimal、建議、soft）才複製；併發症機率等說明不複製 */
+  function noteTag(note) {
+    const n = String(note || '').trim();
+    if (n === '*') return 'optimal';
+    return /^(建議|soft|optimal)/.test(n) ? n : '';
+  }
+
+  /** 複製一個 OAR 的完整限制（不含來源）：「Rectum: V40 <60%（可接受 optimal <50%）; V48 <50% …」 */
+  function oarLine(group) {
+    const parts = group.rows.map((r) => {
+      const extra = [r.variation && '可接受 ' + r.variation, noteTag(r.note)].filter(Boolean).join('，');
+      return [r.metric, r.limit].filter((x) => x && x !== '—').join(' ') + (extra ? '（' + extra + '）' : '');
+    });
+    return group.oar + ': ' + parts.join('; ');
+  }
+
+  return { SRC, CANCERS, COMMON, QUANTEC, OAR, OAR_AB, TUMOR_AB, CTC, RTOG, TOX, TOX_BY_CANCER, MO, NCCN, NO_TW, DEFAULT, cancerFromDx, solveDose, bed, eqd2, load, groupRows, oarLine };
 });

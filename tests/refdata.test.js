@@ -78,7 +78,24 @@ test('JSON 覆蓋：只換有給的癌別；格式錯丟錯', () => {
   assert.throws(() => RefData.load('{bad'));
 });
 
-test('複製一列 OAR 的文字', () => {
-  const row = { oar: 'Rectum', metric: 'V40', limit: '<60%', variation: 'optimal <50%' };
-  assert.strictEqual(RefData.oarLine(row, { short: '62 Gy/20 fx' }, { name: 'PACE' }), 'Rectum V40 <60%（可接受 optimal <50%）［PACE 62 Gy/20 fx］');
+test('複製一個 OAR 的完整限制（不含來源）', () => {
+  const rows = [
+    { oar: 'Rectum', metric: 'V40', limit: '<60%', variation: 'optimal <50%', note: '' },
+    { oar: 'Bladder', metric: 'V40', limit: '<50%', variation: '', note: '' },
+    { oar: 'Rectum', metric: 'V24', limit: '—', variation: 'optimal <80%', note: '' },
+    { oar: 'Rectum', metric: 'V60', limit: '<3%', variation: '', note: '*' },
+    { oar: 'Lung', metric: 'V20', limit: '≤30%', variation: '', note: '症狀性肺炎 <20%' },
+  ];
+  const g = RefData.groupRows(rows);
+  assert.deepStrictEqual(g.map((x) => [x.oar, x.rows.length]), [['Rectum', 3], ['Bladder', 1], ['Lung', 1]]);
+  assert.strictEqual(RefData.oarLine(g[0]), 'Rectum: V40 <60%（可接受 optimal <50%）; V24（可接受 optimal <80%）; V60 <3%（optimal）');
+  assert.strictEqual(RefData.oarLine(g[2]), 'Lung: V20 ≤30%');
+});
+
+test('每個癌別都有 NCCN 連結，且都通過 nccn:open 的網址檢查', () => {
+  const RtCodes = require('../src/shared/codes.js');
+  for (const c of RefData.CANCERS) {
+    assert.ok(RefData.NCCN[c.id], c.id);
+    assert.ok(RtCodes.isNccnUrl(RefData.NCCN[c.id]), RefData.NCCN[c.id]);
+  }
 });

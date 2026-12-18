@@ -1,16 +1,21 @@
 /* global RefData */
 /*
  * OAR／Toxicity／MO 三個參考分頁（資料在 shared/refdata.js）。
+ * 版面一律「左邊清單、右邊內容」：使用者點選想看的項目，一次只顯示一項；整頁不捲動，必要時只有內容區捲動。
  * 只顯示內建／設定裡的參考資料，不讀也不存任何病歷；Dx 只用來自動選癌別。
  * app.js 呼叫 RefView.mount(host, ctx)、RefView.render(kind)；
- * ctx：el、toast、copy(text)、open(url)、getDx()、getData()（RefData.load 的結果）。
+ * ctx：el、toast、copy(text)、open(url)、openNccn(url)、getDx()、getData()（RefData.load 的結果）。
  */
 (function () {
   'use strict';
 
   let host = null;
   let ctx = null;
-  const state = { cancer: '', picked: false, lastDx: null, regimen: {}, calc: { total: '', perFx: '', fx: '' }, order: [], customAb: '' };
+  const state = {
+    cancer: '', picked: false, lastDx: null,
+    regimen: {}, tox: {}, toxView: 'grade', mo: {},
+    calc: { total: '', perFx: '', fx: '' }, order: [], customAb: '',
+  };
 
   function mount(node, c) { host = node; ctx = c; }
 
@@ -36,6 +41,7 @@
     });
   }
 
+  // ---------------------------------------------------------------- 共用：癌別列、左側清單
   function header(kind) {
     const { el } = ctx;
     const cur = cancerOf(state.cancer);
@@ -47,42 +53,64 @@
     const cancerSel = el('select', { 'aria-label': '癌別', onchange: (e) => pick(e.target.value) },
       ...RefData.CANCERS.filter((c) => c.site === cur.site).map((c) => el('option', { value: c.id, text: c.name, selected: c.id === cur.id })));
     return el('div', { class: 'ref-head' },
-      el('div', { class: 'ref-common', role: 'group', 'aria-label': '常見癌別' },
-        ...RefData.COMMON.map(([id, t]) => el('button', { type: 'button', class: 'btn btn-sm' + (id === state.cancer ? ' active' : ''), text: t, onclick: () => pick(id) }))),
-      el('label', { class: 'ref-pick' }, '部位 ', siteSel),
-      el('label', { class: 'ref-pick' }, '癌別 ', cancerSel),
-      el('span', { class: 'ref-hint', text: fromDx ? '已依 Dx 帶入' : '' }));
+      el('div', { class: 'ref-seg', role: 'group', 'aria-label': '常見癌別' },
+        ...RefData.COMMON.map(([id, t]) => el('button', { type: 'button', class: id === state.cancer ? 'active' : '', 'aria-pressed': String(id === state.cancer), text: t, onclick: () => pick(id) }))),
+      el('span', { class: 'ref-sep' }),
+      el('span', { class: 'ref-label', text: '其他' }), siteSel, cancerSel,
+      fromDx ? el('span', { class: 'ref-hint', text: '依 Dx 帶入' }) : null);
   }
 
+  /** 左側清單：items＝[{ id, title, sub }]，cur＝目前選的 id */
+  function nav(label, items, cur, onPick, extra) {
+    const { el } = ctx;
+    return el('nav', { class: 'ref-nav', 'aria-label': label },
+      el('div', { class: 'ref-nav-label', text: label }),
+      el('div', { class: 'ref-nav-list' }, ...items.map((it) => el('button', {
+        type: 'button', class: 'ref-nav-item' + (it.id === cur ? ' active' : ''), 'aria-current': it.id === cur ? 'true' : null,
+        onclick: () => onPick(it.id),
+      }, el('span', { class: 'ref-nav-title', text: it.title }), it.sub ? el('span', { class: 'ref-nav-sub', text: it.sub }) : null))),
+      extra || null);
+  }
+
+  const emptyBody = (text, extra) => ctx.el('div', { class: 'ref-body' }, ctx.el('section', { class: 'ref-pane' }, ctx.el('p', { class: 'ref-empty', text }), extra || null));
+
   // ---------------------------------------------------------------- OAR
+  const splitLabel = (label) => { const i = label.indexOf('（'); return i < 0 ? [label, ''] : [label.slice(0, i), label.slice(i + 1).replace(/）$/, '')]; };
+
   function oarView(data) {
     const { el } = ctx;
-    const list = (data.OAR[state.cancer] || []).concat([RefData.QUANTEC]);
-    let reg = list.find((r) => r.id === state.regimen[state.cancer]) || list[0];
-    const chips = el('div', { class: 'ref-chips', role: 'radiogroup', 'aria-label': 'Regimen' }, ...list.map((r) => el('button', {
-      type: 'button', role: 'radio', 'aria-checked': String(r === reg), class: 'ref-chip' + (r === reg ? ' active' : ''), text: r.label,
-      onclick: () => { state.regimen[state.cancer] = r.id; render('oar'); },
-    })));
+    const own = data.OAR[state.cancer] || [];
+    const list = own.concat([RefData.QUANTEC]);
+    const reg = list.find((r) => r.id === state.regimen[state.cancer]) || list[0];
+    const items = list.map((r) => { const [t, s] = splitLabel(r.label); return { id: r.id, title: t, sub: s }; });
+    const left = nav('Regimen', items, reg.id, (id) => { state.regimen[state.cancer] = id; render('oar'); },
+      own.length ? null : el('p', { class: 'ref-nav-note', text: '此癌別尚無試驗專屬的 OAR 表，先看 QUANTEC。' }));
+
     const src = data.SRC[reg.src];
-    const short = reg.label.split('（')[0];
-    const copyRow = (row) => ctx.copy(RefData.oarLine(row, { short }, src)).then(() => ctx.toast('已複製：' + row.oar + ' ' + row.metric));
+    const [title, sub] = splitLabel(reg.label);
+    const copyOar = (g) => ctx.copy(RefData.oarLine(g)).then(() => ctx.toast('已複製：' + g.oar + '（' + g.rows.length + ' 項）'));
+    const body = [];
+    for (const g of RefData.groupRows(reg.rows)) {
+      g.rows.forEach((row, i) => body.push(el('tr', { class: i ? '' : 'grp' },
+        i ? null : el('th', { rowspan: String(g.rows.length), scope: 'row', text: g.oar }),
+        el('td', { text: row.metric }), el('td', { class: 'num', text: row.limit }),
+        el('td', { text: row.variation }), el('td', { class: 'ref-note', text: row.note }),
+        i ? null : el('td', { rowspan: String(g.rows.length), class: 'copy' },
+          el('button', { type: 'button', class: 'btn btn-sm', text: '複製', title: '複製 ' + g.oar + ' 的全部限制（不含來源）', onclick: () => copyOar(g) })))));
+    }
     const table = reg.rows.length
-      ? el('table', { class: 'ref-table' },
+      ? el('div', { class: 'ref-scroll' }, el('table', { class: 'ref-table oar-table' },
+        el('colgroup', {}, ...['oar', 'metric', 'limit', 'var', 'note', 'copy'].map((c) => el('col', { class: 'c-' + c }))),
         el('thead', {}, el('tr', {}, ...['OAR', '指標', '限制', '可接受偏差', '備註', ''].map((h) => el('th', { text: h })))),
-        el('tbody', {}, ...reg.rows.map((row) => el('tr', {},
-          el('td', { text: row.oar }), el('td', { text: row.metric }), el('td', { class: 'num', text: row.limit }),
-          el('td', { text: row.variation }), el('td', { class: 'ref-note', text: row.note }),
-          el('td', {}, el('button', { type: 'button', class: 'btn btn-sm', text: '複製', title: '複製這一列', onclick: () => copyRow(row) }))))))
-      : el('p', { class: 'ref-empty', text: '這個 regimen 的試驗沒有列 OAR 限制。' });
-    const none = !(data.OAR[state.cancer] || []).length
-      ? el('p', { class: 'warn', text: '「' + cancerOf(state.cancer).name + '」尚未建立試驗專屬的 OAR 限制，以下為 QUANTEC 通用值。' }) : null;
-    return el('div', { class: 'ref-oar' },
-      el('div', { class: 'ref-main' }, none, chips,
-        el('div', { class: 'ref-src' }, el('b', { text: '來源：' }), el('span', { text: src ? src.cite : '' }), srcLink(data, reg.src, '開啟原文')),
-        reg.note ? el('p', { class: 'note', text: reg.note }) : null,
-        el('p', { class: 'warn', text: '⚠ 只能用在同一個 regimen（總劑量／分次）；不同分次的限制不可互相套用。' }),
-        table),
-      bedCalc(data));
+        el('tbody', {}, ...body)))
+      : el('p', { class: 'ref-empty', text: '這個 regimen 的試驗沒有列 OAR 限制，請參考左側 QUANTEC。' });
+    const center = el('section', { class: 'ref-pane' },
+      el('div', { class: 'ref-pane-head' },
+        el('h3', {}, el('span', { text: title }), sub ? el('small', { text: sub }) : null),
+        srcLink(data, reg.src, '原文')),
+      el('p', { class: 'ref-meta', title: src ? src.cite : '', text: [src ? src.name : '', reg.note, '⚠ 只用在同一分次，不同分次不可互相套用。'].filter(Boolean).join('　') }),
+      table);
+    return el('div', { class: 'ref-body three' }, left, center, bedCalc(data));
   }
 
   /** BED／EQD2 計算器：總劑量、單次、次數填任兩個 */
@@ -94,98 +122,131 @@
     for (const k of last) given[k] = num(state.calc[k]);
     const dose = last.length === 2 ? RefData.solveDose(given) : null;
     const fmt = (v) => (Math.round(v * 10) / 10).toFixed(1);
+    const refocus = (k) => { const n = host.querySelector('.bed input[data-k="' + k + '"]'); if (n) n.focus(); };
     const field = (k, label, unit) => el('label', { class: 'bed-field' }, el('span', { text: label }),
-      el('input', {
-        type: 'number', min: '0', step: 'any', inputmode: 'decimal', value: state.calc[k],
-        placeholder: dose && !last.includes(k) ? fmt(dose[k]) : '',
-        oninput: (e) => {
-          state.calc[k] = e.target.value;
-          state.order = state.order.filter((x) => x !== k).concat(e.target.value.trim() ? [k] : []);
-          const pos = e.target.selectionStart;
-          render('oar');
-          const again = host.querySelector('.bed-field input[data-k="' + k + '"]');
-          if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch (err) { /* number 欄不支援 */ } }
-        },
-        'data-k': k,
-      }), el('span', { class: 'unit', text: unit }));
+      el('span', { class: 'bed-input' },
+        el('input', {
+          type: 'number', min: '0', step: 'any', inputmode: 'decimal', value: state.calc[k], 'data-k': k,
+          placeholder: dose && !last.includes(k) ? fmt(dose[k]) : '',
+          oninput: (e) => {
+            state.calc[k] = e.target.value;
+            state.order = state.order.filter((x) => x !== k).concat(e.target.value.trim() ? [k] : []);
+            render('oar');
+            refocus(k);
+          },
+        }), el('span', { class: 'unit', text: unit })));
     const cur = state.cancer;
-    const rows = [];
+    const tumor = [];
     const t = data.TUMOR_AB[cur];
-    if (t) rows.push({ name: cancerOf(cur).name + '（腫瘤）', ab: t.ab, src: t.src, note: t.note, hl: true });
+    if (t) tumor.push({ name: cancerOf(cur).name, ab: t.ab, src: t.src, note: t.note, hl: true });
     for (const [id] of RefData.COMMON) {
       if (id === cur || !data.TUMOR_AB[id]) continue;
       const x = data.TUMOR_AB[id];
-      rows.push({ name: cancerOf(id).name + '（腫瘤）', ab: x.ab, src: x.src, note: x.note });
+      tumor.push({ name: cancerOf(id).name, ab: x.ab, src: x.src, note: x.note });
     }
-    for (const o of RefData.OAR_AB) rows.push(o);
     const cab = num(state.customAb);
-    if (cab > 0) rows.push({ name: '自訂', ab: cab, note: '' });
-    return el('aside', { class: 'bed' },
-      el('h3', { text: 'BED／EQD2 計算' }),
+    const row = (r) => el('tr', { class: r.hl ? 'hl' : '', title: r.note || '' },
+      el('td', {}, el('span', { text: r.name + ' ' }), r.src ? srcLink(data, r.src, 'ⓘ') : null),
+      el('td', { class: 'num', text: String(r.ab) }),
+      el('td', { class: 'num', text: dose ? fmt(RefData.bed(dose.total, dose.perFx, r.ab)) : '—' }),
+      el('td', { class: 'num', text: dose ? fmt(RefData.eqd2(dose.total, dose.perFx, r.ab)) : '—' }));
+    const group = (label, list) => (list.length ? [el('tr', { class: 'bed-group' }, el('th', { colspan: '4', text: label })), ...list.map(row)] : []);
+    return el('aside', { class: 'ref-pane bed' },
+      el('div', { class: 'ref-pane-head' }, el('h3', { text: 'BED／EQD2' })),
       el('div', { class: 'bed-inputs' }, field('total', '總劑量', 'Gy'), field('perFx', '單次', 'Gy'), field('fx', '次數', 'fx')),
-      el('p', { class: 'note', text: dose ? '= ' + fmt(dose.total) + ' Gy / ' + fmt(dose.perFx) + ' Gy × ' + (Math.round(dose.fx * 100) / 100) + ' fx' : '填任兩欄，第三欄自動算出。' }),
-      el('table', { class: 'ref-table bed-table' },
+      el('p', { class: 'ref-meta bed-eq', text: dose ? fmt(dose.total) + ' Gy ＝ ' + fmt(dose.perFx) + ' Gy × ' + (Math.round(dose.fx * 100) / 100) + ' fx' : '填任兩欄，第三欄自動算出' }),
+      el('div', { class: 'ref-scroll' }, el('table', { class: 'ref-table bed-table' },
+        el('colgroup', {}, el('col', {}), el('col', { class: 'c-n' }), el('col', { class: 'c-n' }), el('col', { class: 'c-n' })),
         el('thead', {}, el('tr', {}, ...['', 'α/β', 'BED', 'EQD2'].map((h) => el('th', { text: h })))),
-        el('tbody', {}, ...rows.map((r) => el('tr', { class: r.hl ? 'hl' : '', title: r.note || '' },
-          el('td', {}, el('span', { text: r.name }), r.src ? srcLink(data, r.src, '') : null),
-          el('td', { class: 'num', text: String(r.ab) }),
-          el('td', { class: 'num', text: dose ? fmt(RefData.bed(dose.total, dose.perFx, r.ab)) : '—' }),
-          el('td', { class: 'num', text: dose ? fmt(RefData.eqd2(dose.total, dose.perFx, r.ab)) : '—' }))))),
-      el('label', { class: 'bed-field' }, el('span', { text: '自訂 α/β' }),
-        el('input', { type: 'number', min: '0', step: 'any', value: state.customAb, 'data-k': 'ab', oninput: (e) => { state.customAb = e.target.value; render('oar'); const a = host.querySelector('[data-k="ab"]'); if (a) a.focus(); } }), el('span', { class: 'unit', text: 'Gy' })),
-      el('p', { class: 'note', text: 'BED = nd(1 + d/(α/β))；EQD2 = BED ÷ (1 + 2/(α/β))。未考慮治療時間與修復。滑鼠移到列上看 α/β 依據。' }));
+        el('tbody', {}, ...group('腫瘤', tumor), ...group('正常組織', RefData.OAR_AB),
+          ...group('自訂', cab > 0 ? [{ name: '自訂', ab: cab }] : [])))),
+      el('label', { class: 'bed-field bed-custom' }, el('span', { text: '自訂 α/β' }),
+        el('span', { class: 'bed-input' },
+          el('input', { type: 'number', min: '0', step: 'any', value: state.customAb, 'data-k': 'ab', oninput: (e) => { state.customAb = e.target.value; render('oar'); refocus('ab'); } }),
+          el('span', { class: 'unit', text: 'Gy' }))),
+      el('p', { class: 'ref-meta', text: 'BED = nd(1 + d/(α/β))；EQD2 = BED ÷ (1 + 2/(α/β))；未考慮治療時間。ⓘ＝α/β 依據。' }));
   }
 
   // ---------------------------------------------------------------- Toxicity
-  function gradeTable(headers, cells) {
-    const { el } = ctx;
-    return el('table', { class: 'ref-table grade' },
-      el('thead', {}, el('tr', {}, ...headers.map((h) => el('th', { text: h })))),
-      el('tbody', {}, ...cells.map((row) => el('tr', {}, ...row.map((c, i) => el(i ? 'td' : 'th', { text: c }))))));
-  }
-
   function toxView(data) {
     const { el } = ctx;
-    const ids = data.TOX_BY_CANCER[state.cancer] || [];
-    const cards = ids.map((id) => data.TOX[id]).filter(Boolean).map((t) => {
-      const c = RefData.CTC[t.ctc];
-      const rt = (t.rtog || []).map((k) => RefData.RTOG[k]).filter(Boolean);
-      return el('details', { class: 'ref-card', open: true },
-        el('summary', {}, el('b', { text: t.name }), c ? el('span', { class: 'ref-note', text: ' ' + c.term }) : null),
-        c ? el('div', {}, el('div', { class: 'ref-src' }, el('b', { text: 'CTCAE v6.0' }), srcLink(data, 'ctcae6', '原文')),
-          gradeTable(['', 'G1', 'G2', 'G3', 'G4', 'G5'], [[c.term].concat(c.g)])) : null,
-        rt.length ? el('div', {}, el('div', { class: 'ref-src' }, el('b', { text: 'RTOG' }),
-          rt.some((r) => r.kind === '急性') ? srcLink(data, 'rtogAcute', '急性') : null,
-          rt.some((r) => r.kind === '晚期') ? srcLink(data, 'rtogLate', '晚期') : null),
-        gradeTable(['', 'G1', 'G2', 'G3', 'G4'], rt.map((r) => [r.kind + '｜' + r.organ].concat(r.g)))) : null,
-        el('h4', { text: '建議處理' }),
-        el('ul', { class: 'ref-mgmt' }, ...(t.mgmt || []).map(([txt, s]) => el('li', {}, el('span', { text: txt + ' ' }), srcLink(data, s)))),
-        (t.drugs || []).length ? el('table', { class: 'ref-table' },
+    const ids = (data.TOX_BY_CANCER[state.cancer] || []).filter((id) => data.TOX[id]);
+    if (!ids.length) return emptyBody('「' + cancerOf(state.cancer).name + '」尚未建立副作用資料。');
+    const curId = ids.includes(state.tox[state.cancer]) ? state.tox[state.cancer] : ids[0];
+    const t = data.TOX[curId];
+    const left = nav('副作用', ids.map((id) => ({ id, title: data.TOX[id].name, sub: (RefData.CTC[data.TOX[id].ctc] || {}).term || '' })), curId,
+      (id) => { state.tox[state.cancer] = id; render('tox'); });
+    const views = [['grade', '分級'], ['mgmt', '處理與用藥']];
+    const seg = el('div', { class: 'ref-seg small', role: 'tablist', 'aria-label': '內容' }, ...views.map(([k, txt]) => el('button', {
+      type: 'button', role: 'tab', 'aria-selected': String(state.toxView === k), class: state.toxView === k ? 'active' : '', text: txt, 'data-view': k,
+      onclick: () => { state.toxView = k; render('tox'); },
+    })));
+    const c = RefData.CTC[t.ctc];
+    const head = el('div', { class: 'ref-pane-head' },
+      el('h3', {}, el('span', { text: t.name }), c ? el('small', { text: c.term }) : null), seg);
+    const content = state.toxView === 'grade' ? gradeTable(data, t) : mgmtView(data, t);
+    return el('div', { class: 'ref-body two' }, left, el('section', { class: 'ref-pane' }, head, content));
+  }
+
+  /** CTCAE 與 RTOG 放在同一張表、同一組欄寬，各級一定對齊 */
+  function gradeTable(data, t) {
+    const { el } = ctx;
+    const rows = [];
+    const c = RefData.CTC[t.ctc];
+    if (c) rows.push({ scale: 'CTCAE v6.0', sub: c.term, g: c.g, src: 'ctcae6' });
+    for (const k of t.rtog || []) {
+      const r = RefData.RTOG[k];
+      if (r) rows.push({ scale: 'RTOG ' + r.kind, sub: r.organ, g: r.g, src: r.kind === '急性' ? 'rtogAcute' : 'rtogLate' });
+    }
+    const cells = (g) => [0, 1, 2, 3, 4].map((i) => { const v = g[i] || '—'; return el('td', { class: v === '—' ? 'na' : '', text: v }); });
+    return el('div', { class: 'ref-scroll' }, el('table', { class: 'ref-table grade-table' },
+      el('colgroup', {}, el('col', { class: 'c-scale' }), ...[1, 2, 3, 4, 5].map(() => el('col', {}))),
+      el('thead', {}, el('tr', {}, ...['', 'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5'].map((h) => el('th', { text: h })))),
+      el('tbody', {}, ...rows.map((r) => el('tr', {},
+        el('th', { scope: 'row' }, el('div', { text: r.scale }), el('div', { class: 'ref-note', text: r.sub }), srcLink(data, r.src, '原文')),
+        ...cells(r.g))))));
+  }
+
+  function mgmtView(data, t) {
+    const { el } = ctx;
+    const drugs = t.drugs || [];
+    return el('div', { class: 'ref-scroll' },
+      el('h4', { class: 'ref-sub', text: '建議處理' }),
+      el('ul', { class: 'ref-mgmt' }, ...(t.mgmt || []).map(([txt, s]) => el('li', {}, el('span', { text: txt + ' ' }), srcLink(data, s)))),
+      el('h4', { class: 'ref-sub', text: '可用藥物' }),
+      drugs.length
+        ? el('table', { class: 'ref-table drug-table' },
+          el('colgroup', {}, el('col', { class: 'c-drug' }), el('col', {}), el('col', { class: 'c-src' }), el('col', { class: 'c-tw' })),
           el('thead', {}, el('tr', {}, ...['藥物（學名）', '用法用量', '實證', '台灣醫院衛教'].map((h) => el('th', { text: h })))),
-          el('tbody', {}, ...t.drugs.map((d) => el('tr', {},
+          el('tbody', {}, ...drugs.map((d) => el('tr', {},
             el('td', { text: d.name }), el('td', { text: d.dose }), el('td', {}, srcLink(data, d.src)),
             el('td', {}, d.tw ? el('button', { type: 'button', class: 'ref-link', text: '衛教單張 ↗', title: d.tw, onclick: () => ctx.open(d.tw) }) : el('span', { class: 'ref-note', text: RefData.NO_TW }))))))
-          : null);
-    });
-    return el('div', { class: 'ref-tox' },
-      el('p', { class: 'warn', text: '⚠ 用藥前請依病人狀況與最新仿單調整。分級原文為英文；處理建議與用法摘要自所附來源。台灣醫院衛教單張多為臺北市立聯合醫院用藥指導單張。' }),
-      ...cards);
+        : el('p', { class: 'ref-empty', text: '所附指引未建議特定藥物。' }),
+      el('p', { class: 'ref-meta', text: '⚠ 用藥前請依病人狀況與最新仿單調整。台灣醫院衛教單張多為臺北市立聯合醫院用藥指導單張。' }));
   }
 
   // ---------------------------------------------------------------- MO
   function moView(data) {
     const { el } = ctx;
     const list = data.MO[state.cancer] || [];
-    if (!list.length) return el('p', { class: 'warn', text: '「' + cancerOf(state.cancer).name + '」尚未建立藥物資料。' });
-    return el('div', { class: 'ref-mo' },
-      el('p', { class: 'warn', text: '⚠ 劑量取自所附試驗；實際使用請依腎功能、體能狀態、最新仿單與腫瘤內科決定。副作用標「仿單」者為藥品仿單常見項目，其餘為試驗報告數據。' }),
-      el('table', { class: 'ref-table' },
-        el('thead', {}, el('tr', {}, ...['藥物', '用法用量', '使用時機', '常見副作用', '來源', ''].map((h) => el('th', { text: h })))),
-        el('tbody', {}, ...list.map((m) => el('tr', {},
-          el('td', {}, el('b', { text: m.drug }), m.note ? el('div', { class: 'ref-note', text: m.note }) : null),
-          el('td', { text: m.dose }), el('td', {}, el('span', { class: 'ref-tag', text: m.timing })), el('td', { text: m.ae }),
-          el('td', {}, srcLink(data, m.src)),
-          el('td', {}, el('button', { type: 'button', class: 'btn btn-sm', text: '複製', onclick: () => ctx.copy(m.drug + '：' + m.dose + '（' + m.timing + '）［' + ((data.SRC[m.src] || {}).name || '') + '］').then(() => ctx.toast('已複製：' + m.drug)) })))))));
+    const nccn = (RefData.NCCN || {})[state.cancer];
+    const nccnBtn = nccn && ctx.openNccn ? el('button', { type: 'button', class: 'btn btn-sm ref-nccn', text: 'NCCN 指引 ↗', title: '用瀏覽器開啟 nccn.org（需自行登入）；不會送出病人資料', onclick: () => ctx.openNccn(nccn) }) : null;
+    if (!list.length) return emptyBody('「' + cancerOf(state.cancer).name + '」尚未建立藥物資料。', nccnBtn);
+    const idx = Math.min(state.mo[state.cancer] || 0, list.length - 1);
+    const m = list[idx];
+    const left = nav('藥物', list.map((x, i) => ({ id: i, title: x.drug, sub: x.timing })), idx, (i) => { state.mo[state.cancer] = i; render('mo'); }, nccnBtn);
+    const s = data.SRC[m.src] || {};
+    const copy = () => ctx.copy(m.drug + '：' + m.dose + '（' + m.timing + '）').then(() => ctx.toast('已複製：' + m.drug));
+    const dl = el('dl', { class: 'ref-dl' },
+      ...[['用法用量', m.dose], ['使用時機', m.timing], ['常見副作用', m.ae], ['備註', m.note]].filter(([, v]) => v)
+        .flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { text: v })]),
+      el('dt', { text: '來源' }), el('dd', {}, el('span', { text: (s.cite || s.name || '') + ' ' }), srcLink(data, m.src, '原文')));
+    return el('div', { class: 'ref-body two' }, left,
+      el('section', { class: 'ref-pane' },
+        el('div', { class: 'ref-pane-head' }, el('h3', {}, el('span', { text: m.drug })),
+          el('button', { type: 'button', class: 'btn btn-sm', text: '複製用法', onclick: copy })),
+        el('div', { class: 'ref-scroll' }, dl,
+          el('p', { class: 'ref-meta', text: '⚠ 劑量取自所附試驗；實際使用請依腎功能、體能狀態、最新仿單與腫瘤內科決定。副作用標「仿單」者為藥品仿單常見項目，其餘為試驗報告數據。' }))));
   }
 
   function render(kind) {

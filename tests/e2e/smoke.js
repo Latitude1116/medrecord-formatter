@@ -312,42 +312,58 @@ app.whenReady().then(async () => {
 
     console.log('OAR／Toxicity／MO 參考分頁');
     const refTab = (t) => js(`[...document.querySelectorAll('#inputTabs button')].find((b) => b.textContent.trim() === '${t}').click()`);
-    const refScroll = `document.scrollingElement.scrollHeight - innerHeight`;
+    const refScroll = `Math.max(document.scrollingElement.scrollHeight - innerHeight, document.querySelector('.inputs').scrollHeight - document.querySelector('.inputs').clientHeight)`;
     await js(`__t.setText('textarea[data-id=dx]', 'prostate adenocarcinoma, cT2cN0M0')`);
     await wait(200);
     await refTab('OAR');
     await wait(400);
+    const navItems = `[...document.querySelectorAll('#refView .ref-nav-item')]`;
     const ref1 = await js(`({ shown: !document.querySelector('#refView').hidden, out: getComputedStyle(document.querySelector('.output-panel')).display,
-      active: (document.querySelector('.ref-common .btn.active') || {}).textContent, hint: document.querySelector('.ref-hint').textContent,
-      chips: [...document.querySelectorAll('.ref-chip')].map((c) => c.textContent), rows: document.querySelectorAll('.ref-main tbody tr').length, scroll: ${refScroll} })`);
-    check('OAR 分頁：全寬、依 Dx 帶入攝護腺癌、regimen 分開列（含 QUANTEC）、頁面本身不捲動', ref1.shown && ref1.out === 'none' && ref1.active === '攝護腺癌' && /Dx/.test(ref1.hint) && ref1.chips.length === 7 && /QUANTEC/.test(ref1.chips[6]) && ref1.rows > 5 && ref1.scroll <= 0, ref1);
-    await js(`[...document.querySelectorAll('.ref-chip')].find((c) => /CHHiP/.test(c.textContent)).click()`);
+      active: (document.querySelector('.ref-seg button.active') || {}).textContent, hint: (document.querySelector('.ref-hint') || {}).textContent,
+      chips: ${navItems}.map((c) => c.textContent), rows: document.querySelectorAll('.oar-table tbody tr.grp').length, scroll: ${refScroll} })`);
+    check('OAR 分頁：全寬、依 Dx 帶入攝護腺癌、左側 regimen 清單（含 QUANTEC）、頁面本身不捲動', ref1.shown && ref1.out === 'none' && ref1.active === '攝護腺癌' && /Dx/.test(ref1.hint) && ref1.chips.length === 8 && /QUANTEC/.test(ref1.chips[7]) && ref1.chips.some((c) => /PCS5/.test(c)) && ref1.rows > 5 && ref1.scroll <= 0, ref1);
+    await js(`${navItems}.find((c) => /CHHiP/.test(c.textContent)).click()`);
     await wait(300);
-    await js(`document.querySelector('.ref-main tbody tr:nth-child(3) button').click()`);
+    await js(`document.querySelector('.oar-table tbody tr.grp button').click()`);
     await wait(300);
     const refCopied = lastCopied;
-    check('一鍵複製一列 OAR（含試驗與分次）', refCopied === 'Rectum V40.8（68%） <60%［CHHiP 60 Gy/20 fx］', refCopied);
-    await js(`__t.setText('.bed-field input[data-k=total]', '60'); __t.setText('.bed-field input[data-k=fx]', '20')`);
+    const refGroups = await js(`document.querySelectorAll('.oar-table tbody tr.grp').length`);
+    check('一個 OAR 一列，複製得到該 OAR 完整限制（不含來源）', refCopied === 'Rectum: V24.6（41%） <80%（optimal）; V32.4（54%） <70%（optimal）; V40.8（68%） <60%; V48.6（81%） <50%; V52.8（88%） <30%; V57（95%） <15%; V60（100%） <3%' && refGroups === 5, { refCopied, refGroups });
+    await js(`__t.setText('.bed input[data-k=total]', '60'); __t.setText('.bed input[data-k=fx]', '20')`);
     await wait(300);
-    const refBed = await js(`({ ph: document.querySelector('.bed-field input[data-k=perFx]').placeholder,
-      row: [...document.querySelector('.bed-table tr.hl').children].map((c) => c.textContent), n: document.querySelectorAll('.bed-table tbody tr').length })`);
-    check('BED 計算器：60 Gy/20 fx → 3 Gy/fx；攝護腺 α/β 1.5 → BED 180.0、EQD2 77.1', refBed.ph === '3.0' && refBed.row[1] === '1.5' && refBed.row[2] === '180.0' && refBed.row[3] === '77.1' && refBed.n >= 9, refBed);
+    const refBed = await js(`({ ph: document.querySelector('.bed input[data-k=perFx]').placeholder,
+      row: [...document.querySelector('.bed-table tr.hl').children].map((c) => c.textContent), n: document.querySelectorAll('.bed-table tbody tr:not(.bed-group)').length })`);
+    check('BED 計算器：60 Gy/20 fx → 3 Gy/fx；攝護腺 α/β 1.5 → BED 180.0、EQD2 77.1', refBed.ph === '3.0' && /1\.5/.test(refBed.row[1]) && refBed.row[2] === '180.0' && refBed.row[3] === '77.1' && refBed.n >= 9, refBed);
     opened.length = 0;
-    await js(`document.querySelector('.ref-src .ref-link').click()`);
+    await js(`document.querySelector('.ref-pane-head .ref-link').click()`);
     await wait(400);
     check('來源連結用系統瀏覽器開（https）', opened.length === 1 && /^https:\/\//.test(opened[0]), opened);
     await shot('08-ref-oar');
     await refTab('Toxicity');
     await wait(400);
-    const ref2 = await js(`({ cards: document.querySelectorAll('.ref-card').length, tw: document.querySelectorAll('.ref-card .ref-link[title*="gov.taipei"]').length, text: document.querySelector('#refView').innerText })`);
-    check('Toxicity 分頁：攝護腺 6 項，有 CTCAE／RTOG 分級、處理、藥物與台灣衛教單張', ref2.cards === 6 && ref2.tw >= 2 && /CTCAE v6\.0/.test(ref2.text) && /RTOG/.test(ref2.text) && /Tamsulosin/.test(ref2.text), { cards: ref2.cards, tw: ref2.tw });
+    const ref2 = await js(`({ items: ${navItems}.length, cols: [...document.querySelectorAll('.grade-table tbody tr')].map((r) => r.children.length), text: document.querySelector('#refView').innerText, scroll: ${refScroll} })`);
+    check('Toxicity：攝護腺 6 項清單；CTCAE 與 RTOG 同一張表、每列 6 欄對齊', ref2.items === 6 && ref2.cols.length >= 2 && ref2.cols.every((n) => n === 6) && /CTCAE v6\.0/.test(ref2.text) && /RTOG/.test(ref2.text) && ref2.scroll <= 0, { items: ref2.items, cols: ref2.cols, scroll: ref2.scroll });
     await shot('08-ref-tox');
+    await js(`document.querySelector('.ref-seg [data-view=mgmt]').click()`);
+    await wait(300);
+    const ref2b = await js(`({ tw: document.querySelectorAll('#refView .ref-link[title*="gov.taipei"]').length, text: document.querySelector('#refView').innerText })`);
+    await js(`${navItems}[1].click()`);
+    await wait(300);
+    const ref2c = await js(`({ stays: !!document.querySelector('.ref-seg [data-view=mgmt].active'), drugs: document.querySelectorAll('.drug-table tbody tr').length })`);
+    check('Toxicity「處理與用藥」：藥物與台灣衛教單張；換項目仍停在同一個子分頁', ref2b.tw >= 1 && /Tamsulosin/i.test(ref2b.text) && ref2c.stays, { tw: ref2b.tw, ref2c });
+    await shot('08-ref-tox-mgmt');
     await refTab('MO');
     await wait(400);
-    await js(`[...document.querySelectorAll('.ref-common .btn')].find((b) => b.textContent === '乳癌').click()`);
+    await js(`[...document.querySelectorAll('.ref-seg button')].find((b) => b.textContent === '乳癌').click()`);
     await wait(300);
-    const ref3 = await js(`({ rows: document.querySelectorAll('.ref-mo tbody tr').length, active: document.querySelector('.ref-common .btn.active').textContent, hint: document.querySelector('.ref-hint').textContent, scroll: ${refScroll} })`);
-    check('MO 分頁：手動改選乳癌（不再標依 Dx），列出 6 種藥物', ref3.rows === 6 && ref3.active === '乳癌' && !ref3.hint && ref3.scroll <= 0, ref3);
+    await js(`${navItems}[2].click()`);
+    await wait(300);
+    opened.length = 0;
+    await js(`document.querySelector('.ref-nccn').click()`);
+    await wait(400);
+    const ref3 = await js(`({ rows: ${navItems}.length, cur: document.querySelector('.ref-nav-item.active .ref-nav-title').textContent, h: document.querySelector('.ref-pane-head h3').textContent,
+      dt: [...document.querySelectorAll('.ref-dl dt')].map((d) => d.textContent), active: document.querySelector('.ref-seg button.active').textContent, hint: document.querySelector('.ref-hint'), scroll: ${refScroll} })`);
+    check('MO：手動改選乳癌（不再標依 Dx），左側 6 種藥物、點選顯示用法／時機／副作用／來源；NCCN 連結', ref3.rows === 6 && ref3.cur === ref3.h && ref3.dt.includes('用法用量') && ref3.dt.includes('來源') && ref3.active === '乳癌' && !ref3.hint && ref3.scroll <= 0 && opened.length === 1 && /nccn\.org/.test(opened[0]), { ...ref3, opened });
     await shot('08-ref-mo');
     await js(`document.querySelector('#inputTabs button').click()`);
     await wait(300);

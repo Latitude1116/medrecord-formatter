@@ -436,6 +436,7 @@
     const edu = inputTab === EDU;
     const ref = REF[inputTab];
     $('.layout').classList.toggle('edu-mode', edu || !!ref);
+    $('.layout').classList.toggle('ref-mode', !!ref);
     $('#eduView').hidden = !edu;
     $('#refView').hidden = !ref;
     $('.col-heads').hidden = edu || !!ref;
@@ -1975,6 +1976,7 @@
       el, toast, getDx: () => inputs.dx || '',
       copy: (t) => platform.copyText(t),
       open: (url) => platform.openLink(url).catch((e) => toast(e.message)),
+      openNccn: (url) => platform.openNccn(url).catch((e) => toast(e.message)),
       getData: () => {
         const key = config.refdata || '';
         if (!refCache || refCache.key !== key) refCache = { key, data: RefData.load(key) };

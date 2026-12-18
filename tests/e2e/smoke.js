@@ -376,6 +376,48 @@ app.whenReady().then(async () => {
     await js(`document.querySelector('#pvClose').click()`);
     await wait(300);
 
+    console.log('Exam 推測 Dx、分期、Plan（參考，不輸出）');
+    const EX_PATH = `============【9990001  王小明】============
+ICD_10_PCS代碼:  檢查部位:  LOINC:
+開單日期:2026/05/01 13:30:00  檢查日期:2026/05/03 14:33:00  報告日期:2026/05/06 10:32:42
+王小明    病理科            收件日：2026/05/03       林大同   孫中中   Ming-Hua
+病理報告  病理編號：N0000002F   發行日期:2026/05/06
+
+Parotid gland, right, superficial parotidectomy ---
+acinic cell carcinoma (see description)
+Lymph node, level II, neck, right, selective neck dissection ---Negative for metastasis (0/7)
+
+MICROSCOPIC FINDINGS:
+Histologic type: Acinic cell carcinoma
+Tumor size: 1.2x1x1 cm
+Lymph nodes: Negative for metastasis (0/7)
+報告者：林志明
+     Pathologist: DR. Ming-Hua Sun   孫中中  病解專醫字第 000999 號
+`;
+    await js(`__t.setText('textarea[data-id=dx]', ''); __t.setText('textarea[data-id=plan]', '')`);
+    await js(`[...document.querySelectorAll('#inputTabs button')].find((b) => /Exam/.test(b.textContent)).click()`);
+    await wait(300);
+    await js(`__t.setText('textarea[data-id="exam#1"]', ${JSON.stringify(EX_PATH)})`);
+    await wait(500);
+    await js(`document.querySelector('#inputTabs button').click()`);
+    await wait(400);
+    const inf1 = await js(`({ shown: !document.querySelector('#inferPanel').hidden, dx: document.querySelector('.infer-dx').textContent, out: document.querySelector('#output').textContent,
+      plans: [...document.querySelectorAll('[data-infer-plan]')].map((b) => b.dataset.inferPlan) })`);
+    check('Exam 推測出 Dx 與分期，並列出 Plan 候選', inf1.shown && /^Right parotid gland acinic cell carcinoma, pT1N0M0, stage I\b/.test(inf1.dx) && inf1.plans.includes('sal'), inf1.dx);
+    check('推測結果不在輸出裡；Exam 輸出的簽核欄姓名已遮蔽', !/pT1N0M0|stage I\b/.test(inf1.out) && !/林志明|孫中中|王小明/.test(inf1.out), inf1.out.slice(0, 200));
+    await js(`document.querySelector('[data-infer=why]').click()`);
+    await wait(300);
+    const inf2 = await js(`({ rows: document.querySelectorAll('.infer-detail tbody tr').length, text: document.querySelector('.infer-detail').innerText,
+      scroll: document.scrollingElement.scrollHeight - innerHeight })`);
+    check('依據表列出判讀方式與原文，原文已遮蔽；1440×920 不用捲動', inf2.rows >= 5 && /大小/.test(inf2.text) && /0\/7/.test(inf2.text) && !/王小明|林大同|孫中中|林志明|9990001/.test(inf2.text) && inf2.scroll <= 0, { rows: inf2.rows, scroll: inf2.scroll });
+    await shot('07-infer-why');
+    await js(`document.querySelector('[data-infer=why]').click()`);
+    await js(`document.querySelector('[data-infer=apply]').click()`);
+    await wait(500);
+    const inf3 = await js(`({ dx: document.querySelector('textarea[data-id=dx]').value, btn: document.querySelector('[data-infer=apply]').textContent, chip: (document.querySelector('.code-chip.active') || {}).textContent || '', detail: !!document.querySelector('#codeDetail .code-detail') })`);
+    check('「帶入 Dx」填入 Dx，並選好第一個 Plan 代碼', /^Right parotid gland acinic cell carcinoma, pT1N0M0, stage I\b/.test(inf3.dx) && /已帶入/.test(inf3.btn) && /唾液腺/.test(inf3.chip) && inf3.detail, inf3);
+    await shot('07-infer-applied');
+
     check('沒有 console 錯誤', !consoleErrors.length, consoleErrors);
     await wait(400);
     await js(`__t.setText('[data-roster=mrn]', '9200'); __t.setText('[data-roster=name]', '孫小美'); __t.setText('textarea[data-id=plan]', '8Gy in 1fx to T8')`);

@@ -325,3 +325,18 @@ test('regimen 的序列 boost 可選擇不帶入（SIB 不拆）', () => {
   const withBoost = RtCodes.DEFAULT_CODES.filter((c) => RtCodes.regimens(c.plan).some((r) => RtCodes.splitBoost(r))).map((c) => c.code);
   assert.deepStrictEqual(withBoost, ['br40', 'br50']);
 });
+
+test('0.9.25：簽核欄、職級縮寫、姓名接性別年齡、床號與單號（人名皆虛構）', () => {
+  const cases = {
+    '報告者：林志明': '林志明', '審核者：張偉傑 2026/01/02': '張偉傑', '確認者 王大同': '王大同', '打字：蔡佳蓉': '蔡佳蓉',
+    'Typist: Chen Mei-Ling': 'Chen', '主治 洪志明': '洪志明', 'VS 蘇怡君': '蘇怡君', 'R1 莊子謙': '莊子謙',
+    '王小明(男) 65歲': '王小明', '林美惠（女，58歲）': '林美惠', '床號：12A-03': '12A-03', 'Accession No: 2026120001': '2026120001',
+  };
+  for (const [text, secret] of Object.entries(cases)) assert.ok(!run(text).includes(secret), text);
+  // 不該遮的：判讀結果、R1 切除、一般病史
+  assert.strictEqual(run('判讀：正常'), '判讀：正常');
+  assert.strictEqual(run('R1 resection with positive margin'), 'R1 resection with positive margin');
+  assert.strictEqual(run('高血壓 10 年，糖尿病'), '高血壓 10 年，糖尿病');
+  // 擴散：簽核欄找到的姓名，內文其他地方也遮
+  assert.ok(!run('報告者：林志明\n已由林志明確認').includes('林志明'));
+});

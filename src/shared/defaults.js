@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function (RtCodes) {
   'use strict';
 
-  const CONFIG_VERSION = 20;
+  const CONFIG_VERSION = 21;
 
   // ---- 共用片段 ----
   const CJK = String.raw`一-鿿`;
@@ -28,6 +28,11 @@
   const NAME_END = '及和與的之於在今已因並陪同表說也是有前來到等經';
   const EN_BY = '(?:[Rr]eported|[Ss]igned|[Dd]ictated|[Rr]eviewed|[Vv]erified|[Aa]pproved|[Ii]nterpreted|[Pp]erformed|[Ee]xamined|[Tt]ranscribed|[Tt]yped|REPORTED|SIGNED|DICTATED|REVIEWED|VERIFIED|APPROVED|INTERPRETED|PERFORMED|EXAMINED)';
   const EN_ROLE = '(?:Pathologist|Radiologist|Physician|Surgeon|Doctor|Attending|Resident|Fellow|Nurse|Technologist|Technician|Consultant|Reporter|PATHOLOGIST|RADIOLOGIST|PHYSICIAN|SURGEON|DOCTOR|ATTENDING|RESIDENT|NURSE|TECHNOLOGIST|TECHNICIAN|CONSULTANT|REPORTER)(?=[ \t]*[:：])';
+  // 簽核欄位（後面要有冒號，或空格接常見姓氏開頭的姓名）
+  const SIGNERS = '(?:報告者|報告人|審核者|審核人|審核|覆核者|覆核|確認者|確認人|簽核|簽名|簽章|記錄者|紀錄者|記錄人|紀錄人|執行者|執行人|檢查者|檢查人|判讀者|判讀|打字者|打字|繕打|開單者|開單人|送檢者|申請者|申請人|負責人|技術員)';
+  // 判讀、審核欄後面常見的結果字（不是姓名）
+  const NOT_RESULT = '(?:正常|異常|陰性|陽性|良性|惡性|無|未|不|待|同上|如上|通過|完成|已|是|否|有)';
+  const EN_SIGNERS = '(?:Typist|Transcriptionist|Typed by|Transcribed by|Verified by|Confirmed by|Approved by|Reviewed by|Requested by|Operator|Technologist|Technician|Radiographer)';
   const CITY = String.raw`(?:臺北|台北|新北|桃園|臺中|台中|臺南|台南|高雄|基隆|新竹|嘉義|苗栗|彰化|南投|雲林|屏東|宜蘭|花蓮|臺東|台東|澎湖|金門|連江)[市縣]`;
   const DIST = String.raw`[${CJK}]{1,3}?[區鄉鎮市]`;
   const LI = String.raw`(?:[${CJK}]{1,3}?[里村](?:${D}+鄰)?)`;
@@ -81,6 +86,32 @@
       id: 'name-english-label', label: '醫護人員', enabled: true, group: 1, flags: '', propagate: true,
       description: '英文簽名欄，如「Reported by: Wang Ta-Ming」「Radiologist: Chen, Chih-Hung」「Pathologist: 陳怡君」',
       pattern: String.raw`(?:${EN_BY}[ ]+by|${EN_ROLE})[ \t]*[:：]?[ \t]*(?:(?:Dr|DR)\.?[ ]*)?(${COMPOUND}[${CJK}]{1,2}|[${CJK}]{2,3}|[A-Z][A-Za-z'-]+(?:(?:,[ ]*|[ ]+)[A-Z][A-Za-z'-]+){1,2})`,
+    },
+    // ---- 0.9.25 新增：簽核欄、職級縮寫、姓名接性別年齡、床號與單號 ----
+    {
+      id: 'name-signer', label: '醫護人員', enabled: true, group: 1, flags: '', propagate: true, propagateGivenName: true,
+      description: '簽核欄位後的姓名，如「報告者：林志明」「審核：張偉傑」「Typist: Chen Mei-Ling」；找到後全文同名一併遮蔽',
+      pattern: String.raw`(?:${SIGNERS}|${EN_SIGNERS})[ \t　]*[:：][ \t　]*(?:(?:Dr|DR)\.?[ ]*)?(?!${NOT_RESULT})(${COMPOUND}[${CJK}]{1,2}|[${CJK}]{2,3}(?![${CJK}])|[A-Z][A-Za-z'-]+(?:(?:,[ ]*|[ ]+)[A-Z][A-Za-z'-]+){1,2})`,
+    },
+    {
+      id: 'name-signer-space', label: '醫護人員', enabled: true, group: 1, flags: '', propagate: true, propagateGivenName: true,
+      description: '簽核欄位或職級縮寫後空格接姓名，如「主治 洪志明」「確認者 王大同」「VS 蘇怡君」「R1 莊子謙」',
+      pattern: String.raw`(?:${SIGNERS}|主治|主診|(?<![A-Za-z])(?:VS|CR|NP|PGY[1-3]?|R[1-5]|Int|Fellow|F[1-3])(?![A-Za-z0-9]))[ \t　]+(${COMPOUND}[${CJK}]{1,2}|${NOT_NAME}[${SURNAMES}](?![${NOT_GIVEN}])[${CJK}]{1,2})(?=$|[^${CJK}]|[${NAME_END}])`,
+    },
+    {
+      id: 'name-sex-age', label: '姓名', enabled: true, group: 1, flags: '', propagate: true, propagateGivenName: true,
+      description: '姓名後面接性別或年齡，如「王小明(男) 65歲」「林美惠（女，58歲）」「陳志強 男 72歲」',
+      pattern: String.raw`(${COMPOUND}[${CJK}]{1,2}|${NOT_NAME}[${SURNAMES}](?![${NOT_GIVEN}])[${CJK}]{1,2})(?:[ \t　]*[（(][ \t　]*[男女](?:性)?|[ \t　]+[男女](?:性)?[ \t　]*[,，、/]?[ \t　]*${D}{1,3}[ \t　]*歲)`,
+    },
+    {
+      id: 'bed-no', label: '床號', enabled: true, group: 1, flags: 'i',
+      description: '「床號：」「床位：」「Bed No.」後的號碼',
+      pattern: String.raw`(?:床號|床位|病床號?|Bed\s*(?:No\.?|#))\s*[:：#]?\s*([A-Za-z0-9-]{1,10})`,
+    },
+    {
+      id: 'order-no', label: '單號', enabled: true, group: 1, flags: 'i',
+      description: '檢查單號、檢體編號、Accession No. 等可回查病人的號碼',
+      pattern: String.raw`(?:[${CJK}]{0,4}單號|檢查編號|檢體編號|檢體號|收件號|醫令號|報告編號|Accession\s*(?:No\.?|Number|#)?|Acc\.?\s*No\.?|(?:Order|Exam|Study|Request|Specimen)\s*(?:No\.?|Number|#|ID))\s*[:：#]?\s*(?=[A-Za-z-]*[0-9])([A-Za-z0-9-]{4,})`,
     },
     {
       id: 'tw-id', label: '身分證字號', enabled: true, group: 0, flags: 'i',
@@ -180,6 +211,7 @@
   };
 
   const NAME_RULES_V9 = ['name-full-title', 'name-after-title', 'name-relation', 'name-spaced', 'name-english-label'];
+  const RULES_V21 = ['name-signer', 'name-signer-space', 'name-sex-age', 'bed-no', 'order-no'];
 
   // ---- 檢查報告裁切規則（依 templates/Pca_case 的取捨方式） ----
   // 規則由上往下，用第一個符合的。比對不分大小寫；title／keep 有括號群組時只留括號內的文字。
@@ -189,11 +221,19 @@
   // 病理：診斷段到哪裡結束（大體描述、顯微描述、摘要表開始）
   const PATH_DX_END = String.raw`specimens? submitted|^\W*The specimens?\b[^.\n]*\bsubmitted|^\W*(?:SUMMARY OF GROSS|MICROSCOPIC|GROSS)|^All for section`;
   // 病理摘要表（synoptic）裡放療會用到的項目：要有填值才留；另留寫出距離的 margin 句
-  const PATH_SYNOPTIC = [
+  const PATH_SYNOPTIC_V20 = [
     String.raw`^\W*(?:Histologic (?:type|grade)|Tumou?r size|(?:Surgical |Closest )?margins?(?: status)?|Lymph ?nodes?|Lymphovascular invasion|Perineural invasion|Extra[\w-]*(?: [\w-]+){0,3} (?:invasion|extension)|Depth of invasion|Estrogen receptor|Progesterone receptor|ER|PR|HER-?2(?:/neu)?|Ki-?67)\b[^:：\n]*[:：][ \t]*\S`,
-    String.raw`^\W*(?:Surgical )?margins?\s*[:：]\s*$|^\W*(?:un)?involved by\b`, // 「Surgical margins:」下一行才寫結果
+    String.raw`^\W*(?:Surgical )?margins?\s*[:：]\s*$|^\W*(?:un)?involved by\b`,
     String.raw`\bmargins?\b[^.\n]*\b\d+(?:\.\d+)?\s*(?:cm|mm)\b|\b\d+(?:\.\d+)?\s*(?:cm|mm)\b[^.\n]*\bmargins?\b`,
   ];
+  const SENT = String.raw`(?:[^.\n]|\.(?=\d))*`;
+  const PATH_SYNOPTIC = [
+    String.raw`^\W*(?:Histologic (?:type|grade)|Tumou?r (?:size|site|location|focality)|Laterality|(?:Surgical |Closest )?margins?(?: status)?|Lymph ?nodes?|Lymphovascular invasion|Perineural invasion|Extra[\w-]*(?: [\w-]+){0,3} (?:invasion|extension)|Depth of invasion|Estrogen receptor|Progesterone receptor|ER|PR|HER-?2(?:/neu)?|Ki-?67|Gleason[\w ]*|Grade group|Treatment effect|Tumou?r regression[\w ]*|Residual (?:tumou?r|cancer)[\w ]*|p16|EBER[\w-]*|HPV[\w ]*|Mismatch repair[\w ]*|MMR|MLH1|PMS2|MSH[26]|PD-?L1[\w ()]*|EGFR|ALK|ROS-?1|KRAS|NRAS|BRAF|IDH-?[12]?|MGMT[\w ]*|1p/19q[\w ]*)\b[^:：\n]*[:：][ \t]*\S`,
+    String.raw`^\W*(?:Surgical )?margins?\s*[:：]\s*$|^\W*(?:un)?involved by\b`, // 「Surgical margins:」下一行才寫結果
+    // 寫出距離的 margin 句：只留那一句（大體描述的其他句子不留）；句中的小數點不算句號
+    String.raw`(?:^|\.\s+)(${SENT}\bmargins?\b${SENT}\b\d+(?:\.\d+)?\s*(?:cm|mm)\b${SENT}|${SENT}\b\d+(?:\.\d+)?\s*(?:cm|mm)\b${SENT}\bmargins?\b${SENT})`,
+  ];
+
 
   const DEFAULT_CLIP = {
     enabled: true,
@@ -644,6 +684,13 @@
         if (!get('pathology-op')) c.rules.splice(at, 0, baseRule('pathology-op'));
         if (!get('breast-sono')) c.rules.splice(c.rules.indexOf(path) + 1 || c.rules.length, 0, baseRule('breast-sono'));
       }
+    }
+    // 0.9.24 以前：手術病理多留生物標記與治療反應、大體描述不再因 margin 被留下；補上簽核欄、床號與單號的遮蔽規則
+    if ((saved.version || 1) < 21) {
+      rules = [...rules, ...base.rules.filter((r) => RULES_V21.includes(r.id) && !rules.some((x) => x.id === r.id))];
+      const op = c && Array.isArray(c.rules) && c.rules.find((r) => r.id === 'pathology-op');
+      const oldKeep = [String.raw`\b[yr]{0,2}pT(?:[0-4x]|is)[a-d]?[^a-z]*N[0-3x]`, ...PATH_SYNOPTIC_V20];
+      if (op && JSON.stringify(op.keep) === JSON.stringify(oldKeep)) op.keep = clone(base.clip.rules.find((r) => r.id === 'pathology-op').keep);
     }
     return {
       version: CONFIG_VERSION,

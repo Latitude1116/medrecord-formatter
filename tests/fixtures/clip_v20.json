@@ -1,0 +1,456 @@
+{
+ "version": 20,
+ "clip": {
+  "enabled": true,
+  "words": {
+   "strong": "\\binva(?:sion|sive|d)|infiltrat|\\bencas|metasta|malignan|suspicious|suspect|extra-?(?:capsular|prostat\\w*|nodal)|\\b(?:EPE|ECE|SVI|ENE)\\b|\\binvolv|\\bmass(?:es)?\\b|destruct|\\b(?:osteo)?(?:lytic|blastic)\\b|thromb|\\bfracture|cord compression|hydronephrosis|perforat|obstruct|fistula|carcinomatosis|seeding|implants?\\b|necro|recurren|progress(?:ion|ive)|lymphadenopathy|enlarged[^,.]*(?:lymph|\\bnodes?\\b|\\bLNs?\\b)|restricted diffusion|water restriction|PI-?RADS\\s*[:：]?\\s*[45]|margins?\\b.*\\bpositive|轉移|侵犯|浸潤|腫塊|惡性|復發",
+   "weak": "enlarge|prominen|increase|decrease|nodul|\\bnodes?\\b|\\bLNs?\\b|lesion|tumou?r|cancer|carcinoma|\\bCA\\b|thicken|atroph|irregular|bulg|abut|obliterat|effac|\\bloss\\b|asymmetr|enhanc|uptake|effusion|ascites|abnormal|\\bcysts?\\b|dilat|swelling|結節|腫大|增厚|積液",
+   "negative": "\\b(?:no|not|nor|none|without|absent|negative|free|nil|neither)\\b|無|未見|未發現|沒有",
+   "normal": "\\b(?:intact|normal|unremarkable|preserved|patent|clear|symmetric(?:al)?)\\b|正常",
+   "uncertain": "\\bno\\.\\s*\\d|\\bno (?:doubt|more than|less than)|\\b(?:no|not|without)\\b[^,.]*\\b(?:regress|respon|improv|resol|spared|chang)|\\bneither\\b[^,.]*\\bspared|^\\W*absent\\b|\\bfree (?:air|gas|fluid)|\\b(?:cannot|can't|could not|not)\\b[^,.]*\\b(?:exclu|rule|ruling)|\\bno\\b[^,.]*\\bchange|\\bnot (?:only|seen (?:on|in) (?:the )?(?:prior|previous)|(?:seen|noted) (?:previously|before))|without[^,.]*\\bchange|\\bno longer (?:intact|normal|clear|patent)|\\bnot (?:intact|normal|clear|patent|preserved|free)|possib|probab|indeterminate|equivocal|無法排除|不能排除|疑似",
+   "boiler": "^\\W*(?:Indications?|Comparison|Clinical (?:history|information|data)|Techniques?|Protocol|PROCEDURE)\\b|^\\W*It is our understanding that|\\(pM\\)\\s*pM[bx]\\b|^(?:RESULT|FINDINGS?|DESCRIPTION|REPORT)\\s*[:：]?\\s*$|\\b(?:shows?|reveals?|demonstrates?)\\s*[:：]\\s*$",
+   "appendix": "The follow(?:ing)? appendix|Imaging Modality"
+  },
+  "dates": [
+   "檢體日期",
+   "發行日期",
+   "報告日期",
+   "檢查日期"
+  ],
+  "noise": [
+   "^=+【.*$",
+   "^ICD_10_PCS代碼.*$",
+   "^開單日期.*(?:\\n+[^\\s\\d].*?[ \\t　]{2,}.*\\d{4}/\\d{1,2}/\\d{1,2}.*)?$",
+   "^影像上傳日期.*$",
+   "^病理報告.*$",
+   "^檢體日期.*$",
+   "^放射線檢查診斷\\s*[:：]?\\s*$",
+   "^.*專科醫師\\s*[:：].*$",
+   "^\\s*Pathologist\\s*[:：].*$",
+   "^\\s*頁碼.*$"
+  ],
+  "rules": [
+   {
+    "id": "bone-neg",
+    "name": "Bone scan（無轉移）",
+    "enabled": true,
+    "match": "^(?=[\\s\\S]*(?:whole\\s*body\\s*(?:bone\\s*)?scan|bone\\s*scan))[\\s\\S]*\\bno\\b(?!\\s+other)[^.]*metasta",
+    "dates": [
+     "報告日期"
+    ],
+    "title": "^PROCEDURE\\s*[:：]\\s*(?:\\d+\\s+)?(.+)$",
+    "titleInline": true,
+    "keep": [
+     "metasta|suspicious|malignan|indeterminate|equivocal|fracture"
+    ],
+    "sections": [],
+    "keepIfMissing": "",
+    "findings": "flag"
+   },
+   {
+    "id": "bone",
+    "name": "Bone scan",
+    "enabled": true,
+    "match": "whole\\s*body\\s*(?:bone\\s*)?scan|bone\\s*scan\\b[\\s\\S]*^\\s*RESULT",
+    "dates": [
+     "報告日期"
+    ],
+    "title": "^PROCEDURE\\s*[:：]\\s*(?:\\d+\\s+)?(.+)$",
+    "titleInline": true,
+    "keep": [],
+    "sections": [
+     {
+      "from": "^(?:RESULT|IMP)",
+      "to": ""
+     }
+    ],
+    "keepIfMissing": "",
+    "findings": ""
+   },
+   {
+    "id": "ria",
+    "name": "檢驗（PSA 等）",
+    "enabled": true,
+    "match": "^ITEM\\b[\\s\\S]*^RESULT\\s*[:：]",
+    "dates": [
+     "檢體日期",
+     "檢查日期"
+    ],
+    "title": "",
+    "titleInline": false,
+    "keep": [],
+    "sections": [
+     {
+      "from": "^ITEM\\b",
+      "to": "^(?:REMARKS?|REFERENCE|備註|參考值)"
+     }
+    ],
+    "keepIfMissing": "",
+    "findings": ""
+   },
+   {
+    "id": "pathology-op",
+    "name": "手術病理",
+    "enabled": true,
+    "match": "(?:病理報告|病理編號)[\\s\\S]*\\b\\w*(?:ectomy|dissection|resection|excision)\\b",
+    "dates": [
+     "發行日期",
+     "報告日期"
+    ],
+    "title": "",
+    "titleInline": false,
+    "keep": [
+     "\\b[yr]{0,2}pT(?:[0-4x]|is)[a-d]?[^a-z]*N[0-3x]",
+     "^\\W*(?:Histologic (?:type|grade)|Tumou?r size|(?:Surgical |Closest )?margins?(?: status)?|Lymph ?nodes?|Lymphovascular invasion|Perineural invasion|Extra[\\w-]*(?: [\\w-]+){0,3} (?:invasion|extension)|Depth of invasion|Estrogen receptor|Progesterone receptor|ER|PR|HER-?2(?:/neu)?|Ki-?67)\\b[^:：\\n]*[:：][ \\t]*\\S",
+     "^\\W*(?:Surgical )?margins?\\s*[:：]\\s*$|^\\W*(?:un)?involved by\\b",
+     "\\bmargins?\\b[^.\\n]*\\b\\d+(?:\\.\\d+)?\\s*(?:cm|mm)\\b|\\b\\d+(?:\\.\\d+)?\\s*(?:cm|mm)\\b[^.\\n]*\\bmargins?\\b"
+    ],
+    "sections": [
+     {
+      "from": "",
+      "to": "specimens? submitted|^\\W*The specimens?\\b[^.\\n]*\\bsubmitted|^\\W*(?:SUMMARY OF GROSS|MICROSCOPIC|GROSS)|^All for section"
+     },
+     {
+      "from": "^\\W*(?:ADDENDUM|補充報告|修正報告)",
+      "to": ""
+     }
+    ],
+    "keepIfMissing": "",
+    "findings": "strong"
+   },
+   {
+    "id": "pathology",
+    "name": "病理",
+    "enabled": true,
+    "match": "病理報告|病理編號|^The specimens? submitted|^MICROSCOPIC",
+    "dates": [
+     "發行日期",
+     "報告日期"
+    ],
+    "title": "",
+    "titleInline": false,
+    "keep": [
+     "\\b[yr]{0,2}pT(?:[0-4x]|is)[a-d]?[^a-z]*N[0-3x]"
+    ],
+    "sections": [
+     {
+      "from": "",
+      "to": "specimens? submitted|^\\W*The specimens?\\b[^.\\n]*\\bsubmitted|^\\W*(?:SUMMARY OF GROSS|MICROSCOPIC|GROSS)|^All for section"
+     },
+     {
+      "from": "^\\W*(?:ADDENDUM|補充報告|修正報告)",
+      "to": ""
+     }
+    ],
+    "keepIfMissing": "Gleason",
+    "findings": "strong"
+   },
+   {
+    "id": "breast-sono",
+    "name": "乳房超音波（勾選表單）",
+    "enabled": true,
+    "match": "^\\W*A\\.\\s*Mass(?:es)?\\s*[:：][\\s\\S]*\\bFin\\w*\\s+assessment",
+    "dates": [
+     "報告日期",
+     "檢查日期"
+    ],
+    "heading": "Breast sono",
+    "title": "",
+    "titleInline": false,
+    "keep": [
+     "^\\W*[A-G]\\.\\s*[^:：\\n]+[:：][ \\t]*\\S",
+     "\\(\\s*[VvXx✓√]\\s*\\)\\s*(?:Yes|Axillary|Supraclavicular|Internal|Cervical)"
+    ],
+    "sections": [
+     {
+      "from": "^\\W*H\\.\\s*Fin\\w*\\s+assessment",
+      "to": "^\\W*J\\.\\s*COMMENTS?"
+     }
+    ],
+    "keepIfMissing": "",
+    "findings": "strong"
+   },
+   {
+    "id": "imaging",
+    "name": "影像（MRI／CT 等）",
+    "enabled": true,
+    "match": "^\\W*(?:IMP|IMPRESSION|CONCLUSION)\\b|放射線檢查診斷",
+    "dates": [
+     "報告日期",
+     "檢查日期"
+    ],
+    "title": "^(?=.*(?:M\\.?R\\.?I|\\bC\\.?T\\b|\\bPET\\b|SONO|ULTRASO|X-?RAY|\\bCHEST\\b|\\bKUB\\b|SCINTI|SPECT|MAMMO))(?:PROCEDURE\\s*[:：]\\s*(?:\\d+\\s+)?)?(.+?)(?:\\s+MEDIUM)?(?:\\s*[一-鿿].*)?$",
+    "titleInline": false,
+    "keep": [
+     "\\bSe(?:r|ries)?\\b[^)\\n]{0,20}\\bIm(?:g|ages?)?\\b|\\bImg?\\s*[:#]\\s*\\d",
+     "\\b[cpyr]{1,2}T(?:[0-4x]|is)[a-d]?[^a-z]*N[0-3x]"
+    ],
+    "sections": [
+     {
+      "from": "^\\W*(?:IMP|IMPRESSION|CONCLUSION)\\b",
+      "to": "The follow(?:ing)? appendix|Imaging Modality|[□■]"
+     },
+     {
+      "from": "^\\W*(?:ADDENDUM|補充報告|修正報告)",
+      "to": ""
+     }
+    ],
+    "keepIfMissing": "",
+    "findings": "keep"
+   }
+  ]
+ },
+ "rules": [
+  {
+   "id": "name-labeled",
+   "label": "姓名",
+   "enabled": true,
+   "group": 1,
+   "flags": "",
+   "propagate": true,
+   "propagateGivenName": true,
+   "description": "「姓名：」「病人：」「家屬：」「醫師：」等標記後的人名；找到後全文同名一併遮蔽",
+   "pattern": "(?:姓名\\s*[:：]?|(?:病患姓名|病人姓名|患者姓名|病患|病人|患者|個案|家屬|聯絡人|緊急聯絡人|主治醫師|住院醫師|醫師|護理師|Patient\\s*Name|[Nn]ame|NAME)\\s*[:：])\\s*(?!男性|女性)((?:歐陽|司馬|諸葛|上官|司徒|張簡|范姜|端木|皇甫)[一-鿿]{1,2}|[一-鿿]{2,3}|[A-Z][A-Za-z'-]+(?:(?:,[ ]*|[ ]+)[A-Z][A-Za-z'-]*){1,2})"
+  },
+  {
+   "id": "name-honorific",
+   "label": "姓名",
+   "enabled": true,
+   "group": 0,
+   "flags": "",
+   "description": "常見姓氏＋稱謂，如「王先生」「林小姐」「陳阿嬤」",
+   "pattern": "[陳林黃張李王吳劉蔡楊許鄭謝洪郭邱曾廖賴徐周葉蘇莊呂江何蕭羅高潘簡朱鍾游彭詹胡施沈余盧梁趙顏柯翁魏孫戴范方宋鄧杜傅侯溫薛丁馬蔣唐卓藍馮姚石董紀歐程連古汪湯姜田康鄒白涂尤巫韓龔嚴袁黎金阮陸倪夏童邵](?:先生|小姐|女士|太太|阿姨|伯伯|阿伯|阿嬤|阿公|奶奶|爺爺|老師|同學)"
+  },
+  {
+   "id": "name-staff",
+   "label": "醫護人員",
+   "enabled": true,
+   "group": 0,
+   "flags": "",
+   "description": "常見姓氏＋醫護職稱，如「陳醫師」「林護理師」",
+   "pattern": "[陳林黃張李王吳劉蔡楊許鄭謝洪郭邱曾廖賴徐周葉蘇莊呂江何蕭羅高潘簡朱鍾游彭詹胡施沈余盧梁趙顏柯翁魏孫戴范方宋鄧杜傅侯溫薛丁馬蔣唐卓藍馮姚石董紀歐程連古汪湯姜田康鄒白涂尤巫韓龔嚴袁黎金阮陸倪夏童邵](?:醫師|醫生|護理師|藥師|主任|個管師|社工師|治療師)"
+  },
+  {
+   "id": "name-english-title",
+   "label": "姓名",
+   "enabled": true,
+   "group": 0,
+   "flags": "",
+   "description": "Mr./Mrs./Ms./Dr. + 英文姓名",
+   "pattern": "\\b(?:Mr|Mrs|Ms|Miss|Dr)\\.?\\s+[A-Z][a-z]+(?:\\s+[A-Z][a-z]+)?"
+  },
+  {
+   "id": "name-full-title",
+   "label": "姓名",
+   "enabled": true,
+   "group": 1,
+   "flags": "",
+   "propagate": true,
+   "propagateGivenName": true,
+   "description": "完整姓名＋職稱或稱謂，如「王大明醫師」「林小華 主任」「陳大文先生」；找到後全文同名一併遮蔽",
+   "pattern": "((?:歐陽|司馬|諸葛|上官|司徒|張簡|范姜|端木|皇甫)[一-鿿]{1,2}|(?!曾[罹患有經中接做在因於得是被住開行使服任擔當多]|高[血燒齡度危風]|何[時處種]|方[式法面便向]|連[續同日]|程[度序]|康[復]|白[血天內班]|石[頭化]|金[屬額]|古[代]|尤[其]|夏[天季]|黃[疸色]|童[年]|馬[上]|施[打行予作]|溫[度]|周[邊圍]|左[側邊]|安[排寧全靜]|于|於|余[下])[陳林黃張李王吳劉蔡楊許鄭謝洪郭邱曾廖賴徐周葉蘇莊呂江何蕭羅高潘簡朱鍾游彭詹胡施沈余盧梁趙顏柯翁魏孫戴范方宋鄧杜傅侯溫薛丁馬蔣唐卓藍馮姚石董紀歐程連古汪湯姜田康鄒白涂尤巫韓龔嚴袁黎金阮陸倪夏童邵](?![級階院科診區醫部室組年資度危險口])[一-鿿]{2})[ \\t　]?(?:(?:主治醫師|住院醫師|醫師|醫生|護理師|專科護理師|藥師|主任|副主任|個管師|社工師|治療師|放射師|醫檢師|營養師|心理師|技術師|教授|副教授)|(?:先生|小姐|女士|太太))"
+  },
+  {
+   "id": "name-after-title",
+   "label": "醫護人員",
+   "enabled": true,
+   "group": 1,
+   "flags": "",
+   "propagate": true,
+   "propagateGivenName": true,
+   "description": "職稱後空一格接三字姓名，如「判讀醫師 蔡宗翰」「會診 鄭家豪」",
+   "pattern": "(?:(?:主治醫師|住院醫師|醫師|醫生|護理師|專科護理師|藥師|主任|副主任|個管師|社工師|治療師|放射師|醫檢師|營養師|心理師|技術師|教授|副教授)|會診|照會)[ \\t　]+((?:歐陽|司馬|諸葛|上官|司徒|張簡|范姜|端木|皇甫)[一-鿿]{1,2}|(?!曾[罹患有經中接做在因於得是被住開行使服任擔當多]|高[血燒齡度危風]|何[時處種]|方[式法面便向]|連[續同日]|程[度序]|康[復]|白[血天內班]|石[頭化]|金[屬額]|古[代]|尤[其]|夏[天季]|黃[疸色]|童[年]|馬[上]|施[打行予作]|溫[度]|周[邊圍]|左[側邊]|安[排寧全靜]|于|於|余[下])[陳林黃張李王吳劉蔡楊許鄭謝洪郭邱曾廖賴徐周葉蘇莊呂江何蕭羅高潘簡朱鍾游彭詹胡施沈余盧梁趙顏柯翁魏孫戴范方宋鄧杜傅侯溫薛丁馬蔣唐卓藍馮姚石董紀歐程連古汪湯姜田康鄒白涂尤巫韓龔嚴袁黎金阮陸倪夏童邵][一-鿿]{2})(?![一-鿿])"
+  },
+  {
+   "id": "name-relation",
+   "label": "姓名",
+   "enabled": true,
+   "group": 1,
+   "flags": "",
+   "propagate": true,
+   "propagateGivenName": true,
+   "description": "病人或家屬稱謂後的姓名，如「其女兒王小美陪同」「配偶 李美華」「病人黃志成及家屬」",
+   "pattern": "(?:病人|病患|患者|個案|案主|家屬|配偶|案妻|案夫|太太|妻子|丈夫|老公|老婆|女兒|兒子|長子|長女|次子|次女|母親|父親|媽媽|爸爸|姊姊|姐姐|妹妹|哥哥|弟弟|孫子|孫女|媳婦|女婿|聯絡人|代理人|簽署人|立同意書人)[ \\t　]*[:：]?[ \\t　]*((?:歐陽|司馬|諸葛|上官|司徒|張簡|范姜|端木|皇甫)[一-鿿]{1,2}|(?!曾[罹患有經中接做在因於得是被住開行使服任擔當多]|高[血燒齡度危風]|何[時處種]|方[式法面便向]|連[續同日]|程[度序]|康[復]|白[血天內班]|石[頭化]|金[屬額]|古[代]|尤[其]|夏[天季]|黃[疸色]|童[年]|馬[上]|施[打行予作]|溫[度]|周[邊圍]|左[側邊]|安[排寧全靜]|于|於|余[下])[陳林黃張李王吳劉蔡楊許鄭謝洪郭邱曾廖賴徐周葉蘇莊呂江何蕭羅高潘簡朱鍾游彭詹胡施沈余盧梁趙顏柯翁魏孫戴范方宋鄧杜傅侯溫薛丁馬蔣唐卓藍馮姚石董紀歐程連古汪湯姜田康鄒白涂尤巫韓龔嚴袁黎金阮陸倪夏童邵](?![級階院科診區醫部室組年資度危險口])[一-鿿]{2})(?=$|[^一-鿿]|[及和與的之於在今已因並陪同表說也是有前來到等經])"
+  },
+  {
+   "id": "name-spaced",
+   "label": "姓名",
+   "enabled": true,
+   "group": 1,
+   "flags": "",
+   "propagate": true,
+   "propagateGivenName": true,
+   "description": "字之間有空格的姓名，如「病人：王 大 明」",
+   "pattern": "(?:姓名|病人|病患|患者|個案|家屬|醫師|Name|NAME)[ \\t　]*[:：]?[ \\t　]*([一-鿿](?:[ 　][一-鿿]){1,2})(?![ 　]?[一-鿿])"
+  },
+  {
+   "id": "name-english-label",
+   "label": "醫護人員",
+   "enabled": true,
+   "group": 1,
+   "flags": "",
+   "propagate": true,
+   "description": "英文簽名欄，如「Reported by: Wang Ta-Ming」「Radiologist: Chen, Chih-Hung」「Pathologist: 陳怡君」",
+   "pattern": "(?:(?:[Rr]eported|[Ss]igned|[Dd]ictated|[Rr]eviewed|[Vv]erified|[Aa]pproved|[Ii]nterpreted|[Pp]erformed|[Ee]xamined|[Tt]ranscribed|[Tt]yped|REPORTED|SIGNED|DICTATED|REVIEWED|VERIFIED|APPROVED|INTERPRETED|PERFORMED|EXAMINED)[ ]+by|(?:Pathologist|Radiologist|Physician|Surgeon|Doctor|Attending|Resident|Fellow|Nurse|Technologist|Technician|Consultant|Reporter|PATHOLOGIST|RADIOLOGIST|PHYSICIAN|SURGEON|DOCTOR|ATTENDING|RESIDENT|NURSE|TECHNOLOGIST|TECHNICIAN|CONSULTANT|REPORTER)(?=[ \t]*[:：]))[ \\t]*[:：]?[ \\t]*(?:(?:Dr|DR)\\.?[ ]*)?((?:歐陽|司馬|諸葛|上官|司徒|張簡|范姜|端木|皇甫)[一-鿿]{1,2}|[一-鿿]{2,3}|[A-Z][A-Za-z'-]+(?:(?:,[ ]*|[ ]+)[A-Z][A-Za-z'-]+){1,2})"
+  },
+  {
+   "id": "tw-id",
+   "label": "身分證字號",
+   "enabled": true,
+   "group": 0,
+   "flags": "i",
+   "description": "身分證字號、居留證號（新舊式），未驗檢查碼以避免漏抓",
+   "pattern": "(?<![A-Za-z0-9])[A-Z][12ABCD89][0-9]{8}(?![A-Za-z0-9])"
+  },
+  {
+   "id": "mrn-labeled",
+   "label": "病歷號",
+   "enabled": true,
+   "group": 1,
+   "flags": "i",
+   "description": "「病歷號：」「MRN:」「Chart No.」後的號碼",
+   "pattern": "(?:病歷號碼|病歷編號|病歷號|病歷|MRN|Chart\\s*No\\.?|Medical\\s*Record\\s*(?:No\\.?|Number)|Hospital\\s*No\\.?)\\s*[:：#]?\\s*(?![0-9]{3,4}[/.-][0-9]{1,2}[/.-])(?=[A-Za-z-]*[0-9])([A-Za-z0-9-]{4,})"
+  },
+  {
+   "id": "nhi-card",
+   "label": "健保卡號",
+   "enabled": true,
+   "group": 1,
+   "flags": "",
+   "description": "「健保卡號：」後的號碼",
+   "pattern": "(?:健保卡號|健保號碼|健保卡)\\s*[:：]?\\s*([0-9]{8,12})"
+  },
+  {
+   "id": "mobile",
+   "label": "電話",
+   "enabled": true,
+   "group": 0,
+   "flags": "",
+   "description": "台灣手機（09xx-xxx-xxx、+886 9xx…）",
+   "pattern": "(?<![0-9])(?:\\+?886[-\\s]?9|09)[0-9]{2}[-\\s]?[0-9]{3}[-\\s]?[0-9]{3}(?![0-9])"
+  },
+  {
+   "id": "landline",
+   "label": "電話",
+   "enabled": true,
+   "group": 0,
+   "flags": "",
+   "description": "台灣市話（02-2345-6789、(04)2234-5678…）",
+   "pattern": "(?<![0-9])(?:\\(0[2-8][0-9]?\\)|（0[2-8][0-9]?）|0[2-8][0-9]?)[-\\s]?[0-9]{3,4}[-\\s]?[0-9]{4}(?![0-9])"
+  },
+  {
+   "id": "phone-labeled",
+   "label": "電話",
+   "enabled": true,
+   "group": 1,
+   "flags": "i",
+   "description": "「電話：」「Tel:」後的號碼（含分機）",
+   "pattern": "(?:聯絡電話|行動電話|電話|手機|Tel|Phone|Mobile)\\s*[:：]?\\s*([+0-9()（）\\- \\t#]{6,}[0-9])"
+  },
+  {
+   "id": "email",
+   "label": "Email",
+   "enabled": true,
+   "group": 0,
+   "flags": "",
+   "description": "電子郵件",
+   "pattern": "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}"
+  },
+  {
+   "id": "dob-labeled",
+   "label": "出生日期",
+   "enabled": true,
+   "group": 1,
+   "flags": "i",
+   "description": "「出生日期：」「生日：」「DOB:」後的日期（一般臨床日期不遮蔽）",
+   "pattern": "(?:出生日期|出生年月日|生日|DOB|D\\.O\\.B\\.?|Date\\s*of\\s*Birth|Birth\\s*Date)\\s*[:：]?\\s*((?:民國\\s*)?[0-9０-９]{2,4}\\s*[年/.\\-]\\s*[0-9０-９]{1,2}\\s*[月/.\\-]\\s*[0-9０-９]{1,2}\\s*日?)"
+  },
+  {
+   "id": "address-labeled",
+   "label": "地址",
+   "enabled": true,
+   "group": 1,
+   "flags": "i",
+   "description": "「地址：」「住址：」後到換行或逗號為止",
+   "pattern": "(?:戶籍地址|通訊地址|居住地址|地址|住址|戶籍地|Address)\\s*[:：]\\s*([^\\n，,；;]+)"
+  },
+  {
+   "id": "address-city",
+   "label": "地址",
+   "enabled": true,
+   "group": 0,
+   "flags": "",
+   "description": "縣市開頭的地址（台北市大安區…路…號）",
+   "pattern": "(?:臺北|台北|新北|桃園|臺中|台中|臺南|台南|高雄|基隆|新竹|嘉義|苗栗|彰化|南投|雲林|屏東|宜蘭|花蓮|臺東|台東|澎湖|金門|連江)[市縣](?:[一-鿿]{1,3}?[區鄉鎮市](?:[一-鿿]{1,3}?[里村](?:[0-9０-９]+鄰)?)?(?:[一-鿿0-9０-９]{1,6}?(?:路|街|大道)(?:[一二三四五六七八九十0-9０-９]+段)?(?:[0-9０-９]+巷)?(?:[0-9０-９]+弄)?(?:[0-9０-９]+(?:之[0-9０-９]+)?號)?(?:[0-9０-９]+樓)?(?:之[0-9０-９]+)?)?|[一-鿿0-9０-９]{1,6}?(?:路|街|大道)(?:[一二三四五六七八九十0-9０-９]+段)?(?:[0-9０-９]+巷)?(?:[0-9０-９]+弄)?(?:[0-9０-９]+(?:之[0-9０-９]+)?號)?(?:[0-9０-９]+樓)?(?:之[0-9０-９]+)?)"
+  },
+  {
+   "id": "address-road",
+   "label": "地址",
+   "enabled": true,
+   "group": 0,
+   "flags": "",
+   "description": "沒有縣市、但有「…路…號」的地址",
+   "pattern": "(?![住在於到往搬移])[一-鿿]{1,4}(?:路|街|大道)(?:[一二三四五六七八九十0-9０-９]+段)?(?:[0-9０-９]+巷)?(?:[0-9０-９]+弄)?[0-9０-９]+(?:之[0-9０-９]+)?號(?:[0-9０-９]+樓)?(?:之[0-9０-９]+)?"
+  },
+  {
+   "id": "report-mrn",
+   "label": "病歷號",
+   "enabled": true,
+   "group": 1,
+   "flags": "",
+   "propagate": true,
+   "description": "報告表頭「【病歷號 姓名】」的病歷號",
+   "pattern": "【\\s*([A-Za-z0-9-]{4,})\\s"
+  },
+  {
+   "id": "report-name",
+   "label": "姓名",
+   "enabled": true,
+   "group": 1,
+   "flags": "",
+   "propagate": true,
+   "propagateGivenName": true,
+   "description": "報告表頭「【病歷號 姓名】」的姓名",
+   "pattern": "【\\s*[A-Za-z0-9-]{4,}\\s+([^】\\n]+?)\\s*】"
+  },
+  {
+   "id": "report-staff",
+   "label": "醫護人員",
+   "enabled": true,
+   "group": 0,
+   "flags": "",
+   "propagate": true,
+   "description": "報告表頭「開單日期」下一行、日期後面的醫師姓名",
+   "pattern": "(?<=開單日期[^\\n]*\\n+[^\\n]*[0-9]{4}/[0-9]{1,2}/[0-9]{1,2}[^\\n]*[ \\t　])(?:[一-鿿]{2,4}|[A-Z][a-z]+(?:-[A-Z][a-z]+)+|[A-Z][a-z]+ [A-Z][a-z]+)(?=\\s|$)"
+  },
+  {
+   "id": "report-dr",
+   "label": "醫護人員",
+   "enabled": true,
+   "group": 1,
+   "flags": "",
+   "propagate": true,
+   "description": "Dr.／DR. 後的中文或英文姓名",
+   "pattern": "\\b(?:Dr|DR)\\b\\.?[ ]*([一-鿿]{2,3}|[A-Z][a-z]+(?:-[A-Z][a-z]+)?(?:[ ]+[A-Z][a-z]+)?)"
+  },
+  {
+   "id": "report-license",
+   "label": "證書字號",
+   "enabled": true,
+   "group": 1,
+   "flags": "i",
+   "description": "專科醫師證書字號、Licence No.",
+   "pattern": "(?:專醫字第|Licen[cs]e\\s*No\\.?)[^0-9\\n]{0,12}?([0-9]+)"
+  },
+  {
+   "id": "report-path-no",
+   "label": "病理編號",
+   "enabled": true,
+   "group": 1,
+   "flags": "",
+   "propagate": true,
+   "description": "「病理編號：」後的號碼",
+   "pattern": "病理(?:編)?號(?:碼)?\\s*[:：]\\s*([A-Za-z0-9-]{4,})"
+  }
+ ]
+}

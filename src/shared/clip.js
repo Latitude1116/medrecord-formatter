@@ -9,7 +9,7 @@
   'use strict';
 
   const DATE = String.raw`\d{3,4}[/.-]\d{1,2}[/.-]\d{1,2}(?!\d)`;
-  const SPLIT = /^=+【.*(?:\n+ICD_10.*)?|^ICD_10_PCS代碼.*/gm;
+  const SPLIT = /^=+【.*(?:[\r\n]+ICD_10.*)?|^ICD_10_PCS代碼.*/gm;
 
   function validate(cfg) {
     const bad = [];
@@ -53,12 +53,28 @@
     return out;
   }
 
-  /** 規則有括號群組時只留群組內的文字 */
+  /** 規則有括號群組時只留群組內的文字；折行接回的行（多段）也對回原文位置 */
   function groupRanges(line, regex) {
-    const m = regex.exec(line.text);
-    if (!m || m[1] === undefined || line.ranges.length > 1) return line.ranges;
-    const at = line.text.indexOf(m[1], m.index);
-    return [[line.ranges[0][0] + at, line.ranges[0][0] + at + m[1].length]];
+    const g = new RegExp(regex.source, regex.flags.includes('g') ? regex.flags : regex.flags + 'g');
+    const spans = [];
+    for (const m of line.text.matchAll(g)) {
+      if (m[1] === undefined) return line.ranges; // 沒有括號群組：整行
+      if (!m[1]) continue;
+      const from = line.text.indexOf(m[1], m.index);
+      spans.push([from, from + m[1].length]);
+      if (!m[0]) break;
+    }
+    if (!spans.length) return line.ranges;
+    const out = [];
+    let pos = 0; // line.text 是各段以一個空格接起來
+    for (const [s, e] of line.ranges) {
+      for (const [from, to] of spans) {
+        const a = Math.max(from, pos), b = Math.min(to, pos + (e - s));
+        if (a < b) out.push([s + a - pos, s + b - pos]);
+      }
+      pos += e - s + 1;
+    }
+    return out.length ? out : line.ranges;
   }
 
   function findDate(text, start, end, labels) {

@@ -547,3 +547,18 @@ body.presenting .toast { bottom: auto; top: 64px; } /* 不蓋住底部的「上�
 .pv-group-label { font-size: 13px; color: var(--muted); white-space: nowrap; }
 .pv-close { margin-left: 14px; }
 .pv-hidden-note { padding: 2px 10px; border-radius: 999px; background: var(--mask-bg); color: var(--mask-text); font-size: 13px; font-weight: 600; }
+
+/* Exam 推測（參考，不輸出）：一行；依據以浮層顯示，主分頁不會被撐高 */
+.infer-panel { position: relative; margin: -2px 0 6px; font-size: 13px; }
+.infer-row { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; min-width: 0; }
+.infer-row .code-label { white-space: nowrap; color: var(--muted); }
+.infer-dx { font-weight: 600; min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.infer-row .btn, .infer-row .code-chip { white-space: nowrap; flex: none; }
+.infer-detail { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px); max-height: 340px; overflow: auto;
+  background: var(--panel, var(--bg)); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; box-shadow: 0 6px 20px rgba(0, 0, 0, .18); }
+.infer-detail table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.infer-detail th, .infer-detail td { text-align: left; vertical-align: top; padding: 3px 6px; border-bottom: 1px solid var(--border); }
+.infer-detail th { color: var(--muted); font-weight: 500; white-space: nowrap; }
+.infer-detail td:nth-child(-n+4) { white-space: nowrap; }
+.infer-detail tr.guess td:nth-child(3) { color: var(--warn, #b7791f); }
+.infer-warn { margin: 6px 0 0; padding-left: 18px; color: var(--warn, #b7791f); font-size: 12px; }

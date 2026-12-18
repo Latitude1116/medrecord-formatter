@@ -1,4 +1,4 @@
-/* global Deid, Defaults, RtCodes, Roster, ReportClip, LocalLLM, NoteFormat, LlmSetup, Xlsx, Staging, StagingView, EduView, Edu */
+/* global Deid, Defaults, RtCodes, Roster, ReportClip, ExamInfer, LocalLLM, NoteFormat, LlmSetup, Xlsx, Staging, StagingView, EduView, Edu */
 (function () {
   'use strict';
 
@@ -393,6 +393,7 @@
           sec.id === 'dx' ? stagingButton() : null,
           withCodes ? el('div', { id: 'codePanel', class: 'code-panel' }) : null,
           el('span', { class: 'count', 'data-count': sec.id })),
+        sec.id === 'dx' ? el('div', { id: 'inferPanel', class: 'infer-panel', hidden: true }) : null,
         withCodes ? el('div', { id: 'codeDetail' }) : null,
         ...keys.map((key, i) => buildPair(sec, key, sec.title + (sec.multi ? ' ' + (i + 1) : ''))),
         sec.id === 'plan' ? el('div', { class: 'dose-lint', 'data-lint': 'plan', role: 'status', hidden: true }) : null,
@@ -519,6 +520,7 @@
     renderDoseLint();
     syncDxSide();
     renderCodes();
+    renderInfer();
     refreshRoster();
     const n = reviewCount();
     $('#reviewHint').textContent = n ? '⚠ 還有 ' + n + ' 行可能的陽性發現待確認（黃色），目前不在輸出中' : '';
@@ -819,6 +821,69 @@
       el('p', { class: 'note', text: '科內代碼表的內容，不是 NCCN 指引，也可能不是最新；候選只依文字比對，請自行判斷是否適用。' })) : null;
     host.replaceChildren(row);
     if (detailHost) detailHost.replaceChildren(...(detail ? [detail] : []));
+  }
+
+  // ------------------------------------------------------------------
+  // 依 Exam 推測 Dx、分期與 Plan（infer.js）：只顯示在畫面上供參考，不寫進輸出
+  // ------------------------------------------------------------------
+  let inferOpen = false;
+  /** Exam 各格遮蔽後的文字（推測只看遮蔽後的內容，依據裡不會出現姓名） */
+  function examReports() {
+    const out = [];
+    for (const sec of config.template.sections) {
+      if (!sec.clip) continue;
+      for (const key of keysOf(sec)) {
+        const r = results[key];
+        if (!r || !(inputs[key] || '').trim()) continue;
+        const slice = (s, e) => Deid.sliceSegments(r.segments, s, e).map((x) => x.text).join('');
+        const join = (ranges) => ranges.map(([s, e]) => slice(s, e)).join(' ');
+        if (!clipped[key]) { out.push({ name: '', date: '', text: r.output }); continue; }
+        for (const it of clipped[key]) {
+          const lines = it.lines.filter((l) => !l.noise);
+          out.push({ name: it.heading || it.name, date: it.date, text: lines.map((l) => join(l.ranges)).join('\n'), kept: lines.filter((l) => l.keep).map((l) => join(l.out)) });
+        }
+      }
+    }
+    return out;
+  }
+
+  function renderInfer() {
+    const host = $('#inferPanel');
+    if (!host) return;
+    const reports = examReports();
+    const inf = reports.length ? ExamInfer.infer(reports, { sites: Staging.sitesOf(config.staging), codes: config.codes, words: config.clip.words }) : null;
+    host.hidden = !inf || (!inf.dx && !inf.findings.length);
+    if (host.hidden) { host.replaceChildren(); return; }
+    const same = !!inf.dx && (inputs.dx || '').trim() === inf.dx;
+    const toggle = el('button', { type: 'button', class: 'btn btn-sm', 'data-infer': 'why', 'aria-expanded': String(inferOpen), text: '依據 ' + inf.findings.length + ' 項' + (inf.warnings.length ? '・注意 ' + inf.warnings.length : '') + (inferOpen ? ' ▴' : ' ▾'),
+      onclick: () => { inferOpen = !inferOpen; renderInfer(); } });
+    const apply = el('button', { type: 'button', class: 'btn btn-sm btn-primary', 'data-infer': 'apply', text: same ? '✓ 已帶入' : '帶入 Dx', disabled: same || !inf.dx,
+      onclick: () => {
+        const cur = (inputs.dx || '').trim();
+        if (cur && !confirm('Dx 已有內容，要以 Exam 推測的結果取代嗎？\n\n' + inf.dx)) return;
+        inputs.dx = inf.dx;
+        manual.dx = true;
+        const ta = $('textarea[data-id=dx]');
+        if (ta) ta.value = inf.dx;
+        if (inf.plans[0]) { pickedCode = inf.plans[0].code; pickedRegimen = 0; withBoost = true; indOpen = false; }
+        processAll();
+        scheduleLLM('dx');
+        toast('已帶入 Dx：請對照依據核對分期');
+      } });
+    const plans = inf.plans.map((x) => el('button', { type: 'button', class: 'code-chip' + (pickedCode === x.code ? ' active' : ''), 'data-infer-plan': x.code,
+      title: (x.regimen || '') + '（點一下看代碼內容）', text: (x.stageOk ? '✓ ' : '') + x.name,
+      onclick: () => { pickedCode = x.code; pickedRegimen = 0; withBoost = true; indOpen = false; renderCodes(); renderInfer(); } }));
+    const row = el('div', { class: 'infer-row' },
+      el('span', { class: 'code-label', text: 'Exam 推測（參考，不輸出）' }),
+      el('span', { class: 'infer-dx', title: inf.dx || inf.base, text: inf.dx || '（讀不到癌別）' }),
+      apply, toggle, plans.length ? el('span', { class: 'code-label', text: 'Plan' }) : '', ...plans);
+    const detail = inferOpen ? el('div', { class: 'infer-detail', role: 'region', 'aria-label': '推測依據' },
+      el('table', {}, el('thead', {}, el('tr', {}, ...['項目', '判讀', '方式', '來源', '原文（已遮蔽）'].map((t) => el('th', { text: t })))),
+        el('tbody', {}, ...inf.findings.map((f) => el('tr', { class: f.how === '明寫' ? '' : 'guess' },
+          el('td', { text: f.label }), el('td', { text: f.value }), el('td', { text: f.how }), el('td', { text: f.src }), el('td', { text: f.snippet })))) ),
+      inf.warnings.length ? el('ul', { class: 'infer-warn' }, ...inf.warnings.map((w) => el('li', { text: w }))) : '',
+      el('p', { class: 'note', text: '依文字比對推測，可能有誤，請以原始報告為準；推測結果不會出現在輸出，按「帶入 Dx」才會填入。' })) : null;
+    host.replaceChildren(row, ...(detail ? [detail] : []));
   }
 
   /** RT plan：只有一種 regimen 直接顯示；多種時列成單選，帶入選到的那一種 */

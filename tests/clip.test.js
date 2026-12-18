@@ -326,3 +326,35 @@ test('0.8.6 存過的裁切與遮蔽規則升級；使用者改過的不動', ()
   const rules = Defaults.mergeConfig({ version: 14, rules: oldRules }).rules;
   assert.strictEqual(rules.find((r) => r.id === 'report-license').pattern, base.rules.find((r) => r.id === 'report-license').pattern);
 });
+
+test('0.9.24 存過的設定升級：手術病理多留生物標記、大體描述只留 margin 句；補上新的遮蔽規則；改過的不動', () => {
+  const old = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, 'fixtures/clip_v20.json'), 'utf8'));
+  const base = Defaults.defaultConfig();
+  const up = Defaults.mergeConfig(JSON.parse(JSON.stringify(old)));
+  assert.deepStrictEqual(up.clip, base.clip);
+  for (const id of ['name-signer', 'name-signer-space', 'name-sex-age', 'bed-no', 'order-no']) assert.ok(up.rules.some((r) => r.id === id), id);
+  const mine = JSON.parse(JSON.stringify(old));
+  mine.clip.rules.find((r) => r.id === 'pathology-op').keep.push('MY KEEP');
+  mine.rules = mine.rules.filter((r) => r.id !== 'mobile');
+  const up2 = Defaults.mergeConfig(mine);
+  assert.ok(up2.clip.rules.find((r) => r.id === 'pathology-op').keep.includes('MY KEEP'));
+  assert.ok(!up2.rules.some((r) => r.id === 'mobile'), '使用者刪掉的規則不加回');
+});
+
+test('手術病理：大體描述只留寫出 margin 距離的那一句（含折行）；摘要表的生物標記保留', () => {
+  const t = path(`Breast, left, partial mastectomy ---
+Invasive ductal carcinoma
+
+GROSS DESCRIPTION:
+The specimen received consists of a piece of breast tissue measuring 6x5x2 cm, covered by skin measuring 4x1 cm. The tumor is 0.8 cm away from the closest surgical margin, grossly. [specify]
+   The distance from superior margin is 1.5 cm, grossly.
+a1-4: tumor.`, `Histologic grade: Nottingham grade 2
+Ki-67: 20%
+Tumor location: Upper outer quadrant
+Treatment effect: Not identified`).replace('The specimen submitted consists of 4 strips of tissue.\nAll for section. \n', '');
+  const o = out(t.replace('病理報告', '病理報告 partial mastectomy'))[0];
+  assert.match(o, /The tumor is 0\.8 cm away from the closest surgical margin/);
+  assert.match(o, /superior margin is 1\.5 cm/);
+  assert.doesNotMatch(o, /covered by skin|6x5x2/);
+  for (const s of ['Ki-67: 20%', 'Tumor location: Upper outer quadrant', 'Treatment effect: Not identified']) assert.ok(o.includes(s), s);
+});

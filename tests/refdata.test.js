@@ -30,7 +30,13 @@ test('Dx 自動帶入癌別', () => {
   t('cervical squamous cell carcinoma', 'cervix');
   t('endometrial endometrioid adenocarcinoma', 'endometrium');
   t('rectal adenocarcinoma, cT3N1M0', 'rectal');
-  t('glioblastoma', '');
+  t('glioblastoma', 'brain');
+  t('cervical esophageal squamous cell carcinoma, cT3N1M0', 'esophagus');
+  t('esophageal cancer with lung metastasis', 'esophagus');
+  t('rectal adenocarcinoma with liver metastasis', 'rectal');
+  t('pancreatic head adenocarcinoma', 'pancreas');
+  t('vulvar squamous cell carcinoma', 'vulva');
+  t('lymphoma', '');
   t('', '');
 });
 
@@ -107,4 +113,37 @@ test('每個癌別都有 NCCN 連結，且都通過 nccn:open 的網址檢查', 
     assert.ok(RefData.NCCN[c.id], c.id);
     assert.ok(RtCodes.isNccnUrl(RefData.NCCN[c.id]), RefData.NCCN[c.id]);
   }
+});
+
+test('OAR regimen 依分次排序：hypofx → conventional → SBRT', () => {
+  assert.strictEqual(RefData.fxGroup('60 Gy/20 fx（CHHiP）'), 'hypo');
+  assert.strictEqual(RefData.fxGroup('78 Gy/39 fx'), 'conv');
+  assert.strictEqual(RefData.fxGroup('45–50.4 Gy/25–28 fx'), 'conv');
+  assert.strictEqual(RefData.fxGroup('36.25 Gy/5 fx SBRT（PACE）'), 'sbrt');
+  assert.strictEqual(RefData.fxGroup('SRS 1 fx'), 'sbrt');
+  assert.strictEqual(RefData.fxGroup('EBRT＋近接治療累計'), 'other');
+  const rank = { Hypofractionation: 0, Conventional: 1, SBRT: 2, 其他: 3 };
+  for (const [cancer, list] of Object.entries(RefData.OAR)) {
+    const g = RefData.sortByFx(list).map((r) => rank[r.group]);
+    assert.deepStrictEqual(g, [...g].sort((a, b) => a - b), cancer);
+    assert.strictEqual(RefData.sortByFx(list).length, list.length);
+  }
+  assert.deepStrictEqual(RefData.sortByFx(RefData.OAR.prostate).map((r) => r.group[0]), ['H', 'H', 'H', 'H', 'C', 'S', 'S']);
+});
+
+test('NRG 範本：各部位都有表、新癌別可由 Dx 帶入', () => {
+  const nrg = Object.values(RefData.OAR).flat().filter((r) => /^nrg/.test(r.src));
+  assert.ok(nrg.length >= 25, String(nrg.length));
+  for (const id of ['brain', 'esophagus', 'pancreas', 'liver', 'anal', 'bladder', 'vulva']) assert.ok(RefData.OAR[id].length, id);
+  assert.strictEqual(RefData.cancerFromDx('esophageal squamous cell carcinoma, cT3N1M0'), 'esophagus');
+  assert.strictEqual(RefData.cancerFromDx('anal canal squamous cell carcinoma'), 'anal');
+  assert.strictEqual(RefData.cancerFromDx('urothelial carcinoma of bladder'), 'bladder');
+  assert.strictEqual(RefData.cancerFromDx('HCC, BCLC B'), 'liver');
+  assert.strictEqual(RefData.cancerFromDx('rectal adenocarcinoma'), 'rectal');
+  assert.strictEqual(RefData.cancerFromDx('prostate adenocarcinoma'), 'prostate');
+});
+
+test('放射性直腸炎：處理含內視鏡 APC、福馬林、高壓氧', () => {
+  const t = RefData.TOX.proctitis.mgmt.map(([x]) => x).join('\n');
+  for (const re of [/APC/, /福馬林/, /高壓氧/, /sucralfate/, /HOT2/]) assert.match(t, re);
 });

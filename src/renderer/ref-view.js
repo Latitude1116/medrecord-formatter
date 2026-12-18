@@ -47,7 +47,10 @@
     const cur = cancerOf(state.cancer);
     const fromDx = !state.picked && RefData.cancerFromDx(ctx.getDx()) === state.cancer;
     const pick = (id) => { state.cancer = id; state.picked = true; render(kind); };
-    const sites = [...new Set(RefData.CANCERS.map((c) => c.site))];
+    // CANCERS 的順序是 Dx 比對順序；選單依解剖位置排
+    const ORDER = ['頭頸', '中樞', '胸腔', '乳房', '上消化', '下消化', '泌尿', '婦科'];
+    const rank = (s) => { const i = ORDER.findIndex((k) => s.startsWith(k)); return i < 0 ? 99 : i; };
+    const sites = [...new Set(RefData.CANCERS.map((c) => c.site))].sort((a, b) => rank(a) - rank(b));
     const siteSel = el('select', { 'aria-label': '部位', onchange: (e) => pick(RefData.CANCERS.find((c) => c.site === e.target.value).id) },
       ...sites.map((s) => el('option', { value: s, text: s, selected: s === cur.site })));
     const cancerSel = el('select', { 'aria-label': '癌別', onchange: (e) => pick(e.target.value) },
@@ -86,9 +89,10 @@
   function oarView(data) {
     const { el } = ctx;
     const own = data.OAR[state.cancer] || [];
-    const list = own.concat([RefData.QUANTEC]);
+    // 清單順序：hypofx → conventional → SBRT（使用者指定），QUANTEC 綜論放最後
+    const list = RefData.sortByFx(own).concat([{ ...RefData.QUANTEC, group: '綜論' }]);
     const reg = list.find((r) => r.id === state.regimen[state.cancer]) || list[0];
-    const items = list.map((r) => { const [t, s] = splitLabel(r.label); return { id: r.id, title: t, sub: s }; });
+    const items = list.map((r) => { const [t, s] = splitLabel(r.label); return { id: r.id, title: t, sub: s, group: r.group }; });
     const left = nav('Regimen', items, reg.id, (id) => { state.regimen[state.cancer] = id; render('oar'); },
       own.length ? null : el('p', { class: 'ref-nav-note', text: '此癌別尚無試驗專屬的 OAR 表，先看 QUANTEC。' }));
 
@@ -99,7 +103,7 @@
     for (const g of RefData.groupRows(reg.rows)) {
       g.rows.forEach((row, i) => body.push(el('tr', { class: i ? '' : 'grp' },
         i ? null : el('th', { rowspan: String(g.rows.length), scope: 'row', text: g.oar }),
-        el('td', { text: row.metric }), el('td', { class: 'num', text: row.limit }),
+        el('td', { text: row.metric }), el('td', { class: 'num lim', text: row.limit }),
         el('td', { text: row.variation }), el('td', { class: 'ref-note', text: row.note }),
         i ? null : el('td', { rowspan: String(g.rows.length), class: 'copy' },
           el('button', { type: 'button', class: 'btn btn-sm', text: '複製', title: '複製 ' + g.oar + ' 的全部限制（不含來源）', onclick: () => copyOar(g) })))));

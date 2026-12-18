@@ -320,8 +320,10 @@ app.whenReady().then(async () => {
     const navItems = `[...document.querySelectorAll('#refView .ref-nav-item')]`;
     const ref1 = await js(`({ shown: !document.querySelector('#refView').hidden, out: getComputedStyle(document.querySelector('.output-panel')).display,
       active: (document.querySelector('.ref-seg button.active') || {}).textContent, hint: (document.querySelector('.ref-hint') || {}).textContent,
-      chips: ${navItems}.map((c) => c.textContent), rows: document.querySelectorAll('.oar-table tbody tr.grp').length, scroll: ${refScroll} })`);
-    check('OAR 分頁：全寬、依 Dx 帶入攝護腺癌、左側 regimen 清單（含 QUANTEC）、頁面本身不捲動', ref1.shown && ref1.out === 'none' && ref1.active === '攝護腺癌' && /Dx/.test(ref1.hint) && ref1.chips.length === 8 && /QUANTEC/.test(ref1.chips[7]) && ref1.chips.some((c) => /PCS5/.test(c)) && ref1.rows > 5 && ref1.scroll <= 0, ref1);
+      chips: ${navItems}.map((c) => c.textContent), rows: document.querySelectorAll('.oar-table tbody tr.grp').length, scroll: ${refScroll},
+      groups: [...document.querySelectorAll('#refView .ref-nav-group')].map((g) => g.textContent) })`);
+    check('OAR 分頁：全寬、依 Dx 帶入攝護腺癌、左側 regimen 清單（含 QUANTEC）、頁面本身不捲動', ref1.shown && ref1.out === 'none' && ref1.active === '攝護腺癌' && /Dx/.test(ref1.hint) && ref1.chips.length === 8 && /QUANTEC/.test(ref1.chips[7]) && ref1.chips.some((c) => /PCS5/.test(c)) && ref1.rows > 3 && ref1.scroll <= 0, ref1);
+    check('regimen 依 hypofx → conventional → SBRT 排列，QUANTEC 最後', JSON.stringify(ref1.groups) === JSON.stringify(['Hypofractionation', 'Conventional', 'SBRT', '綜論']) && /60 Gy\/20 fx/.test(ref1.chips[2]) && /78 Gy/.test(ref1.chips[4]) && /SBRT/.test(ref1.chips[5]), ref1.groups);
     await js(`${navItems}.find((c) => /CHHiP/.test(c.textContent)).click()`);
     await wait(300);
     await js(`document.querySelector('.oar-table tbody tr.grp button').click()`);
@@ -338,7 +340,35 @@ app.whenReady().then(async () => {
     await js(`document.querySelector('.ref-pane-head .ref-link').click()`);
     await wait(400);
     check('來源連結用系統瀏覽器開（https）', opened.length === 1 && /^https:\/\//.test(opened[0]), opened);
+    const overlap = await js(`[...document.querySelectorAll('.oar-table td')].filter((c) => c.scrollWidth > c.clientWidth + 1).map((c) => c.textContent)`);
+    check('OAR 表格沒有文字超出欄位（限制欄長字會換行）', overlap.length === 0, overlap);
     await shot('08-ref-oar');
+    // 所有癌別 × 所有 regimen：表格不溢出、頁面不捲動
+    const allOar = await js(`(async () => {
+      const bad = []; let n = 0; const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      const sites = [...document.querySelector('#refView select[aria-label=部位]').options].map((o) => o.value);
+      for (const s of sites) {
+        const ss = document.querySelector('#refView select[aria-label=部位]'); ss.value = s; ss.dispatchEvent(new Event('change')); await sleep(30);
+        const cs = [...document.querySelector('#refView select[aria-label=癌別]').options].map((o) => o.value);
+        for (const c of cs) {
+          const cc = document.querySelector('#refView select[aria-label=癌別]'); cc.value = c; cc.dispatchEvent(new Event('change')); await sleep(30);
+          const k = document.querySelectorAll('#refView .ref-nav-item').length;
+          for (let i = 0; i < k; i++) {
+            document.querySelectorAll('#refView .ref-nav-item')[i].click(); await sleep(20); n++;
+            const o = [...document.querySelectorAll('.oar-table td')].filter((x) => x.scrollWidth > x.clientWidth + 1);
+            const sc = ${refScroll};
+            if (o.length || sc > 0) bad.push(c + '#' + i + ':' + (o[0] ? o[0].textContent : 'scroll ' + sc));
+          }
+        }
+      }
+      return { n, bad };
+    })()`);
+    check('所有癌別的 OAR 表（含 NRG 範本）都不溢出、頁面不捲動', allOar.n > 40 && allOar.bad.length === 0, allOar);
+    await js(`[...document.querySelectorAll('#refView .ref-seg button')].find((b) => b.textContent === '攝護腺癌').click()`);
+    await wait(200);
+    await js(`${navItems}.find((c) => /62 Gy\\/20 fx/.test(c.textContent)).click()`);
+    await wait(300);
+    await shot('08-ref-oar-pace');
     await refTab('Toxicity');
     await wait(400);
     const ref2 = await js(`({ items: ${navItems}.length, cols: [...document.querySelectorAll('.grade-table tbody tr')].map((r) => r.children.length), text: document.querySelector('#refView').innerText, scroll: ${refScroll} })`);
@@ -352,6 +382,11 @@ app.whenReady().then(async () => {
     const ref2c = await js(`({ stays: !!document.querySelector('.ref-seg [data-view=mgmt].active'), drugs: document.querySelectorAll('.drug-table tbody tr').length })`);
     check('Toxicity「處理與用藥」：藥物與台灣衛教單張；換項目仍停在同一個子分頁', ref2b.tw >= 1 && /Tamsulosin/i.test(ref2b.text) && ref2c.stays, { tw: ref2b.tw, ref2c });
     await shot('08-ref-tox-mgmt');
+    await js(`${navItems}.find((c) => /直腸炎/.test(c.textContent)).click()`);
+    await wait(300);
+    const ref2d = await js(`({ text: document.querySelector('#refView').innerText, drugs: document.querySelectorAll('.drug-table tbody tr').length, scroll: ${refScroll} })`);
+    check('放射性直腸炎：處理列出 APC、福馬林、高壓氧（含 HOT2）、sucralfate', /APC/.test(ref2d.text) && /福馬林/.test(ref2d.text) && /HOT2/.test(ref2d.text) && ref2d.drugs === 3 && ref2d.scroll <= 0, { drugs: ref2d.drugs, scroll: ref2d.scroll });
+    await shot('08-ref-tox-proctitis');
     await refTab('MO');
     await wait(400);
     await js(`[...document.querySelectorAll('.ref-seg button')].find((b) => b.textContent === '乳癌').click()`);

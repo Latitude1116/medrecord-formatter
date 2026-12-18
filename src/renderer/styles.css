@@ -616,7 +616,7 @@ body.presenting .toast { bottom: auto; top: 64px; } /* 不蓋住底部的「上�
 .ref-note { color: var(--muted); font-size: 12.5px; }
 .ref-empty { color: var(--muted); margin: 0; }
 
-.oar-table col.c-oar { width: 17%; } .oar-table col.c-metric { width: 15%; } .oar-table col.c-limit { width: 13%; }
+.oar-table col.c-oar { width: 17%; } .oar-table col.c-metric { width: 15%; } .oar-table col.c-limit { width: 17%; }
 .oar-table col.c-var { width: 17%; } .oar-table col.c-copy { width: 64px; }
 .oar-table tbody th { font-weight: 600; }
 .oar-table tr.grp > * { border-top: 2px solid color-mix(in srgb, var(--text) 25%, var(--border)); }
@@ -648,3 +648,6 @@ body.presenting .toast { bottom: auto; top: 64px; } /* 不蓋住底部的「上�
 .bed-table tr.bed-group th { background: none; color: var(--muted); font-weight: 500; font-size: 12px; padding-top: 8px; position: static; }
 .bed-table tr.hl td { background: color-mix(in srgb, var(--accent) 10%, var(--panel)); font-weight: 600; }
 .bed-table .ref-link { font-size: 12px; text-decoration: none; }
+
+/* OAR 限制欄可換行（「<10 cc（optimal <5 cc）」原本不換行，蓋到右邊一欄） */
+.oar-table td.lim { white-space: normal; overflow-wrap: break-word; }

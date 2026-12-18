@@ -361,9 +361,9 @@ app.whenReady().then(async () => {
     opened.length = 0;
     await js(`document.querySelector('.ref-nccn').click()`);
     await wait(400);
-    const ref3 = await js(`({ rows: ${navItems}.length, cur: document.querySelector('.ref-nav-item.active .ref-nav-title').textContent, h: document.querySelector('.ref-pane-head h3').textContent,
+    const ref3 = await js(`({ rows: ${navItems}.length, cur: document.querySelector('.ref-nav-item.active .ref-nav-title').textContent, h: document.querySelector('.ref-pane-head h3 span').textContent, groups: document.querySelectorAll('#refView .ref-nav-group').length, srcs: document.querySelectorAll('.ref-srcs li').length,
       dt: [...document.querySelectorAll('.ref-dl dt')].map((d) => d.textContent), active: document.querySelector('.ref-seg button.active').textContent, hint: document.querySelector('.ref-hint'), scroll: ${refScroll} })`);
-    check('MO：手動改選乳癌（不再標依 Dx），左側 6 種藥物、點選顯示用法／時機／副作用／來源；NCCN 連結', ref3.rows === 6 && ref3.cur === ref3.h && ref3.dt.includes('用法用量') && ref3.dt.includes('來源') && ref3.active === '乳癌' && !ref3.hint && ref3.scroll <= 0 && opened.length === 1 && /nccn\.org/.test(opened[0]), { ...ref3, opened });
+    check('MO：手動改選乳癌（不再標依 Dx），左側依情境分組列藥物、點選顯示情境／用法／時機／副作用／多筆來源；NCCN 連結', ref3.rows >= 15 && ref3.groups >= 4 && ref3.srcs >= 1 && ref3.cur === ref3.h && ref3.dt.includes('用法用量') && ref3.dt.includes('來源') && ref3.active === '乳癌' && !ref3.hint && ref3.scroll <= 0 && opened.length === 1 && /nccn\.org/.test(opened[0]), { ...ref3, opened });
     await shot('08-ref-mo');
     await js(`document.querySelector('#inputTabs button').click()`);
     await wait(300);

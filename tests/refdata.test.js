@@ -42,7 +42,7 @@ test('每一筆資料的來源都存在、連結都是 https', () => {
     assert.ok(ids.has(r.src), r.id);
     for (const row of r.rows) assert.ok(row.oar && row.metric && row.limit, r.id + ' ' + row.oar);
   }
-  for (const list of Object.values(RefData.MO)) for (const m of list) assert.ok(ids.has(m.src), m.drug);
+  for (const list of Object.values(RefData.MO)) for (const m of list) for (const id of [].concat(m.src)) assert.ok(ids.has(id), m.drug + ' ' + id);
   for (const t of Object.values(RefData.TOX)) {
     assert.ok(RefData.CTC[t.ctc], t.name);
     for (const k of t.rtog) assert.ok(RefData.RTOG[k], k);

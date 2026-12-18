@@ -60,15 +60,21 @@
       fromDx ? el('span', { class: 'ref-hint', text: '依 Dx 帶入' }) : null);
   }
 
-  /** 左側清單：items＝[{ id, title, sub }]，cur＝目前選的 id */
+  /** 左側清單：items＝[{ id, title, sub, group }]，cur＝目前選的 id；group 改變時插入分組標題 */
   function nav(label, items, cur, onPick, extra) {
     const { el } = ctx;
-    return el('nav', { class: 'ref-nav', 'aria-label': label },
-      el('div', { class: 'ref-nav-label', text: label }),
-      el('div', { class: 'ref-nav-list' }, ...items.map((it) => el('button', {
+    const rows = [];
+    let last = null;
+    for (const it of items) {
+      if (it.group && it.group !== last) { rows.push(el('div', { class: 'ref-nav-group', text: it.group })); last = it.group; }
+      rows.push(el('button', {
         type: 'button', class: 'ref-nav-item' + (it.id === cur ? ' active' : ''), 'aria-current': it.id === cur ? 'true' : null,
         onclick: () => onPick(it.id),
-      }, el('span', { class: 'ref-nav-title', text: it.title }), it.sub ? el('span', { class: 'ref-nav-sub', text: it.sub }) : null))),
+      }, el('span', { class: 'ref-nav-title', text: it.title }), it.sub ? el('span', { class: 'ref-nav-sub', text: it.sub }) : null));
+    }
+    return el('nav', { class: 'ref-nav', 'aria-label': label },
+      el('div', { class: 'ref-nav-label', text: label }),
+      el('div', { class: 'ref-nav-list' }, ...rows),
       extra || null);
   }
 
@@ -234,19 +240,19 @@
     if (!list.length) return emptyBody('「' + cancerOf(state.cancer).name + '」尚未建立藥物資料。', nccnBtn);
     const idx = Math.min(state.mo[state.cancer] || 0, list.length - 1);
     const m = list[idx];
-    const left = nav('藥物', list.map((x, i) => ({ id: i, title: x.drug, sub: x.timing })), idx, (i) => { state.mo[state.cancer] = i; render('mo'); }, nccnBtn);
-    const s = data.SRC[m.src] || {};
+    const left = nav('藥物', list.map((x, i) => ({ id: i, title: x.drug, sub: x.stage ? '' : x.timing, group: x.stage })), idx, (i) => { state.mo[state.cancer] = i; render('mo'); }, nccnBtn);
+    const srcs = [].concat(m.src || []).filter((id) => data.SRC[id]);
     const copy = () => ctx.copy(m.drug + '：' + m.dose + '（' + m.timing + '）').then(() => ctx.toast('已複製：' + m.drug));
     const dl = el('dl', { class: 'ref-dl' },
-      ...[['用法用量', m.dose], ['使用時機', m.timing], ['常見副作用', m.ae], ['備註', m.note]].filter(([, v]) => v)
+      ...[['用法用量', m.dose], ['使用時機', m.timing], ['常見副作用', m.ae], ['建議／備註', m.note]].filter(([, v]) => v)
         .flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { text: v })]),
-      el('dt', { text: '來源' }), el('dd', {}, el('span', { text: (s.cite || s.name || '') + ' ' }), srcLink(data, m.src, '原文')));
+      el('dt', { text: '來源' }), el('dd', {}, el('ul', { class: 'ref-srcs' }, ...srcs.map((id) => el('li', {}, el('span', { text: data.SRC[id].cite + ' ' }), srcLink(data, id, data.SRC[id].name))))));
     return el('div', { class: 'ref-body two' }, left,
       el('section', { class: 'ref-pane' },
-        el('div', { class: 'ref-pane-head' }, el('h3', {}, el('span', { text: m.drug })),
+        el('div', { class: 'ref-pane-head' }, el('h3', {}, el('span', { text: m.drug }), m.stage ? el('small', { text: m.stage }) : null),
           el('button', { type: 'button', class: 'btn btn-sm', text: '複製用法', onclick: copy })),
         el('div', { class: 'ref-scroll' }, dl,
-          el('p', { class: 'ref-meta', text: '⚠ 劑量取自所附試驗；實際使用請依腎功能、體能狀態、最新仿單與腫瘤內科決定。副作用標「仿單」者為藥品仿單常見項目，其餘為試驗報告數據。' }))));
+          el('p', { class: 'ref-meta', text: '⚠ 建議強度取自所附指引（攝護腺為 EAU 2026）；用法用量與「仿單」副作用取自美國 FDA 仿單，台灣仿單與健保給付條件可能不同；實際使用請依腎肝功能、體能狀態與腫瘤內科決定。' }))));
   }
 
   function render(kind) {

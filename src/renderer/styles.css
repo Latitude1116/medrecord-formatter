@@ -602,6 +602,9 @@ body.presenting .toast { bottom: auto; top: 64px; } /* 不蓋住底部的「上�
 .ref-nav-item.active { background: color-mix(in srgb, var(--accent) 13%, var(--panel)); border-left-color: var(--accent); }
 .ref-nav-title { font-size: 14px; font-weight: 600; }
 .ref-nav-sub { font-size: 12px; color: var(--muted); }
+.ref-nav-group { font-size: 12px; font-weight: 600; color: var(--muted); padding: 8px 8px 2px; border-top: 1px solid var(--border); margin-top: 4px; }
+.ref-nav-group:first-child { border-top: none; margin-top: 0; padding-top: 2px; }
+.ref-srcs { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.6; }
 .ref-nav-note { margin: 0; padding: 0 6px; font-size: 12px; color: var(--warn); }
 .ref-nccn { align-self: stretch; }
 

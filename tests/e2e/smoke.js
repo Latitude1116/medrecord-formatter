@@ -388,11 +388,14 @@ app.whenReady().then(async () => {
     await shot('08-ref-oar-pace');
     await refTab('Toxicity');
     await wait(400);
-    const ref2 = await js(`({ items: ${navItems}.length, grades: [...document.querySelectorAll('.tox-grades:not(.rtog) li')].map((li) => li.children.length), rtog: document.querySelectorAll('.tox-grades.rtog').length, table: document.querySelectorAll('.grade-table').length, text: document.querySelector('#refView').innerText, scroll: ${refScroll} })`);
-    check('Toxicity：攝護腺 6 項清單；CTCAE 每級一行條列＋複製鈕，RTOG 在下方對照', ref2.items === 6 && ref2.grades.length === 5 && ref2.grades.every((n) => n === 3) && ref2.rtog >= 1 && ref2.table === 0 && /CTCAE v6\.0/.test(ref2.text) && ref2.scroll <= 0, { items: ref2.items, grades: ref2.grades, rtog: ref2.rtog, scroll: ref2.scroll });
-    await js(`[...document.querySelectorAll('.tox-grades:not(.rtog) li')][1].querySelector('button').click()`);
+    const ref2 = await js(`({ items: ${navItems}.length, grades: [...document.querySelectorAll('.tox-grades.ctcae li')].map((li) => li.children.length), rtog: document.querySelectorAll('.tox-grades.rtog').length, rtogBtns: document.querySelectorAll('.tox-grades.rtog li button').length, table: document.querySelectorAll('.grade-table').length, text: document.querySelector('#refView').innerText, scroll: ${refScroll} })`);
+    check('Toxicity：攝護腺 6 項清單；CTCAE 與 RTOG 每級一行條列＋複製鈕', ref2.items === 6 && ref2.grades.length === 5 && ref2.grades.every((n) => n === 3) && ref2.rtog >= 1 && ref2.rtogBtns >= 4 && ref2.table === 0 && /CTCAE v6\.0/.test(ref2.text) && ref2.scroll <= 0, { items: ref2.items, grades: ref2.grades, rtog: ref2.rtog, scroll: ref2.scroll });
+    await js(`[...document.querySelectorAll('.tox-grades.ctcae li')][1].querySelector('button').click()`);
     await wait(300);
     check('副作用一鍵複製：Gr. 2 cystitis : moderate hematuria', lastCopied === 'Gr. 2 cystitis : moderate hematuria', lastCopied);
+    await js(`[...document.querySelectorAll('.tox-grades.rtog')][0].querySelectorAll('li')[1].querySelector('button').click()`);
+    await wait(300);
+    check('RTOG 也可一鍵複製：Gr. 2 RTOG acute GU : dysuria, bladder spasm', lastCopied === 'Gr. 2 RTOG acute GU : dysuria, bladder spasm', lastCopied);
     await shot('08-ref-tox');
     await js(`document.querySelector('.ref-seg [data-view=mgmt]').click()`);
     await wait(300);

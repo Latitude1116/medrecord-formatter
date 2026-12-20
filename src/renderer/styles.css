@@ -629,7 +629,6 @@ body.presenting .toast { bottom: auto; top: 64px; } /* 不蓋住底部的「上�
 .tox-grades { list-style: none; margin: 0 0 6px; padding: 0; border: 1px solid var(--border); border-radius: 8px; }
 .tox-grades li { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 7px 10px; border-top: 1px solid var(--border); }
 .tox-grades li:first-child { border-top: none; }
-.tox-grades.rtog li { grid-template-columns: 56px minmax(0, 1fr); padding: 5px 10px; font-size: 13px; line-height: 1.45; }
 .tox-gr { font-weight: 700; font-size: 13px; text-align: center; border-radius: 6px; padding: 2px 0; background: color-mix(in srgb, var(--accent) 10%, var(--panel)); }
 .tox-gr.g3 { background: color-mix(in srgb, #e8a33d 22%, var(--panel)); }
 .tox-gr.g4, .tox-gr.g5 { background: color-mix(in srgb, #d9534f 22%, var(--panel)); }

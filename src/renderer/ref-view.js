@@ -236,28 +236,28 @@
     return el('div', { class: 'ref-body two' }, left, el('section', { class: 'ref-pane' }, head, content));
   }
 
-  /** 分級條列：CTCAE 每級一行（簡述＋原文＋一鍵複製「Gr. 2 proctitis : bleeding, mucus, urgency」），RTOG 放下方對照 */
+  /** 分級條列：CTCAE 與 RTOG 每級一行（症狀簡述＋原文＋一鍵複製「Gr. 2 proctitis : bleeding, mucus, urgency」） */
   function gradeTable(data, t) {
     const { el } = ctx;
-    const c = RefData.CTC[t.ctc];
     const has = (v) => v && v !== '—' && v !== '-';
-    const parts = [];
-    if (c) {
+    const block = (title, srcId, c, cls) => {
       const copyOne = (n) => { const line = RefData.toxLine(c, n); return ctx.copy(line).then(() => ctx.toast('已複製：' + line)); };
-      parts.push(el('div', { class: 'tox-head' }, el('h4', { class: 'ref-sub', text: 'CTCAE v6.0　' + c.term }), srcLink(data, 'ctcae6', '原文')));
-      parts.push(el('ul', { class: 'tox-grades' }, ...c.g.map((g, i) => (has(g) ? el('li', {},
-        el('span', { class: 'tox-gr g' + (i + 1), text: 'Gr. ' + (i + 1) }),
-        el('div', { class: 'tox-txt' }, el('b', { text: (c.s && c.s[i]) || '' }), el('span', { class: 'ref-note', text: g })),
-        c.s && c.s[i] ? el('button', { type: 'button', class: 'btn btn-sm', text: '複製', title: RefData.toxLine(c, i + 1), onclick: () => copyOne(i + 1) }) : null) : null))));
-      parts.push(el('p', { class: 'ref-meta', text: '複製格式：Gr. 級數 名稱 : 簡述。簡述為本工具依 CTCAE 原文縮寫（三個字以內），判讀以灰字原文為準。' }));
-    }
+      return [
+        el('div', { class: 'tox-head' }, el('h4', { class: 'ref-sub', text: title }), srcLink(data, srcId, '原文')),
+        el('ul', { class: 'tox-grades ' + cls }, ...c.g.map((g, i) => (has(g) ? el('li', {},
+          el('span', { class: 'tox-gr g' + (i + 1), text: 'Gr. ' + (i + 1) }),
+          el('div', { class: 'tox-txt' }, el('b', { text: (c.s && c.s[i]) || '' }), el('span', { class: 'ref-note', text: g })),
+          c.s && c.s[i] ? el('button', { type: 'button', class: 'btn btn-sm', text: '複製', title: RefData.toxLine(c, i + 1), onclick: () => copyOne(i + 1) }) : el('span')) : null))),
+      ];
+    };
+    const parts = [];
+    const c = RefData.CTC[t.ctc];
+    if (c) parts.push(...block('CTCAE v6.0　' + c.term, 'ctcae6', c, 'ctcae'));
     for (const k of t.rtog || []) {
       const r = RefData.RTOG[k];
-      if (!r) continue;
-      parts.push(el('div', { class: 'tox-head' }, el('h4', { class: 'ref-sub', text: 'RTOG ' + r.kind + '　' + r.organ }), srcLink(data, r.kind === '急性' ? 'rtogAcute' : 'rtogLate', '原文')));
-      parts.push(el('ul', { class: 'tox-grades rtog' }, ...r.g.map((g, i) => (has(g) ? el('li', {},
-        el('span', { class: 'tox-gr g' + (i + 1), text: 'G' + (i + 1) }), el('div', { class: 'tox-txt' }, el('span', { text: g }))) : null))));
+      if (r) parts.push(...block('RTOG ' + r.kind + '　' + r.organ, r.kind === '急性' ? 'rtogAcute' : 'rtogLate', r, 'rtog'));
     }
+    parts.push(el('p', { class: 'ref-meta', text: '複製格式：Gr. 級數 名稱 : 症狀簡述（RTOG 名稱前加 RTOG）。簡述為本工具依原文縮寫（三個字以內），判讀以灰字原文為準；RTOG 無 Grade 5 列（G5＝死亡）。' }));
     return el('div', { class: 'ref-scroll tox-list' }, ...parts);
   }
 

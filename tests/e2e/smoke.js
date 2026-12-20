@@ -422,7 +422,7 @@ app.whenReady().then(async () => {
     await js(`__t.setText('.fu-pop input[data-k="rt.cur"]', '15');
       __t.setText('.fu-pop input[data-k="adt.start"]', '2026-10-15'); __t.setText('.fu-pop input[data-k="adt.last"]', '2026-12-10');
       __t.setText('.fu-pop input[data-k="psa.0.v"]', '12.3'); __t.setText('.fu-pop input[data-k="psa.0.d"]', '2026-09-20')`);
-    await js(`[...document.querySelectorAll('.fu-pop .fu-sec button')].find((b) => /新增一筆/.test(b.textContent)).click()`);
+    await js(`[...document.querySelectorAll('.fu-pop .fu-sec button')].find((b) => /新增/.test(b.textContent)).click()`);
     await wait(150);
     await js(`__t.setText('.fu-pop input[data-k="psa.1.v"]', '0.8'); __t.setText('.fu-pop input[data-k="psa.1.d"]', '2026-12-15');
       const s = document.querySelector('.fu-pop .fu-tox select'); s.value = '1'; s.dispatchEvent(new Event('change', { bubbles: true }))`);
@@ -431,6 +431,17 @@ app.whenReady().then(async () => {
     await wait(300);
     check('追蹤紀錄複製全部', lastCopied === 'RT: 15/28 fx (2026/12/01～2027/01/07)\nADT: 2026/10/15~, last: 2026/12/10\nPSA: 12.3(2026/09/20)->0.8(2026/12/15)\nToxicity:\nGr. 1 cystitis : microscopic hematuria', lastCopied);
     await shot('08-ref-followup');
+    {
+      const over = await js(`(() => { const f = document.querySelector('.fu-form'); return f.scrollHeight - f.clientHeight; })()`);
+      check('攝護腺追蹤紀錄（PSA 兩筆）表單不用捲動', over <= 0, over);
+      await js(`[...document.querySelectorAll('.fu-pop .fu-seg button')].find((b) => b.textContent === 'lt').click()`);
+      await wait(150);
+      const lt = await js(`[...document.querySelectorAll('.fu-lines code')].map((c) => c.textContent)[1]`);
+      await js(`[...document.querySelectorAll('.fu-pop .fu-seg button')].find((b) => b.textContent === 'lt').click()`);
+      await wait(150);
+      const off = await js(`[...document.querySelectorAll('.fu-lines code')].map((c) => c.textContent)[1]`);
+      check('ADT 可選 st／lt，再點一次取消', lt === 'ADT (lt): 2026/10/15~, last: 2026/12/10' && off === 'ADT: 2026/10/15~, last: 2026/12/10', { lt, off });
+    }
     await js(`document.querySelector('.fu-check input').click()`);
     await wait(150);
     const fu2 = await js(`({ last: [...document.querySelectorAll('.fu-lines code')].map((c) => c.textContent).at(-1), dis: document.querySelector('.fu-pop .fu-tox select').disabled })`);
@@ -449,6 +460,23 @@ app.whenReady().then(async () => {
     const fuH = await js(`({ secs: [...document.querySelectorAll('.fu-sec legend')].map((x) => x.textContent), tabs: [...document.querySelectorAll('.fu-scale button')].map((b) => b.textContent).join(), lines: [...document.querySelectorAll('.fu-lines code')].map((c) => c.textContent) })`);
     check('換頭頸癌：CCRT、BW、鼻胃管／PEG；RT 數據保留', fuH.secs.some((x) => /^CCRT/.test(x)) && fuH.secs.includes('BW') && fuH.secs.some((x) => /PEG/.test(x)) && /^RT: 15\/28/.test(fuH.lines[0]) && fuH.lines.length === 1 && fuH.tabs === 'CTCAE,RTOG', fuH);
     await shot('08-ref-followup-hn');
+    {
+      await js(`__t.setText('.fu-pop input[data-k="ccrt.drug"]', 'cisplatin')`);
+      await wait(100);
+      const d1 = await js(`(() => { const i = document.querySelector('.fu-pop input[data-k="ccrt.drug"]'); i.focus(); return { v: i.value, ph: i.placeholder }; })()`);
+      const d2 = await js(`(() => { const i = document.querySelector('.fu-pop input[data-k="ccrt.drug"]'); i.blur(); return { v: i.value, line: [...document.querySelectorAll('.fu-lines code')].map((c) => c.textContent)[1] }; })()`);
+      await js(`(() => { const i = document.querySelector('.fu-pop input[data-k="ccrt.drug"]'); i.focus(); i.value = 'cetuximab'; i.dispatchEvent(new Event('input', { bubbles: true })); i.blur(); })()`);
+      await wait(100);
+      const d3 = await js(`[...document.querySelectorAll('.fu-lines code')].map((c) => c.textContent)[1]`);
+      check('藥物已選時點進去列出全部選項（原值變淡字），沒選就放回；可直接換藥', d1.v === '' && d1.ph === 'cisplatin' && d2.v === 'cisplatin' && d2.line === 'CCRT: cisplatin' && d3 === 'CCRT: cetuximab', { d1, d2, d3 });
+      await js(`__t.setText('.fu-pop input[data-k="ccrt.drug"]', '')`);
+      const over = await js(`(async () => { const sel = document.querySelector('.fu-head select'); const out = {};
+        for (const o of [...sel.options]) { sel.value = o.value; sel.dispatchEvent(new Event('change', { bubbles: true })); await new Promise((r) => setTimeout(r, 60));
+          const f = document.querySelector('.fu-form'); out[o.value] = f.scrollHeight - f.clientHeight; }
+        sel.value = 'hn'; sel.dispatchEvent(new Event('change', { bubbles: true })); return out; })()`);
+      console.log('    追蹤紀錄表單超出高度（px，≤0＝不用捲動）：', JSON.stringify(over));
+      check('各癌別追蹤紀錄表單不用捲動（1440×920）', Object.values(over).every((v) => v <= 0), over);
+    }
     await js(`{ const s = document.querySelector('.fu-head select'); s.value = 'prostate'; s.dispatchEvent(new Event('change', { bubbles: true })) }`);
     await wait(150);
     await js(`document.querySelector('.fu-check input').click()`);

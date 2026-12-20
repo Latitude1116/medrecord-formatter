@@ -89,7 +89,7 @@
     if (!pop) return;
     const w = pop.offsetWidth;
     const h = pop.offsetHeight;
-    const p = pos || { left: window.innerWidth - w - 24, top: 100 };
+    const p = pos || { left: window.innerWidth - w - 24, top: 60 }; // 工具列下方，盡量多留高度給表單
     pop.style.left = Math.max(8, Math.min(p.left, window.innerWidth - w - 8)) + 'px';
     pop.style.top = Math.max(8, Math.min(p.top, window.innerHeight - h - 8)) + 'px';
   }
@@ -150,7 +150,7 @@
     }
   }
 
-  const field = (label, input, extra) => ctx.el('label', { class: 'fu-field' }, ctx.el('span', { text: label }), input, extra || null);
+  const field = (label, ...kids) => ctx.el('label', { class: 'fu-field' }, ctx.el('span', { class: 'fu-lab', text: label }), ...kids);
 
   function input(obj, key, type, dataK, attrs, after) {
     return ctx.el('input', {
@@ -160,6 +160,40 @@
       onclick: type === 'date' ? (e) => { try { e.target.showPicker(); } catch (_) { /* 舊瀏覽器只能點圖示 */ } } : null,
     });
   }
+
+  // 有 datalist 的欄位：已有值時瀏覽器只列相符項目，點進去先暫時清空（原值變淡字），沒選也沒打字離開就放回
+  function pickInput(obj, key, dataK, attrs) {
+    let prev = null;
+    const node = input(obj, key, 'text', dataK, attrs);
+    const ph = node.placeholder;
+    node.addEventListener('input', () => { prev = null; });
+    node.addEventListener('focus', () => {
+      if (!obj[key]) return;
+      prev = obj[key];
+      node.placeholder = prev;
+      node.value = '';
+    });
+    node.addEventListener('click', () => { try { node.showPicker(); } catch (_) { /* 不支援就照常 */ } });
+    node.addEventListener('blur', () => {
+      if (prev !== null && node.value === '') node.value = prev;
+      prev = null;
+      node.placeholder = ph;
+    });
+    return node;
+  }
+
+  // 兩三個選項的切換鈕；再點一次已選的就取消
+  function seg(obj, key, opts, label) {
+    return ctx.el('span', { class: 'ref-seg small fu-seg', role: 'group', 'aria-label': label },
+      ...opts.map((o) => ctx.el('button', { type: 'button', class: obj[key] === o ? 'active' : '', 'aria-pressed': String(obj[key] === o), text: o,
+        onclick: (e) => {
+          obj[key] = obj[key] === o ? '' : o;
+          for (const b of e.target.parentNode.children) { const on = obj[key] === b.textContent; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); }
+          renderOut();
+        } })));
+  }
+
+  const txt = (t) => ctx.el('span', { class: 'fu-sep', text: t });
 
   const objFor = (key, init) => vals[key] || (vals[key] = init);
 
@@ -176,33 +210,33 @@
       const k = sec.key;
       return box(
         el('div', { class: 'fu-row' },
-          field('目前次數', input(r, 'cur', 'number', k + '.cur', { min: '0', step: '1', class: 'fu-num' })),
-          field('總次數', input(r, 'total', 'number', k + '.total', { min: '1', step: '1', class: 'fu-num' }, auto)),
-          sec.boost ? field('boost 目前', input(r, 'bcur', 'number', k + '.bcur', { min: '0', step: '1', class: 'fu-num' })) : null,
-          sec.boost ? field('boost 總次數', input(r, 'btotal', 'number', k + '.btotal', { min: '0', step: '1', class: 'fu-num' }, auto)) : null),
+          field('次數', input(r, 'cur', 'number', k + '.cur', { min: '0', step: '1', class: 'fu-num', 'aria-label': '目前次數', placeholder: '目前' }),
+            txt('/'), input(r, 'total', 'number', k + '.total', { min: '1', step: '1', class: 'fu-num', 'aria-label': '總次數', placeholder: '總' }, auto), txt('fx')),
+          sec.boost ? field('boost', input(r, 'bcur', 'number', k + '.bcur', { min: '0', step: '1', class: 'fu-num', 'aria-label': 'boost 目前次數', placeholder: '目前' }),
+            txt('/'), input(r, 'btotal', 'number', k + '.btotal', { min: '0', step: '1', class: 'fu-num', 'aria-label': 'boost 總次數', placeholder: '總' }, auto), txt('fx')) : null),
         el('div', { class: 'fu-row' },
-          field('起始日', input(r, 'start', 'date', k + '.start', null, auto)),
-          field('結束日', input(r, 'end', 'date', k + '.end', null, () => { r.endAuto = !r.end; auto(); })),
-          sec.estimate ? el('small', { class: 'fu-endhint', 'data-for': k, hidden: true, text: '結束日依起始日與總次數估算（週一至週五，未扣假日），可修改' }) : null));
+          field('日期', input(r, 'start', 'date', k + '.start', { 'aria-label': '起始日' }, auto),
+            txt('～'), input(r, 'end', 'date', k + '.end', { 'aria-label': '結束日' }, () => { r.endAuto = !r.end; auto(); })),
+          sec.estimate ? el('small', { class: 'fu-endhint', 'data-for': k, hidden: true, text: '估算', title: '結束日依起始日與總次數估算（週一至週五，未扣假日），可修改' }) : null));
     }
     if (sec.type === 'course') {
       const c = objFor(sec.key, { drug: '', cur: '', total: '', start: '', end: '', last: '' });
       const k = sec.key;
       const listId = 'fu-dl-' + k;
       return box(el('div', { class: 'fu-row' },
-        sec.drug ? field('藥物', input(c, 'drug', 'text', k + '.drug', { list: listId, class: 'fu-drug', placeholder: sec.drug[0] }),
+        sec.terms ? seg(c, 'term', sec.terms, '療程長短') : null,
+        sec.drug ? field('藥物', pickInput(c, 'drug', k + '.drug', { list: listId, class: 'fu-drug', placeholder: sec.drug[0] }),
           el('datalist', { id: listId }, ...sec.drug.map((d) => el('option', { value: d })))) : null,
-        sec.cycles ? field('目前 C', input(c, 'cur', 'number', k + '.cur', { min: '0', step: '1', class: 'fu-num' })) : null,
-        sec.cycles ? field('總 C', input(c, 'total', 'number', k + '.total', { min: '1', step: '1', class: 'fu-num' })) : null,
-        sec.range ? field('起始日', input(c, 'start', 'date', k + '.start')) : null,
-        sec.range ? field('結束日', input(c, 'end', 'date', k + '.end')) : null,
-        sec.last ? field(sec.lastLabel || '最後一次', input(c, 'last', 'date', k + '.last')) : null));
+        sec.cycles ? field('C', input(c, 'cur', 'number', k + '.cur', { min: '0', step: '1', class: 'fu-num', 'aria-label': '目前 cycle', placeholder: '目前' }),
+          txt('/'), input(c, 'total', 'number', k + '.total', { min: '1', step: '1', class: 'fu-num', 'aria-label': '總 cycle', placeholder: '總' })) : null,
+        sec.range ? field('日期', input(c, 'start', 'date', k + '.start', { 'aria-label': '起始日' }), txt('~'), input(c, 'end', 'date', k + '.end', { 'aria-label': '結束日' })) : null,
+        sec.last ? field('last', input(c, 'last', 'date', k + '.last', { 'aria-label': sec.lastLabel || '最後一次', title: sec.lastLabel || '最後一次' })) : null));
     }
     if (sec.type === 'weight') {
       const w = objFor(sec.key, { base: '', now: '' });
       return box(el('div', { class: 'fu-row' },
-        field('治療前 kg', input(w, 'base', 'text', sec.key + '.base', { class: 'fu-val', inputmode: 'decimal' })),
-        field('目前 kg', input(w, 'now', 'text', sec.key + '.now', { class: 'fu-val', inputmode: 'decimal' }))));
+        field('治療前', input(w, 'base', 'text', sec.key + '.base', { class: 'fu-val', inputmode: 'decimal', 'aria-label': '治療前 kg' }), txt('→')),
+        field('目前', input(w, 'now', 'text', sec.key + '.now', { class: 'fu-val', inputmode: 'decimal', 'aria-label': '目前 kg' }), txt('kg'))));
     }
     if (sec.type === 'event') {
       const e = objFor(sec.key, { kind: '', date: '' });
@@ -219,18 +253,16 @@
       const list = objFor(sec.key, [{ v: '', d: '' }]);
       return box(
         ...list.map((x, i) => el('div', { class: 'fu-row' },
-          field('數值', input(x, 'v', 'text', sec.key + '.' + i + '.v', { placeholder: sec.placeholder || '', class: 'fu-val', inputmode: 'decimal' })),
-          field('日期', input(x, 'd', 'date', sec.key + '.' + i + '.d')),
-          el('button', { type: 'button', class: 'btn btn-sm fu-del', text: '刪除', 'aria-label': '刪除這一筆 ' + sec.label, disabled: list.length === 1 ? true : null,
-            onclick: () => { list.splice(i, 1); render(); } }))),
-        el('div', { class: 'fu-row' },
-          el('button', { type: 'button', class: 'btn btn-sm', text: '＋ 新增一筆', onclick: () => {
+          input(x, 'v', 'text', sec.key + '.' + i + '.v', { placeholder: sec.placeholder || '數值', class: 'fu-val', inputmode: 'decimal', 'aria-label': sec.label + ' 數值' }),
+          input(x, 'd', 'date', sec.key + '.' + i + '.d', { 'aria-label': sec.label + ' 日期' }),
+          list.length > 1 ? el('button', { type: 'button', class: 'btn btn-sm fu-del', text: '✕', title: '刪除這一筆', 'aria-label': '刪除這一筆 ' + sec.label,
+            onclick: () => { list.splice(i, 1); render(); } }) : null,
+          i === list.length - 1 ? el('button', { type: 'button', class: 'btn btn-sm', text: '＋ 新增', title: '依日期由舊到新排列；沒填日期的照輸入順序', onclick: () => {
             list.push({ v: '', d: '' });
             render();
             const n = pop.querySelector('input[data-k="' + sec.key + '.' + (list.length - 1) + '.v"]');
             if (n) n.focus();
-          } }),
-          el('small', { class: 'note', text: '依日期由舊到新；沒填日期的照輸入順序' })));
+          } }) : null)));
     }
     if (sec.type === 'tox') {
       const t = vals.tox;
@@ -242,15 +274,15 @@
         text: label + (n ? '（' + n + '）' : ''), onclick: () => { t.scale = k; render(); } });
       return el('fieldset', { class: 'fu-sec' },
         el('legend', {}, el('span', { text: '副作用' }),
-          el('span', { class: 'ref-seg small fu-scale', role: 'group', 'aria-label': '分級標準' }, tab('ctcae', 'CTCAE', count(t.sel, toxItems())), tab('rtog', 'RTOG', count(t.rsel, rtogItems())))),
-        el('label', { class: 'fu-check' },
-          el('input', { type: 'checkbox', checked: t.none ? true : null, onchange: (e) => { t.none = e.target.checked; render(); } }),
-          el('span', { text: '尚未出現副作用（' + Followup.NO_TOX + '）' })),
+          el('span', { class: 'ref-seg small fu-scale', role: 'group', 'aria-label': '分級標準', title: 'CTCAE 與 RTOG 選的都會輸出；切換只換顯示的清單' },
+            tab('ctcae', 'CTCAE', count(t.sel, toxItems())), tab('rtog', 'RTOG', count(t.rsel, rtogItems()))),
+          el('label', { class: 'fu-check', title: '輸出「' + Followup.NO_TOX + '」' },
+            el('input', { type: 'checkbox', checked: t.none ? true : null, onchange: (e) => { t.none = e.target.checked; render(); } }),
+            el('span', { text: '尚未出現（nil）' }))),
         el('div', { class: 'fu-tox' }, ...items.map((it) => el('label', { class: 'fu-field' }, el('span', { text: it.name }),
           el('select', { disabled: t.none ? true : null, 'aria-label': it.name, 'data-tox': it.id, onchange: (e) => { sel[it.id] = e.target.value; render(); const n = pop.querySelector('select[data-tox="' + it.id + '"]'); if (n) n.focus(); } },
             el('option', { value: '', text: '—', selected: !sel[it.id] }),
-            ...it.c.g.map((g, i) => (it.c.s && it.c.s[i] ? el('option', { value: String(i + 1), text: 'Gr. ' + (i + 1) + ' ' + it.c.s[i], selected: String(sel[it.id]) === String(i + 1) }) : null)))))),
-        el('small', { class: 'note', text: 'CTCAE 與 RTOG 選的都會輸出；切換只換顯示的清單' }));
+            ...it.c.g.map((g, i) => (it.c.s && it.c.s[i] ? el('option', { value: String(i + 1), text: 'Gr. ' + (i + 1) + ' ' + it.c.s[i], selected: String(sel[it.id]) === String(i + 1) }) : null)))))));
     }
     return null;
   }

@@ -26,7 +26,7 @@
   const TEMPLATES = {
     prostate: [
       RT,
-      { type: 'course', key: 'adt', label: 'ADT', range: true, last: true, lastLabel: '最後一次施打' },
+      { type: 'course', key: 'adt', label: 'ADT', terms: ['st', 'lt'], range: true, last: true, lastLabel: '最後一次施打' },
       { type: 'series', key: 'psa', label: 'PSA', placeholder: '例 0.8' },
       TOX, FREE,
     ],
@@ -130,7 +130,11 @@
     const last = sec.last ? fmtDate(c.last) : '';
     // 有藥名時起訖放括號：「letrozole (2027/01/10~)」；沒藥名照「ADT: 2026/10/15~, last: …」
     const parts = [head && range ? head + ' (' + range + ')' : head || range, last ? 'last: ' + last : ''].filter(Boolean);
-    return parts.length ? sec.label + ': ' + parts.join(', ') : '';
+    // 療程長短（ADT st／lt）接在標題後：「ADT (st): 2026/10/15~」
+    const term = sec.terms && sec.terms.includes(c.term) ? c.term : '';
+    const label = term ? sec.label + ' (' + term + ')' : sec.label;
+    if (!parts.length) return term ? label : '';
+    return label + ': ' + parts.join(', ');
   }
 
   /** 體重：基準→目前（變化百分比，一位小數） */

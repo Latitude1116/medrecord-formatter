@@ -26,6 +26,9 @@ test('沒填就不出現；日期沒填省略那一段', () => {
   assert.deepStrictEqual(texts('prostate', { rt: { cur: '3', total: '28', end: '2027-01-08' } }), ['RT: 3/28 fx (～2027/01/08)']);
   assert.deepStrictEqual(texts('prostate', { adt: { start: '2026-10-15' } }), ['ADT: 2026/10/15~']);
   assert.deepStrictEqual(texts('prostate', { adt: { last: '2026-12-10' } }), ['ADT: last: 2026/12/10']);
+  assert.deepStrictEqual(texts('prostate', { adt: { term: 'lt', start: '2026-10-15' } }), ['ADT (lt): 2026/10/15~']);
+  assert.deepStrictEqual(texts('prostate', { adt: { term: 'st' } }), ['ADT (st)']);
+  assert.deepStrictEqual(texts('prostate', { adt: { term: 'xx', start: '2026-10-15' } }), ['ADT: 2026/10/15~']);
   assert.deepStrictEqual(texts('prostate', { adt: {} }), []);
 });
 

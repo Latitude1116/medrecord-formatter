@@ -149,6 +149,8 @@
     return ctx.el('input', {
       type, value: obj[key] || '', 'data-k': dataK, autocomplete: 'off', ...(attrs || {}),
       oninput: (e) => { obj[key] = e.target.value; if (after) after(); renderOut(); },
+      // 日期：點欄位任何地方都直接跳出日曆
+      onclick: type === 'date' ? (e) => { try { e.target.showPicker(); } catch (_) { /* 舊瀏覽器只能點圖示 */ } } : null,
     });
   }
 

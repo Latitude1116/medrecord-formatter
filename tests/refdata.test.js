@@ -167,7 +167,7 @@ test('ASTRO 2026 DVH 共識：各癌別排在同分次群組最前，數值抽�
 });
 
 test('副作用一鍵複製：Gr. 級數 名稱 : 簡述（三個字以內），每個有定義的級數都有簡述', () => {
-  assert.strictEqual(RefData.toxLine(RefData.CTC.proctitis, 2), 'Gr. 2 proctitis : medication indicated');
+  assert.strictEqual(RefData.toxLine(RefData.CTC.proctitis, 2), 'Gr. 2 proctitis : bleeding, mucus, urgency');
   for (const [k, c] of Object.entries(RefData.CTC)) {
     c.g.forEach((g, i) => {
       const has = g && g !== '—' && g !== '-';

@@ -236,7 +236,7 @@
     return el('div', { class: 'ref-body two' }, left, el('section', { class: 'ref-pane' }, head, content));
   }
 
-  /** 分級條列：CTCAE 每級一行（簡述＋原文＋一鍵複製「Gr. 2 proctitis : medication indicated」），RTOG 放下方對照 */
+  /** 分級條列：CTCAE 每級一行（簡述＋原文＋一鍵複製「Gr. 2 proctitis : bleeding, mucus, urgency」），RTOG 放下方對照 */
   function gradeTable(data, t) {
     const { el } = ctx;
     const c = RefData.CTC[t.ctc];

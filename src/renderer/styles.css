@@ -623,15 +623,31 @@ body.presenting .toast { bottom: auto; top: 64px; } /* 不蓋住底部的「上�
 .oar-table tr.grp > * { border-top: 2px solid color-mix(in srgb, var(--text) 25%, var(--border)); }
 .oar-table td.copy { vertical-align: middle; text-align: center; }
 
-.grade-table col.c-scale { width: 130px; }
-.grade-table td { font-size: 13px; line-height: 1.45; }
-.grade-table tbody th { font-weight: 600; font-size: 13px; background: color-mix(in srgb, var(--accent) 4%, var(--panel)); }
-.grade-table tbody tr > * { border-right: 1px solid var(--border); }
-.grade-table td.na { color: var(--muted); text-align: center; }
+.tox-list, .ref-scroll.mgmt { padding-right: 4px; }
+.tox-head { display: flex; align-items: baseline; gap: 10px; margin: 10px 0 4px; }
+.tox-head:first-child { margin-top: 0; }
+.tox-grades { list-style: none; margin: 0 0 6px; padding: 0; border: 1px solid var(--border); border-radius: 8px; }
+.tox-grades li { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 7px 10px; border-top: 1px solid var(--border); }
+.tox-grades li:first-child { border-top: none; }
+.tox-grades.rtog li { grid-template-columns: 56px minmax(0, 1fr); padding: 5px 10px; font-size: 13px; line-height: 1.45; }
+.tox-gr { font-weight: 700; font-size: 13px; text-align: center; border-radius: 6px; padding: 2px 0; background: color-mix(in srgb, var(--accent) 10%, var(--panel)); }
+.tox-gr.g3 { background: color-mix(in srgb, #e8a33d 22%, var(--panel)); }
+.tox-gr.g4, .tox-gr.g5 { background: color-mix(in srgb, #d9534f 22%, var(--panel)); }
+.tox-txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.tox-txt b { font-size: 14.5px; }
+.tox-txt .ref-note { line-height: 1.4; }
 .ref-sub { margin: 4px 0; font-size: 14px; }
-.ref-mgmt { margin: 0 0 8px; padding-left: 20px; line-height: 1.6; }
-.drug-table col.c-drug { width: 22%; } .drug-table col.c-src { width: 22%; } .drug-table col.c-tw { width: 150px; }
-
+.mgmt-sec { margin: 0 0 8px; }
+.mgmt-sec .ref-sub { margin: 0 0 2px; padding-left: 8px; border-left: 3px solid var(--accent); }
+.mgmt-sec.no .ref-sub { border-left-color: #d9534f; }
+.mgmt-sec.more .ref-sub { border-left-color: var(--muted); }
+.ref-mgmt { margin: 0 0 4px; padding-left: 22px; line-height: 1.55; font-size: 14px; }
+.ref-mgmt li { margin: 2px 0; }
+.drug-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 8px; }
+.drug-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 7px 10px; border-top: 1px solid var(--border); }
+.drug-list li:first-child { border-top: none; }
+.drug-main { display: flex; flex-direction: column; gap: 1px; font-size: 14px; line-height: 1.45; }
+.drug-links { display: flex; gap: 10px; align-items: center; }
 .ref-dl { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px 14px; margin: 0 0 12px; font-size: 15px; line-height: 1.6; }
 .ref-dl dt { color: var(--muted); font-size: 13px; padding-top: 2px; }
 .ref-dl dd { margin: 0; }

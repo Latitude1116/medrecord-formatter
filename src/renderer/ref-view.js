@@ -236,41 +236,54 @@
     return el('div', { class: 'ref-body two' }, left, el('section', { class: 'ref-pane' }, head, content));
   }
 
-  /** CTCAE 與 RTOG 放在同一張表、同一組欄寬，各級一定對齊 */
+  /** 分級條列：CTCAE 每級一行（簡述＋原文＋一鍵複製「Gr. 2 proctitis : medication indicated」），RTOG 放下方對照 */
   function gradeTable(data, t) {
     const { el } = ctx;
-    const rows = [];
     const c = RefData.CTC[t.ctc];
-    if (c) rows.push({ scale: 'CTCAE v6.0', sub: c.term, g: c.g, src: 'ctcae6' });
+    const has = (v) => v && v !== '—' && v !== '-';
+    const parts = [];
+    if (c) {
+      const copyOne = (n) => { const line = RefData.toxLine(c, n); return ctx.copy(line).then(() => ctx.toast('已複製：' + line)); };
+      parts.push(el('div', { class: 'tox-head' }, el('h4', { class: 'ref-sub', text: 'CTCAE v6.0　' + c.term }), srcLink(data, 'ctcae6', '原文')));
+      parts.push(el('ul', { class: 'tox-grades' }, ...c.g.map((g, i) => (has(g) ? el('li', {},
+        el('span', { class: 'tox-gr g' + (i + 1), text: 'Gr. ' + (i + 1) }),
+        el('div', { class: 'tox-txt' }, el('b', { text: (c.s && c.s[i]) || '' }), el('span', { class: 'ref-note', text: g })),
+        c.s && c.s[i] ? el('button', { type: 'button', class: 'btn btn-sm', text: '複製', title: RefData.toxLine(c, i + 1), onclick: () => copyOne(i + 1) }) : null) : null))));
+      parts.push(el('p', { class: 'ref-meta', text: '複製格式：Gr. 級數 名稱 : 簡述。簡述為本工具依 CTCAE 原文縮寫（三個字以內），判讀以灰字原文為準。' }));
+    }
     for (const k of t.rtog || []) {
       const r = RefData.RTOG[k];
-      if (r) rows.push({ scale: 'RTOG ' + r.kind, sub: r.organ, g: r.g, src: r.kind === '急性' ? 'rtogAcute' : 'rtogLate' });
+      if (!r) continue;
+      parts.push(el('div', { class: 'tox-head' }, el('h4', { class: 'ref-sub', text: 'RTOG ' + r.kind + '　' + r.organ }), srcLink(data, r.kind === '急性' ? 'rtogAcute' : 'rtogLate', '原文')));
+      parts.push(el('ul', { class: 'tox-grades rtog' }, ...r.g.map((g, i) => (has(g) ? el('li', {},
+        el('span', { class: 'tox-gr g' + (i + 1), text: 'G' + (i + 1) }), el('div', { class: 'tox-txt' }, el('span', { text: g }))) : null))));
     }
-    const cells = (g) => [0, 1, 2, 3, 4].map((i) => { const v = g[i] || '—'; return el('td', { class: v === '—' ? 'na' : '', text: v }); });
-    return el('div', { class: 'ref-scroll' }, el('table', { class: 'ref-table grade-table' },
-      el('colgroup', {}, el('col', { class: 'c-scale' }), ...[1, 2, 3, 4, 5].map(() => el('col', {}))),
-      el('thead', {}, el('tr', {}, ...['', 'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5'].map((h) => el('th', { text: h })))),
-      el('tbody', {}, ...rows.map((r) => el('tr', {},
-        el('th', { scope: 'row' }, el('div', { text: r.scale }), el('div', { class: 'ref-note', text: r.sub }), srcLink(data, r.src, '原文')),
-        ...cells(r.g))))));
+    return el('div', { class: 'ref-scroll tox-list' }, ...parts);
   }
 
+  /** 處理與用藥：依類別分段（評估→預防→一般照護→治療→不建議→補充），藥物另成一段 */
+  const MGMT_CATS = [['eval', '先評估／排除'], ['prev', '預防'], ['care', '一般照護'], ['tx', '治療'], ['no', '不建議／證據不足'], ['more', '補充']];
   function mgmtView(data, t) {
     const { el } = ctx;
     const drugs = t.drugs || [];
-    return el('div', { class: 'ref-scroll' },
-      el('h4', { class: 'ref-sub', text: '建議處理' }),
-      el('ul', { class: 'ref-mgmt' }, ...(t.mgmt || []).map(([txt, s]) => el('li', {}, el('span', { text: txt + ' ' }), srcLink(data, s)))),
-      el('h4', { class: 'ref-sub', text: '可用藥物' }),
+    const items = (t.mgmt || []).map(([txt, s, cat]) => ({ txt, s, cat: cat || 'tx' }));
+    const parts = [];
+    for (const [k, label] of MGMT_CATS) {
+      const list = items.filter((x) => x.cat === k);
+      if (!list.length) continue;
+      parts.push(el('section', { class: 'mgmt-sec ' + k },
+        el('h4', { class: 'ref-sub', text: label }),
+        el('ul', { class: 'ref-mgmt' }, ...list.map((x) => el('li', {}, el('span', { text: x.txt + ' ' }), srcLink(data, x.s))))));
+    }
+    parts.push(el('section', { class: 'mgmt-sec drugs' }, el('h4', { class: 'ref-sub', text: '常用藥物' }),
       drugs.length
-        ? el('table', { class: 'ref-table drug-table' },
-          el('colgroup', {}, el('col', { class: 'c-drug' }), el('col', {}), el('col', { class: 'c-src' }), el('col', { class: 'c-tw' })),
-          el('thead', {}, el('tr', {}, ...['藥物（學名）', '用法用量', '實證', '台灣醫院衛教'].map((h) => el('th', { text: h })))),
-          el('tbody', {}, ...drugs.map((d) => el('tr', {},
-            el('td', { text: d.name }), el('td', { text: d.dose }), el('td', {}, srcLink(data, d.src)),
-            el('td', {}, d.tw ? el('button', { type: 'button', class: 'ref-link', text: '衛教單張 ↗', title: d.tw, onclick: () => ctx.open(d.tw) }) : el('span', { class: 'ref-note', text: RefData.NO_TW }))))))
-        : el('p', { class: 'ref-empty', text: '所附指引未建議特定藥物。' }),
-      el('p', { class: 'ref-meta', text: '⚠ 用藥前請依病人狀況與最新仿單調整。台灣醫院衛教單張多為臺北市立聯合醫院用藥指導單張。' }));
+        ? el('ul', { class: 'drug-list' }, ...drugs.map((d) => el('li', {},
+          el('div', { class: 'drug-main' }, el('b', { text: d.name }), el('span', { text: d.dose })),
+          el('div', { class: 'drug-links' }, srcLink(data, d.src, '實證'),
+            d.tw ? el('button', { type: 'button', class: 'ref-link', text: '衛教單張 ↗', title: d.tw, onclick: () => ctx.open(d.tw) }) : el('span', { class: 'ref-note', text: RefData.NO_TW })))))
+        : el('p', { class: 'ref-empty', text: '所附指引未建議特定藥物。' })));
+    parts.push(el('p', { class: 'ref-meta', text: '⚠ 用藥前請依病人狀況與最新仿單調整。台灣醫院衛教單張多為臺北市立聯合醫院用藥指導單張。' }));
+    return el('div', { class: 'ref-scroll mgmt' }, ...parts);
   }
 
   // ---------------------------------------------------------------- MO

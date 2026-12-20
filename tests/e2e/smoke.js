@@ -322,8 +322,11 @@ app.whenReady().then(async () => {
       active: (document.querySelector('.ref-seg button.active') || {}).textContent, hint: (document.querySelector('.ref-hint') || {}).textContent,
       chips: ${navItems}.map((c) => c.textContent), rows: document.querySelectorAll('.oar-table tbody tr.grp').length, scroll: ${refScroll},
       groups: [...document.querySelectorAll('#refView .ref-nav-group')].map((g) => g.textContent) })`);
-    check('OAR 分頁：全寬、依 Dx 帶入攝護腺癌、左側 regimen 清單（含 QUANTEC）、頁面本身不捲動', ref1.shown && ref1.out === 'none' && ref1.active === '攝護腺癌' && /Dx/.test(ref1.hint) && ref1.chips.length === 8 && /QUANTEC/.test(ref1.chips[7]) && ref1.chips.some((c) => /PCS5/.test(c)) && ref1.rows > 3 && ref1.scroll <= 0, ref1);
-    check('regimen 依 hypofx → conventional → SBRT 排列，QUANTEC 最後', JSON.stringify(ref1.groups) === JSON.stringify(['Hypofractionation', 'Conventional', 'SBRT', '綜論']) && /60 Gy\/20 fx/.test(ref1.chips[2]) && /78 Gy/.test(ref1.chips[4]) && /SBRT/.test(ref1.chips[5]), ref1.groups);
+    check('OAR 分頁：全寬、依 Dx 帶入攝護腺癌、左側 regimen 清單（含 QUANTEC）、頁面本身不捲動', ref1.shown && ref1.out === 'none' && ref1.active === '攝護腺癌' && /Dx/.test(ref1.hint) && ref1.chips.length === 13 && /QUANTEC/.test(ref1.chips[12]) && /ASTRO/.test(ref1.chips[0]) && ref1.chips.some((c) => /PCS5/.test(c)) && ref1.rows > 3 && ref1.scroll <= 0, ref1);
+    check('regimen 依 hypofx → conventional → SBRT 排列、各組 ASTRO 共識在前，QUANTEC 最後', JSON.stringify(ref1.groups) === JSON.stringify(['Hypofractionation', 'Conventional', 'SBRT', '綜論']) && /60 Gy\/20 fx.*ASTRO/.test(ref1.chips[0]) && /74–81 Gy.*ASTRO/.test(ref1.chips[6]) && /78 Gy/.test(ref1.chips[8]) && /SBRT.*ASTRO/.test(ref1.chips[9]), { groups: ref1.groups, chips: ref1.chips });
+    await js(`document.querySelector('.oar-table tbody tr.grp button').click()`);
+    await wait(300);
+    check('ASTRO 表複製只取 primary goal', lastCopied === 'Bladder: V60Gy ≤5%; V48Gy ≤25%; V40Gy ≤50%', lastCopied);
     await js(`${navItems}.find((c) => /CHHiP/.test(c.textContent)).click()`);
     await wait(300);
     await js(`document.querySelector('.oar-table tbody tr.grp button').click()`);
@@ -385,20 +388,23 @@ app.whenReady().then(async () => {
     await shot('08-ref-oar-pace');
     await refTab('Toxicity');
     await wait(400);
-    const ref2 = await js(`({ items: ${navItems}.length, cols: [...document.querySelectorAll('.grade-table tbody tr')].map((r) => r.children.length), text: document.querySelector('#refView').innerText, scroll: ${refScroll} })`);
-    check('Toxicity：攝護腺 6 項清單；CTCAE 與 RTOG 同一張表、每列 6 欄對齊', ref2.items === 6 && ref2.cols.length >= 2 && ref2.cols.every((n) => n === 6) && /CTCAE v6\.0/.test(ref2.text) && /RTOG/.test(ref2.text) && ref2.scroll <= 0, { items: ref2.items, cols: ref2.cols, scroll: ref2.scroll });
+    const ref2 = await js(`({ items: ${navItems}.length, grades: [...document.querySelectorAll('.tox-grades:not(.rtog) li')].map((li) => li.children.length), rtog: document.querySelectorAll('.tox-grades.rtog').length, table: document.querySelectorAll('.grade-table').length, text: document.querySelector('#refView').innerText, scroll: ${refScroll} })`);
+    check('Toxicity：攝護腺 6 項清單；CTCAE 每級一行條列＋複製鈕，RTOG 在下方對照', ref2.items === 6 && ref2.grades.length === 5 && ref2.grades.every((n) => n === 3) && ref2.rtog >= 1 && ref2.table === 0 && /CTCAE v6\.0/.test(ref2.text) && ref2.scroll <= 0, { items: ref2.items, grades: ref2.grades, rtog: ref2.rtog, scroll: ref2.scroll });
+    await js(`[...document.querySelectorAll('.tox-grades:not(.rtog) li')][1].querySelector('button').click()`);
+    await wait(300);
+    check('副作用一鍵複製：Gr. 2 cystitis : moderate hematuria', lastCopied === 'Gr. 2 cystitis : moderate hematuria', lastCopied);
     await shot('08-ref-tox');
     await js(`document.querySelector('.ref-seg [data-view=mgmt]').click()`);
     await wait(300);
     const ref2b = await js(`({ tw: document.querySelectorAll('#refView .ref-link[title*="gov.taipei"]').length, text: document.querySelector('#refView').innerText })`);
     await js(`${navItems}[1].click()`);
     await wait(300);
-    const ref2c = await js(`({ stays: !!document.querySelector('.ref-seg [data-view=mgmt].active'), drugs: document.querySelectorAll('.drug-table tbody tr').length })`);
-    check('Toxicity「處理與用藥」：藥物與台灣衛教單張；換項目仍停在同一個子分頁', ref2b.tw >= 1 && /Tamsulosin/i.test(ref2b.text) && ref2c.stays, { tw: ref2b.tw, ref2c });
+    const ref2c = await js(`({ stays: !!document.querySelector('.ref-seg [data-view=mgmt].active'), drugs: document.querySelectorAll('.drug-list li').length, secs: [...document.querySelectorAll('.mgmt-sec .ref-sub')].map((h) => h.textContent) })`);
+    check('Toxicity「處理與用藥」：依類別分段、藥物與台灣衛教單張；換項目仍停在同一個子分頁', ref2b.tw >= 1 && /Tamsulosin/i.test(ref2b.text) && /先評估／排除/.test(ref2b.text) && /\n治療\n/.test(ref2b.text) && ref2c.stays && ref2c.secs.includes('常用藥物'), { tw: ref2b.tw, ref2c });
     await shot('08-ref-tox-mgmt');
     await js(`${navItems}.find((c) => /直腸炎/.test(c.textContent)).click()`);
     await wait(300);
-    const ref2d = await js(`({ text: document.querySelector('#refView').innerText, drugs: document.querySelectorAll('.drug-table tbody tr').length, scroll: ${refScroll} })`);
+    const ref2d = await js(`({ text: document.querySelector('#refView').innerText, drugs: document.querySelectorAll('.drug-list li').length, scroll: ${refScroll} })`);
     check('放射性直腸炎：處理列出 APC、福馬林、高壓氧（含 HOT2）、sucralfate', /APC/.test(ref2d.text) && /福馬林/.test(ref2d.text) && /HOT2/.test(ref2d.text) && ref2d.drugs === 3 && ref2d.scroll <= 0, { drugs: ref2d.drugs, scroll: ref2d.scroll });
     await shot('08-ref-tox-proctitis');
     await refTab('MO');

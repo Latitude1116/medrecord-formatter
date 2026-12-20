@@ -128,7 +128,7 @@ test('OAR regimen 依分次排序：hypofx → conventional → SBRT', () => {
     assert.deepStrictEqual(g, [...g].sort((a, b) => a - b), cancer);
     assert.strictEqual(RefData.sortByFx(list).length, list.length);
   }
-  assert.deepStrictEqual(RefData.sortByFx(RefData.OAR.prostate).map((r) => r.group[0]), ['H', 'H', 'H', 'H', 'C', 'S', 'S']);
+  assert.deepStrictEqual(RefData.sortByFx(RefData.OAR.prostate).map((r) => r.group[0]), ['H', 'H', 'H', 'H', 'H', 'H', 'C', 'C', 'C', 'S', 'S', 'S']);
 });
 
 test('NRG 範本：各部位都有表、新癌別可由 Dx 帶入', () => {
@@ -146,4 +146,38 @@ test('NRG 範本：各部位都有表、新癌別可由 Dx 帶入', () => {
 test('放射性直腸炎：處理含內視鏡 APC、福馬林、高壓氧', () => {
   const t = RefData.TOX.proctitis.mgmt.map(([x]) => x).join('\n');
   for (const re of [/APC/, /福馬林/, /高壓氧/, /sucralfate/, /HOT2/]) assert.match(t, re);
+});
+
+test('ASTRO 2026 DVH 共識：各癌別排在同分次群組最前，數值抽查', () => {
+  const ids = (c) => RefData.OAR[c].filter((r) => r.astro).map((r) => r.id);
+  assert.deepStrictEqual(ids('prostate'), ['astro-t20', 'astro-t21', 'astro-t19', 'astro-t22', 'astro-t23']);
+  assert.strictEqual(ids('nsclc').length, 8);
+  assert.strictEqual(ids('breast').length, 5);
+  assert.strictEqual(ids('liver').length, 3);
+  assert.strictEqual(ids('rectal').length, 2);
+  assert.strictEqual(ids('hn').length, 2);
+  const hypo = RefData.sortByFx(RefData.OAR.prostate).filter((r) => r.group === 'Hypofractionation');
+  assert.strictEqual(hypo[0].id, 'astro-t20');
+  const row = (c, id, oar, metric) => RefData.OAR[c].find((r) => r.id === id).rows.find((r) => r.oar === oar && r.metric === metric);
+  assert.deepStrictEqual([row('prostate', 'astro-t23', 'Rectum', 'V36Gy').limit, row('prostate', 'astro-t23', 'Rectum', 'V36Gy').variation], ['<1 cc', '<3 cc']);
+  assert.strictEqual(row('nsclc', 'astro-t11', 'Lungs − GTV/iGTV', 'V20Gy').limit, '≤33%');
+  assert.strictEqual(row('hn', 'astro-t6', 'Parotid（對側）', 'Mean（雙側頸照射）').limit, '≤26 Gy');
+  assert.strictEqual(row('liver', 'astro-t9', 'Liver − GTV/iGTV', 'CV15Gy（Child-Pugh A）').limit, '≥700 cc');
+  assert.ok(RefData.SRC.astro && /^https:/.test(RefData.SRC.astro.url));
+});
+
+test('副作用一鍵複製：Gr. 級數 名稱 : 簡述（三個字以內），每個有定義的級數都有簡述', () => {
+  assert.strictEqual(RefData.toxLine(RefData.CTC.proctitis, 2), 'Gr. 2 proctitis : medication indicated');
+  for (const [k, c] of Object.entries(RefData.CTC)) {
+    c.g.forEach((g, i) => {
+      const has = g && g !== '—' && g !== '-';
+      assert.strictEqual(!!(c.s && c.s[i]), has, k + ' G' + (i + 1));
+      if (has) assert.ok(c.s[i].split(/\s+/).length <= 3, k + ' ' + c.s[i]);
+    });
+  }
+});
+
+test('處理與用藥：每點都有類別', () => {
+  const cats = new Set(['eval', 'prev', 'care', 'tx', 'no', 'more']);
+  for (const t of Object.values(RefData.TOX)) for (const m of t.mgmt) assert.ok(cats.has(m[2]), t.name + ' ' + m[0]);
 });

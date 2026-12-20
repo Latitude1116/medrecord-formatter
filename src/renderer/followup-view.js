@@ -29,7 +29,13 @@
     pop.remove();
     pop = null;
     document.removeEventListener('keydown', onKey, true);
+    document.removeEventListener('mousedown', onOutside, true);
     if (lastFocus && lastFocus.isConnected) lastFocus.focus();
+  }
+
+  // 點視窗以外的地方就關閉（資料仍在記憶體，再開會保留）；被點的東西照常作用
+  function onOutside(ev) {
+    if (pop && !pop.contains(ev.target)) close();
   }
 
   function onKey(ev) {
@@ -74,6 +80,7 @@
     render();
     place();
     document.addEventListener('keydown', onKey, true);
+    document.addEventListener('mousedown', onOutside, true);
     const first = pop.querySelector('.fu-form input');
     if (first) first.focus({ preventScroll: true });
   }
@@ -124,7 +131,7 @@
     const out = pop.querySelector('.fu-out');
     const ls = lines();
     const all = ls.map((l) => l.text).join('\n');
-    const copy = (t) => ctx.copy(t).then(() => ctx.toast('已複製' + (t.includes('\n') ? '追蹤紀錄（' + ls.length + ' 行）' : '：' + t)));
+    const copy = (t) => ctx.copy(t).then(() => ctx.toast('已複製' + (t.includes('\n') ? '追蹤紀錄（' + t.split('\n').length + ' 行）' : '：' + t)));
     out.replaceChildren(
       el('div', { class: 'fu-out-head' }, el('b', { text: '模板' }),
         el('button', { type: 'button', class: 'btn btn-sm btn-primary', text: '複製全部', disabled: ls.length ? null : true, onclick: () => copy(all) })),

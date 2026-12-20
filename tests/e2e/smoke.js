@@ -418,7 +418,7 @@ app.whenReady().then(async () => {
     await js(`__t.setText('.fu-pop input[data-k="rt.total"]', '28'); __t.setText('.fu-pop input[data-k="rt.start"]', '2026-12-01')`);
     await wait(150);
     const fu1 = await js(`({ text: [...document.querySelectorAll('.fu-lines code')].map((c) => c.textContent), warn: document.querySelector('.fu-pop input[data-k="rt.cur"]').classList.contains('warn'), end: document.querySelector('.fu-pop input[data-k="rt.end"]').value })`);
-    check('RT 目前次數沒填寫「?」並標黃；結束日依週一至週五估算', fu1.text[0] === 'RT ?/28 fx (2026/12/01～2027/01/07)' && fu1.warn && fu1.end === '2027-01-07', fu1);
+    check('RT 目前次數沒填寫「?」並標黃；結束日依週一至週五估算', fu1.text[0] === 'RT: ?/28 fx (2026/12/01～2027/01/07)' && fu1.warn && fu1.end === '2027-01-07', fu1);
     await js(`__t.setText('.fu-pop input[data-k="rt.cur"]', '15');
       __t.setText('.fu-pop input[data-k="adt.start"]', '2026-10-15'); __t.setText('.fu-pop input[data-k="adt.last"]', '2026-12-10');
       __t.setText('.fu-pop input[data-k="psa.0.v"]', '12.3'); __t.setText('.fu-pop input[data-k="psa.0.d"]', '2026-09-20')`);
@@ -429,12 +429,12 @@ app.whenReady().then(async () => {
     await wait(150);
     await js(`[...document.querySelectorAll('.fu-out button')].find((b) => b.textContent === '複製全部').click()`);
     await wait(300);
-    check('追蹤紀錄複製全部', lastCopied === 'RT 15/28 fx (2026/12/01～2027/01/07)\nADT: 2026/10/15~, last: 2026/12/10\nPSA: 12.3(2026/09/20)->0.8(2026/12/15)\nTox: Gr. 1 cystitis : microscopic hematuria', lastCopied);
+    check('追蹤紀錄複製全部', lastCopied === 'RT: 15/28 fx (2026/12/01～2027/01/07)\nADT: 2026/10/15~, last: 2026/12/10\nPSA: 12.3(2026/09/20)->0.8(2026/12/15)\nToxicity:\nGr. 1 cystitis : microscopic hematuria', lastCopied);
     await shot('08-ref-followup');
     await js(`document.querySelector('.fu-check input').click()`);
     await wait(150);
     const fu2 = await js(`({ last: [...document.querySelectorAll('.fu-lines code')].map((c) => c.textContent).at(-1), dis: document.querySelector('.fu-pop .fu-tox select').disabled })`);
-    check('勾「尚未出現副作用」→ Tox: nil，下拉停用', fu2.last === 'Tox: nil' && fu2.dis, fu2);
+    check('勾「尚未出現副作用」→ Toxicity: nil，下拉停用', fu2.last === 'Toxicity: nil' && fu2.dis, fu2);
     await js(`document.querySelector('.fu-check input').click()`);
     await wait(150);
     await js(`document.querySelector('.fu-scale [data-scale=rtog]').click()`);
@@ -442,12 +442,12 @@ app.whenReady().then(async () => {
     await js(`{ const s = document.querySelector('.fu-pop select[data-tox="acute-gu"]'); s.value = '2'; s.dispatchEvent(new Event('change', { bubbles: true })) }`);
     await wait(150);
     const fuR = await js(`({ last: [...document.querySelectorAll('.fu-lines code')].map((c) => c.textContent).at(-1), tabs: [...document.querySelectorAll('.fu-scale button')].map((b) => b.textContent) })`);
-    check('副作用可切 RTOG，CTCAE 與 RTOG 一起輸出', fuR.last === 'Tox: Gr. 1 cystitis : microscopic hematuria; Gr. 2 RTOG acute GU : dysuria, bladder spasm' && fuR.tabs.join() === 'CTCAE（1）,RTOG（1）', fuR);
+    check('副作用可切 RTOG，CTCAE 與 RTOG 一起輸出', fuR.last === 'Toxicity:\nGr. 1 cystitis : microscopic hematuria\nGr. 2 RTOG acute GU : dysuria, bladder spasm' && fuR.tabs.join() === 'CTCAE（1）,RTOG（1）', fuR);
     await shot('08-ref-followup-rtog');
     await js(`{ const s = document.querySelector('.fu-head select'); s.value = 'hn'; s.dispatchEvent(new Event('change', { bubbles: true })) }`);
     await wait(150);
     const fuH = await js(`({ secs: [...document.querySelectorAll('.fu-sec legend')].map((x) => x.textContent), tabs: [...document.querySelectorAll('.fu-scale button')].map((b) => b.textContent).join(), lines: [...document.querySelectorAll('.fu-lines code')].map((c) => c.textContent) })`);
-    check('換頭頸癌：CCRT、BW、鼻胃管／PEG；RT 數據保留', fuH.secs.some((x) => /^CCRT/.test(x)) && fuH.secs.includes('BW') && fuH.secs.some((x) => /PEG/.test(x)) && /^RT 15\/28/.test(fuH.lines[0]) && fuH.lines.length === 1 && fuH.tabs === 'CTCAE,RTOG', fuH);
+    check('換頭頸癌：CCRT、BW、鼻胃管／PEG；RT 數據保留', fuH.secs.some((x) => /^CCRT/.test(x)) && fuH.secs.includes('BW') && fuH.secs.some((x) => /PEG/.test(x)) && /^RT: 15\/28/.test(fuH.lines[0]) && fuH.lines.length === 1 && fuH.tabs === 'CTCAE,RTOG', fuH);
     await shot('08-ref-followup-hn');
     await js(`{ const s = document.querySelector('.fu-head select'); s.value = 'prostate'; s.dispatchEvent(new Event('change', { bubbles: true })) }`);
     await wait(150);
@@ -459,6 +459,19 @@ app.whenReady().then(async () => {
     await wait(200);
     const fu3 = await js(`({ cur: document.querySelector('.fu-pop input[data-k="rt.cur"]').value, n: document.querySelectorAll('.fu-lines li').length })`);
     check('關掉再開資料還在（只在記憶體）', fu3.cur === '15' && fu3.n === 4, fu3);
+    { // 點視窗外關閉：用真的滑鼠點左側清單（視窗外）
+      const r = await js(`(() => { const b = document.querySelector('.ref-nav').getBoundingClientRect(); return { x: Math.round(b.left + 20), y: Math.round(b.top + 20) }; })()`);
+      for (const type of ['mouseDown', 'mouseUp']) win.webContents.sendInputEvent({ type, x: r.x, y: r.y, button: 'left', clickCount: 1 });
+      await wait(200);
+      const gone = await js(`!document.querySelector('.fu-pop')`);
+      await js(`document.querySelector('#refView .ref-fu').click()`);
+      await wait(200);
+      const r2 = await js(`(() => { const b = document.querySelector('.fu-pop .fu-form').getBoundingClientRect(); return { x: Math.round(b.left + 300), y: Math.round(b.top + 8) }; })()`);
+      for (const type of ['mouseDown', 'mouseUp']) win.webContents.sendInputEvent({ type, x: r2.x, y: r2.y, button: 'left', clickCount: 1 });
+      await wait(200);
+      const stay = await js(`!!document.querySelector('.fu-pop') && document.querySelector('.fu-pop input[data-k="rt.cur"]').value`);
+      check('點視窗外關閉、點視窗內不關，資料保留', gone && stay === '15', { gone, stay });
+    }
     await js(`document.querySelector('.fu-pop .fu-x').click()`);
     await wait(150);
     await refTab('MO');

@@ -119,7 +119,7 @@
     const boost = sec.boost ? frac(r.bcur, r.btotal) : '';
     const dates = span(r.start, r.end, '～');
     if (!main && !boost && !dates) return '';
-    return sec.label + ' ' + (main || '?/?') + ' fx' + (boost ? ' + boost ' + boost + ' fx' : '') + (dates ? ' (' + dates + ')' : '');
+    return sec.label + ': ' + (main || '?/?') + ' fx' + (boost ? ' + boost ' + boost + ' fx' : '') + (dates ? ' (' + dates + ')' : '');
   }
 
   function courseLine(sec, v) {
@@ -167,16 +167,17 @@
   function seriesLine(sec, v) {
     const items = seriesItems(v);
     if (!items.length) return '';
-    return sec.label + ': ' + items.map((x) => x.v + (fmtDate(x.d) ? '(' + fmtDate(x.d) + ')' : '')).join('->');
+    // 只有一筆也加箭頭（使用者指定：表示之後還會追蹤）
+    return sec.label + ': ' + items.map((x) => x.v + (fmtDate(x.d) ? '(' + fmtDate(x.d) + ')' : '')).join('->') + (items.length === 1 ? '->' : '');
   }
 
-  /** 副作用：none＝尚未出現副作用；lines＝已組好的「Gr. 1 cystitis : microscopic hematuria」 */
-  const NO_TOX = 'Tox: nil';
+  /** 副作用：none＝尚未出現副作用；lines＝已組好的「Gr. 1 cystitis : microscopic hematuria」，標題後每項一行 */
+  const NO_TOX = 'Toxicity: nil';
   function toxLine(v) {
     const t = v || {};
     if (t.none) return NO_TOX;
     const lines = (t.lines || []).filter(Boolean);
-    return lines.length ? 'Tox: ' + lines.join('; ') : '';
+    return lines.length ? ['Toxicity:'].concat(lines).join('\n') : '';
   }
 
   /** 依癌別模板組出各行（[{ type, key, text }]，空行不列） */

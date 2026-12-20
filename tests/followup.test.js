@@ -12,25 +12,25 @@ test('攝護腺：全部填好', () => {
     psa: [{ v: '3.2', d: '2026-11-30' }, { v: '12.3', d: '2026-09-20' }, { v: '0.8', d: '2026-12-15' }],
     tox: { lines: ['Gr. 1 cystitis : microscopic hematuria', 'Gr. 1 proctitis : rectal discomfort'] },
   }), [
-    'RT 15/28 fx (2026/12/01～2027/01/08)',
+    'RT: 15/28 fx (2026/12/01～2027/01/08)',
     'ADT: 2026/10/15~2027/04/15, last: 2026/12/10',
     'PSA: 12.3(2026/09/20)->3.2(2026/11/30)->0.8(2026/12/15)',
-    'Tox: Gr. 1 cystitis : microscopic hematuria; Gr. 1 proctitis : rectal discomfort',
+    'Toxicity:\nGr. 1 cystitis : microscopic hematuria\nGr. 1 proctitis : rectal discomfort',
   ]);
 });
 
 test('沒填就不出現；日期沒填省略那一段', () => {
   assert.deepStrictEqual(texts('prostate', {}), []);
-  assert.deepStrictEqual(texts('prostate', { rt: { cur: '15', total: '28' } }), ['RT 15/28 fx']);
-  assert.deepStrictEqual(texts('prostate', { rt: { cur: '3', total: '28', start: '2026-12-01' } }), ['RT 3/28 fx (2026/12/01～)']);
-  assert.deepStrictEqual(texts('prostate', { rt: { cur: '3', total: '28', end: '2027-01-08' } }), ['RT 3/28 fx (～2027/01/08)']);
+  assert.deepStrictEqual(texts('prostate', { rt: { cur: '15', total: '28' } }), ['RT: 15/28 fx']);
+  assert.deepStrictEqual(texts('prostate', { rt: { cur: '3', total: '28', start: '2026-12-01' } }), ['RT: 3/28 fx (2026/12/01～)']);
+  assert.deepStrictEqual(texts('prostate', { rt: { cur: '3', total: '28', end: '2027-01-08' } }), ['RT: 3/28 fx (～2027/01/08)']);
   assert.deepStrictEqual(texts('prostate', { adt: { start: '2026-10-15' } }), ['ADT: 2026/10/15~']);
   assert.deepStrictEqual(texts('prostate', { adt: { last: '2026-12-10' } }), ['ADT: last: 2026/12/10']);
   assert.deepStrictEqual(texts('prostate', { adt: {} }), []);
 });
 
 test('RT 目前次數沒填寫「?」並提醒', () => {
-  assert.deepStrictEqual(texts('prostate', { rt: { total: '28', start: '2026-12-01' } }), ['RT ?/28 fx (2026/12/01～)']);
+  assert.deepStrictEqual(texts('prostate', { rt: { total: '28', start: '2026-12-01' } }), ['RT: ?/28 fx (2026/12/01～)']);
   assert.ok(F.rtNeedsCur({ total: '28' }));
   assert.ok(!F.rtNeedsCur({ cur: '1', total: '28' }));
   assert.ok(!F.rtNeedsCur({}));
@@ -38,15 +38,16 @@ test('RT 目前次數沒填寫「?」並提醒', () => {
 
 test('PSA：依日期排序，沒日期的留在原位，沒數值的不輸出', () => {
   assert.deepStrictEqual(texts('prostate', { psa: [{ v: '12.3' }, { v: '3.2', d: '2026-11-30' }] }), ['PSA: 12.3->3.2(2026/11/30)']);
+  assert.deepStrictEqual(texts('prostate', { psa: [{ v: '12.3', d: '2026-09-20' }] }), ['PSA: 12.3(2026/09/20)->']);
   assert.deepStrictEqual(texts('prostate', { psa: [{ v: '5', d: '2026-12-01' }, { v: '9' }, { v: '7', d: '2026-10-01' }, { v: '', d: '2026-12-20' }] }), ['PSA: 7(2026/10/01)->9->5(2026/12/01)']);
 });
 
 test('尚未出現副作用', () => {
-  assert.deepStrictEqual(texts('prostate', { tox: { none: true, lines: ['Gr. 1 cystitis : microscopic hematuria'] } }), ['Tox: nil']);
+  assert.deepStrictEqual(texts('prostate', { tox: { none: true, lines: ['Gr. 1 cystitis : microscopic hematuria'] } }), ['Toxicity: nil']);
 });
 
 test('沒有專屬模板的癌別只有 RT、副作用與自由輸入', () => {
-  assert.deepStrictEqual(texts('brain', { rt: { cur: '1', total: '35' }, adt: { start: '2026-01-01' }, tox: { none: true } }), ['RT 1/35 fx', 'Tox: nil']);
+  assert.deepStrictEqual(texts('brain', { rt: { cur: '1', total: '35' }, adt: { start: '2026-01-01' }, tox: { none: true } }), ['RT: 1/35 fx', 'Toxicity: nil']);
 });
 
 test('結束日估算：週一到週五', () => {
@@ -61,14 +62,14 @@ test('結束日估算：週一到週五', () => {
 
 test('各癌別模板', () => {
   assert.deepStrictEqual(texts('hn', { rt: { cur: '20', total: '35' }, ccrt: { drug: 'cisplatin', cur: '2', total: '3', last: '2026-12-10' }, bw: { base: '68', now: '63' }, tube: { kind: 'PEG', date: '2026-12-10' }, free: { text: 'NG removed' } }),
-    ['RT 20/35 fx', 'CCRT: cisplatin C2/3, last: 2026/12/10', 'BW: 68->63 kg (-7.4%)', 'PEG: 2026/12/10', 'NG removed']);
+    ['RT: 20/35 fx', 'CCRT: cisplatin C2/3, last: 2026/12/10', 'BW: 68->63 kg (-7.4%)', 'PEG: 2026/12/10', 'NG removed']);
   assert.deepStrictEqual(texts('breast', { rt: { cur: '15', total: '15', bcur: '1', btotal: '4', start: '2026-12-01' }, endo: { drug: 'letrozole', start: '2027-01-10' }, her2: { drug: 'trastuzumab', cur: '8', total: '17', last: '2026-12-15' } }),
-    ['RT 15/15 fx + boost 1/4 fx (2026/12/01～)', 'Endocrine: letrozole (2027/01/10~)', 'HER2: trastuzumab C8/17, last: 2026/12/15']);
+    ['RT: 15/15 fx + boost 1/4 fx (2026/12/01～)', 'Endocrine: letrozole (2027/01/10~)', 'HER2: trastuzumab C8/17, last: 2026/12/15']);
   assert.deepStrictEqual(texts('nsclc', { durva: { start: '2027-02-01', last: '2027-03-01' }, tki: { drug: 'osimertinib' } }), ['Durvalumab: 2027/02/01~, last: 2027/03/01', 'TKI: osimertinib']);
   assert.deepStrictEqual(texts('rectal', { ccrt: { drug: 'capecitabine', start: '2026-12-01', end: '2027-01-07' }, tnt: { drug: 'CAPOX', cur: '3', total: '4' }, cea: [{ v: '5.1', d: '2026-11-01' }, { v: '2.0', d: '2027-01-02' }] }),
     ['CCRT: capecitabine (2026/12/01~2027/01/07)', 'TNT: CAPOX C3/4', 'CEA: 5.1(2026/11/01)->2.0(2027/01/02)']);
   assert.deepStrictEqual(texts('cervix', { rt: { cur: '25', total: '25' }, brachy: { cur: '2', total: '4', start: '2027-01-10' }, ccrt: { drug: 'weekly cisplatin', cur: '5', total: '5' }, scc: [{ v: '1.2' }] }),
-    ['RT 25/25 fx', 'Brachy 2/4 fx (2027/01/10～)', 'CCRT: weekly cisplatin C5/5', 'SCC Ag: 1.2']);
-  assert.deepStrictEqual(texts('endometrium', { chemo: { total: '6' }, ca125: [{ v: '12', d: '2026-12-01' }] }), ['Chemo: C?/6', 'CA-125: 12(2026/12/01)']);
+    ['RT: 25/25 fx', 'Brachy: 2/4 fx (2027/01/10～)', 'CCRT: weekly cisplatin C5/5', 'SCC Ag: 1.2->']);
+  assert.deepStrictEqual(texts('endometrium', { chemo: { total: '6' }, ca125: [{ v: '12', d: '2026-12-01' }] }), ['Chemo: C?/6', 'CA-125: 12(2026/12/01)->']);
   assert.deepStrictEqual(texts('hn', { bw: { now: '60' }, tube: { kind: 'NG' } }), ['BW: 60 kg', 'NG']);
 });

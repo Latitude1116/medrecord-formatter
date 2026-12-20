@@ -1285,6 +1285,7 @@
     buildSections();
     inputTab = '';
     EduView.reset();
+    if (window.FollowupView) FollowupView.reset();
     buildInputTabs();
     $('.inputs').scrollTop = 0;
   }

@@ -1,0 +1,204 @@
+/*
+ * 追蹤紀錄模板（Toxicity 分頁「追蹤紀錄」彈出視窗）：依癌別把使用者填的數據組成幾行文字，供一鍵複製。
+ * 只處理畫面上填的值，不讀也不存病歷；輸出規則（使用者 2026-12-20 確認）：
+ *   - 日期一律 YYYY/MM/DD（不省略年份）
+ *   - 日期沒填就省略那一段；整行沒有內容就不出現
+ *   - RT 有日期或次數但目前次數沒填 → 寫「?」（畫面標黃提醒）
+ *   - 數值串（如 PSA）依日期由舊到新，沒日期的留在原本位置；有日期沒數值的不輸出
+ * 各癌別要哪些行寫在 TEMPLATES（資料，不寫死在畫面程式裡）。
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.Followup = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  /**
+   * 每個癌別的行（使用者 2026-12-20 確認各癌別項目）：
+   *   rt＝放療次數與起訖（boost：乳癌加 boost 次數；estimate：依週一至週五估算結束日）
+   *   course＝一段療程：drug（藥名，可選建議）、cycles（C 目前/總）、range（起~迄）、last（最後一次）
+   *   series＝數值串（PSA、CEA…）；weight＝體重變化；event＝事件與日期（NG/PEG）；free＝自由輸入；tox＝副作用
+   */
+  const RT = { type: 'rt', key: 'rt', label: 'RT', estimate: true };
+  const BRACHY = { type: 'rt', key: 'brachy', label: 'Brachy', title: '近接治療' };
+  const TOX = { type: 'tox' };
+  const FREE = { type: 'free', key: 'free', label: '其他（自由輸入，原樣輸出）' };
+  const TEMPLATES = {
+    prostate: [
+      RT,
+      { type: 'course', key: 'adt', label: 'ADT', range: true, last: true, lastLabel: '最後一次施打' },
+      { type: 'series', key: 'psa', label: 'PSA', placeholder: '例 0.8' },
+      TOX, FREE,
+    ],
+    hn: [
+      RT,
+      { type: 'course', key: 'ccrt', label: 'CCRT', drug: ['cisplatin', 'weekly cisplatin', 'cetuximab', 'carboplatin'], cycles: true, last: true },
+      { type: 'weight', key: 'bw', label: 'BW' },
+      { type: 'event', key: 'tube', label: 'Tube', kinds: ['NG', 'PEG'], title: '鼻胃管／PEG' },
+      TOX, FREE,
+    ],
+    nsclc: [
+      RT,
+      { type: 'course', key: 'ccrt', label: 'CCRT', drug: ['cisplatin/etoposide', 'carboplatin/paclitaxel', 'cisplatin/pemetrexed'], cycles: true, last: true },
+      { type: 'course', key: 'durva', label: 'Durvalumab', range: true, last: true },
+      { type: 'course', key: 'tki', label: 'TKI', drug: ['osimertinib', 'alectinib', 'lorlatinib'], range: true },
+      TOX, FREE,
+    ],
+    sclc: [
+      RT,
+      { type: 'course', key: 'ccrt', label: 'CCRT', drug: ['cisplatin/etoposide', 'carboplatin/etoposide'], cycles: true, last: true },
+      { type: 'course', key: 'durva', label: 'Durvalumab', range: true, last: true },
+      TOX, FREE,
+    ],
+    breast: [
+      { ...RT, boost: true },
+      { type: 'course', key: 'endo', label: 'Endocrine', drug: ['tamoxifen', 'letrozole', 'anastrozole', 'exemestane'], range: true },
+      { type: 'course', key: 'her2', label: 'HER2', drug: ['trastuzumab', 'trastuzumab + pertuzumab', 'T-DM1'], cycles: true, last: true },
+      TOX, FREE,
+    ],
+    rectal: [
+      RT,
+      { type: 'course', key: 'ccrt', label: 'CCRT', drug: ['capecitabine', '5-FU'], range: true },
+      { type: 'course', key: 'tnt', label: 'TNT', drug: ['CAPOX', 'FOLFOX', 'FOLFIRINOX'], cycles: true, last: true },
+      { type: 'series', key: 'cea', label: 'CEA', placeholder: '例 3.2' },
+      TOX, FREE,
+    ],
+    cervix: [
+      RT, BRACHY,
+      { type: 'course', key: 'ccrt', label: 'CCRT', drug: ['weekly cisplatin'], cycles: true, last: true },
+      { type: 'series', key: 'scc', label: 'SCC Ag', placeholder: '例 1.5' },
+      TOX, FREE,
+    ],
+    endometrium: [
+      RT, BRACHY,
+      { type: 'course', key: 'chemo', label: 'Chemo', drug: ['carboplatin/paclitaxel', 'weekly cisplatin'], cycles: true, last: true },
+      { type: 'series', key: 'ca125', label: 'CA-125', placeholder: '例 12' },
+      TOX, FREE,
+    ],
+    default: [RT, TOX, FREE],
+  };
+  const templateFor = (cancer) => TEMPLATES[cancer] || TEMPLATES.default;
+
+  const str = (v) => String(v == null ? '' : v).trim();
+
+  /** 'YYYY-MM-DD'（date input 的值）→ 'YYYY/MM/DD'；其他格式回空字串 */
+  function fmtDate(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str(iso));
+    return m ? m[1] + '/' + m[2] + '/' + m[3] : '';
+  }
+
+  /** 由起始日與總次數估算結束日：週一到週五每天一次（不扣國定假日）；起始日若在週末，從下一個週一算起 */
+  function estimateEnd(startIso, total) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str(startIso));
+    const n = Math.floor(Number(total));
+    if (!m || !(n >= 1) || n > 200) return '';
+    const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    const weekday = () => { const w = d.getUTCDay(); return w !== 0 && w !== 6; };
+    while (!weekday()) d.setUTCDate(d.getUTCDate() + 1);
+    for (let k = 1; k < n;) { d.setUTCDate(d.getUTCDate() + 1); if (weekday()) k++; }
+    return d.toISOString().slice(0, 10);
+  }
+
+  /** 「(起～迄)」：兩個都沒填回空字串 */
+  function span(a, b, sep) {
+    const x = fmtDate(a);
+    const y = fmtDate(b);
+    return x || y ? x + sep + y : '';
+  }
+
+  /** 「目前/總」：兩個都沒填回空字串；只缺目前次數寫「?」 */
+  function frac(cur, total) {
+    const c = str(cur);
+    const t = str(total);
+    return c || t ? (c || '?') + '/' + (t || '?') : '';
+  }
+
+  function rtLine(sec, v) {
+    const r = v || {};
+    const main = frac(r.cur, r.total);
+    const boost = sec.boost ? frac(r.bcur, r.btotal) : '';
+    const dates = span(r.start, r.end, '～');
+    if (!main && !boost && !dates) return '';
+    return sec.label + ' ' + (main || '?/?') + ' fx' + (boost ? ' + boost ' + boost + ' fx' : '') + (dates ? ' (' + dates + ')' : '');
+  }
+
+  function courseLine(sec, v) {
+    const c = v || {};
+    const cyc = sec.cycles ? frac(c.cur, c.total) : '';
+    const head = [sec.drug ? str(c.drug) : '', cyc ? 'C' + cyc : ''].filter(Boolean).join(' ');
+    const range = sec.range ? span(c.start, c.end, '~') : '';
+    const last = sec.last ? fmtDate(c.last) : '';
+    // 有藥名時起訖放括號：「letrozole (2027/01/10~)」；沒藥名照「ADT: 2026/10/15~, last: …」
+    const parts = [head && range ? head + ' (' + range + ')' : head || range, last ? 'last: ' + last : ''].filter(Boolean);
+    return parts.length ? sec.label + ': ' + parts.join(', ') : '';
+  }
+
+  /** 體重：基準→目前（變化百分比，一位小數） */
+  function weightLine(sec, v) {
+    const w = v || {};
+    const b = Number(str(w.base));
+    const n = Number(str(w.now));
+    const okB = str(w.base) !== '' && b > 0;
+    const okN = str(w.now) !== '' && n > 0;
+    if (okB && okN) {
+      const pct = Math.round(((n - b) / b) * 1000) / 10;
+      return sec.label + ': ' + str(w.base) + '->' + str(w.now) + ' kg (' + (pct > 0 ? '+' : '') + pct.toFixed(1) + '%)';
+    }
+    if (okB || okN) return sec.label + ': ' + (okB ? str(w.base) : str(w.now)) + ' kg';
+    return '';
+  }
+
+  /** 事件：「PEG: 2026/12/10」；只選種類寫「PEG」；只填日期用標籤 */
+  function eventLine(sec, v) {
+    const e = v || {};
+    const kind = str(e.kind);
+    const d = fmtDate(e.date);
+    if (!kind && !d) return '';
+    return (kind || sec.label) + (d ? ': ' + d : '');
+  }
+
+  /** 數值串：有日期的依日期排序後放回「有日期的位置」，沒日期的位置不動 */
+  function seriesItems(list) {
+    const rows = (list || []).map((x) => ({ v: str(x && x.v), d: str(x && x.d) })).filter((x) => x.v);
+    const dated = rows.filter((x) => fmtDate(x.d)).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
+    let k = 0;
+    return rows.map((x) => (fmtDate(x.d) ? dated[k++] : x));
+  }
+  function seriesLine(sec, v) {
+    const items = seriesItems(v);
+    if (!items.length) return '';
+    return sec.label + ': ' + items.map((x) => x.v + (fmtDate(x.d) ? '(' + fmtDate(x.d) + ')' : '')).join('->');
+  }
+
+  /** 副作用：none＝尚未出現副作用；lines＝已組好的「Gr. 1 cystitis : microscopic hematuria」 */
+  const NO_TOX = 'Tox: nil';
+  function toxLine(v) {
+    const t = v || {};
+    if (t.none) return NO_TOX;
+    const lines = (t.lines || []).filter(Boolean);
+    return lines.length ? 'Tox: ' + lines.join('; ') : '';
+  }
+
+  /** 依癌別模板組出各行（[{ type, key, text }]，空行不列） */
+  function build(cancer, values) {
+    const vals = values || {};
+    const out = [];
+    for (const sec of templateFor(cancer)) {
+      const v = vals[sec.key];
+      const text = sec.type === 'rt' ? rtLine(sec, v)
+        : sec.type === 'course' ? courseLine(sec, v)
+          : sec.type === 'series' ? seriesLine(sec, v)
+            : sec.type === 'weight' ? weightLine(sec, v)
+              : sec.type === 'event' ? eventLine(sec, v)
+                : sec.type === 'free' ? str(v && v.text)
+                  : sec.type === 'tox' ? toxLine(vals.tox) : '';
+      if (text) out.push({ type: sec.type, key: sec.key || sec.type, text });
+    }
+    return out;
+  }
+
+  /** RT 那一行有出現、但目前次數沒填 → 畫面標黃 */
+  const rtNeedsCur = (v, sec) => !!rtLine(sec || RT, v) && !str((v || {}).cur);
+
+  return { TEMPLATES, templateFor, fmtDate, estimateEnd, seriesItems, build, rtNeedsCur, NO_TOX };
+});

@@ -1,0 +1,250 @@
+/* global Followup, RefData */
+/*
+ * 追蹤紀錄彈出視窗（Toxicity 分頁「追蹤紀錄」按鈕）。
+ * 浮動、可拖動、不遮整個畫面（開著也能看後面的分級）；左邊填資料、右邊即時顯示模板，可整份或單行複製。
+ * 資料只在記憶體：關掉視窗保留，按「清除全部」或換下一位（app.js clearPatient）才清空；不寫入硬碟。
+ * FollowupView.open(ctx)：ctx＝{ el, toast, copy(text), cancer, cancers:[{id,name}] }；FollowupView.reset()。
+ */
+(function () {
+  'use strict';
+
+  let vals = blank();
+  let cancer = '';
+  let pop = null;
+  let ctx = null;
+  let lastFocus = null;
+  let pos = null; // 使用者拖動後的位置（同一次開程式內記住）
+
+  function blank() {
+    return { rt: { cur: '', total: '', start: '', end: '', endAuto: true }, tox: { none: false, scale: 'ctcae', sel: {}, rsel: {} } };
+  }
+
+  function reset() {
+    vals = blank();
+    close();
+  }
+
+  function close() {
+    if (!pop) return;
+    pop.remove();
+    pop = null;
+    document.removeEventListener('keydown', onKey, true);
+    if (lastFocus && lastFocus.isConnected) lastFocus.focus();
+  }
+
+  function onKey(ev) {
+    if (!pop) return;
+    if (ev.key === 'Escape') { ev.stopPropagation(); close(); return; }
+    if (ev.key === 'Tab' && pop.contains(ev.target)) {
+      const f = [...pop.querySelectorAll('input, select, button')].filter((n) => !n.disabled && n.offsetParent !== null);
+      if (!f.length) return;
+      const i = f.indexOf(document.activeElement);
+      if (ev.shiftKey && i <= 0) { ev.preventDefault(); f.at(-1).focus(); } else if (!ev.shiftKey && i === f.length - 1) { ev.preventDefault(); f[0].focus(); }
+    }
+  }
+
+  /** 副作用下拉：CTCAE＝該癌別常見副作用；RTOG＝這些副作用對應的 RTOG 量表（不重複） */
+  function toxItems() {
+    const ids = (RefData.TOX_BY_CANCER[cancer] || RefData.TOX_BY_CANCER.general || []).filter((id) => RefData.TOX[id]);
+    return ids.filter((id) => RefData.CTC[RefData.TOX[id].ctc]).map((id) => ({ id, name: RefData.TOX[id].name, c: RefData.CTC[RefData.TOX[id].ctc] }));
+  }
+  function rtogItems() {
+    const ids = (RefData.TOX_BY_CANCER[cancer] || RefData.TOX_BY_CANCER.general || []).filter((id) => RefData.TOX[id]);
+    const keys = [...new Set(ids.flatMap((id) => RefData.TOX[id].rtog || []))].filter((k) => RefData.RTOG[k]);
+    return keys.map((k) => ({ id: k, name: RefData.RTOG[k].kind + ' ' + RefData.RTOG[k].organ, c: RefData.RTOG[k] }));
+  }
+  function toxLines() {
+    const pick = (items, sel) => items.filter((t) => Number(sel[t.id]) > 0).map((t) => RefData.toxLine(t.c, Number(sel[t.id])));
+    return pick(toxItems(), vals.tox.sel).concat(pick(rtogItems(), vals.tox.rsel));
+  }
+
+  function lines() {
+    return Followup.build(cancer, { ...vals, tox: { none: vals.tox.none, lines: toxLines() } });
+  }
+
+  // ------------------------------------------------------------------ 畫面
+  function open(c) {
+    ctx = c;
+    if (c.cancer && c.cancer !== cancer) cancer = c.cancer;
+    if (!cancer) cancer = 'prostate';
+    if (pop) { render(); pop.querySelector('input, select').focus(); return; }
+    lastFocus = document.activeElement;
+    pop = ctx.el('div', { class: 'fu-pop', role: 'dialog', 'aria-label': '追蹤紀錄' });
+    document.body.append(pop);
+    render();
+    place();
+    document.addEventListener('keydown', onKey, true);
+    const first = pop.querySelector('.fu-form input');
+    if (first) first.focus({ preventScroll: true });
+  }
+
+  function place() {
+    if (!pop) return;
+    const w = pop.offsetWidth;
+    const h = pop.offsetHeight;
+    const p = pos || { left: window.innerWidth - w - 24, top: 100 };
+    pop.style.left = Math.max(8, Math.min(p.left, window.innerWidth - w - 8)) + 'px';
+    pop.style.top = Math.max(8, Math.min(p.top, window.innerHeight - h - 8)) + 'px';
+  }
+
+  /** 拖動標題列移動視窗 */
+  function dragStart(ev) {
+    if (ev.button !== 0 || ev.target.closest('button, select, input')) return;
+    ev.preventDefault();
+    const r = pop.getBoundingClientRect();
+    const dx = ev.clientX - r.left;
+    const dy = ev.clientY - r.top;
+    const move = (e) => { pos = { left: e.clientX - dx, top: e.clientY - dy }; place(); };
+    const up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); };
+    document.addEventListener('mousemove', move);
+    document.addEventListener('mouseup', up);
+  }
+
+  function render() {
+    const { el } = ctx;
+    const head = el('div', { class: 'fu-head', onmousedown: dragStart, title: '拖動這一列可移動視窗' },
+      el('b', { text: '追蹤紀錄' }),
+      el('select', { 'aria-label': '癌別', onchange: (e) => { cancer = e.target.value; render(); } },
+        ...ctx.cancers.map((x) => el('option', { value: x.id, text: x.name, selected: x.id === cancer }))),
+      el('span', { class: 'note', text: '只存在記憶體，清除全部或換下一位時清空' }),
+      el('button', { type: 'button', class: 'btn btn-sm fu-x', text: '✕', title: '關閉（Esc）；已填資料保留', 'aria-label': '關閉', onclick: close }));
+    const prev = pop.querySelector('.fu-form');
+    const keep = prev && prev.dataset.cancer === cancer ? prev.scrollTop : 0; // 重建表單時保留捲動位置
+    const form = el('div', { class: 'fu-form', 'data-cancer': cancer }, ...Followup.templateFor(cancer).map(section));
+    const preview = el('div', { class: 'fu-out' });
+    pop.replaceChildren(head, el('div', { class: 'fu-body' }, form, preview));
+    form.scrollTop = keep;
+    renderOut();
+  }
+
+  /** 只更新右邊模板與提醒（打字時不重建表單，焦點不跑掉） */
+  function renderOut() {
+    if (!pop) return;
+    const { el } = ctx;
+    const out = pop.querySelector('.fu-out');
+    const ls = lines();
+    const all = ls.map((l) => l.text).join('\n');
+    const copy = (t) => ctx.copy(t).then(() => ctx.toast('已複製' + (t.includes('\n') ? '追蹤紀錄（' + ls.length + ' 行）' : '：' + t)));
+    out.replaceChildren(
+      el('div', { class: 'fu-out-head' }, el('b', { text: '模板' }),
+        el('button', { type: 'button', class: 'btn btn-sm btn-primary', text: '複製全部', disabled: ls.length ? null : true, onclick: () => copy(all) })),
+      ls.length
+        ? el('ul', { class: 'fu-lines' }, ...ls.map((l) => el('li', {}, el('code', { text: l.text }),
+          el('button', { type: 'button', class: 'btn btn-sm', text: '複製', title: '只複製這一行', onclick: () => copy(l.text) }))))
+        : el('p', { class: 'ref-empty', text: '在左邊填入數據，模板就會出現在這裡。' }));
+    for (const sec of Followup.templateFor(cancer).filter((x) => x.type === 'rt')) {
+      const r = vals[sec.key] || {};
+      const cur = pop.querySelector('input[data-k="' + sec.key + '.cur"]');
+      if (cur) cur.classList.toggle('warn', Followup.rtNeedsCur(r, sec));
+      const end = pop.querySelector('input[data-k="' + sec.key + '.end"]');
+      if (end && end !== document.activeElement) end.value = r.end || '';
+      const hint = pop.querySelector('.fu-endhint[data-for="' + sec.key + '"]');
+      if (hint) hint.hidden = !(r.endAuto && r.end);
+    }
+  }
+
+  const field = (label, input, extra) => ctx.el('label', { class: 'fu-field' }, ctx.el('span', { text: label }), input, extra || null);
+
+  function input(obj, key, type, dataK, attrs, after) {
+    return ctx.el('input', {
+      type, value: obj[key] || '', 'data-k': dataK, autocomplete: 'off', ...(attrs || {}),
+      oninput: (e) => { obj[key] = e.target.value; if (after) after(); renderOut(); },
+    });
+  }
+
+  const objFor = (key, init) => vals[key] || (vals[key] = init);
+
+  function section(sec) {
+    const { el } = ctx;
+    const box = (...kids) => el('fieldset', { class: 'fu-sec' }, el('legend', { text: sec.title ? sec.label + '（' + sec.title + '）' : sec.label }), ...kids);
+    if (sec.type === 'rt') {
+      const r = objFor(sec.key, { cur: '', total: '', start: '', end: '', endAuto: true });
+      const auto = () => {
+        if (!sec.estimate || !r.endAuto) return;
+        const n = (Number(r.total) || 0) + (sec.boost ? Number(r.btotal) || 0 : 0);
+        r.end = Followup.estimateEnd(r.start, n || '');
+      };
+      const k = sec.key;
+      return box(
+        el('div', { class: 'fu-row' },
+          field('目前次數', input(r, 'cur', 'number', k + '.cur', { min: '0', step: '1', class: 'fu-num' })),
+          field('總次數', input(r, 'total', 'number', k + '.total', { min: '1', step: '1', class: 'fu-num' }, auto)),
+          sec.boost ? field('boost 目前', input(r, 'bcur', 'number', k + '.bcur', { min: '0', step: '1', class: 'fu-num' })) : null,
+          sec.boost ? field('boost 總次數', input(r, 'btotal', 'number', k + '.btotal', { min: '0', step: '1', class: 'fu-num' }, auto)) : null),
+        el('div', { class: 'fu-row' },
+          field('起始日', input(r, 'start', 'date', k + '.start', null, auto)),
+          field('結束日', input(r, 'end', 'date', k + '.end', null, () => { r.endAuto = !r.end; auto(); })),
+          sec.estimate ? el('small', { class: 'fu-endhint', 'data-for': k, hidden: true, text: '結束日依起始日與總次數估算（週一至週五，未扣假日），可修改' }) : null));
+    }
+    if (sec.type === 'course') {
+      const c = objFor(sec.key, { drug: '', cur: '', total: '', start: '', end: '', last: '' });
+      const k = sec.key;
+      const listId = 'fu-dl-' + k;
+      return box(el('div', { class: 'fu-row' },
+        sec.drug ? field('藥物', input(c, 'drug', 'text', k + '.drug', { list: listId, class: 'fu-drug', placeholder: sec.drug[0] }),
+          el('datalist', { id: listId }, ...sec.drug.map((d) => el('option', { value: d })))) : null,
+        sec.cycles ? field('目前 C', input(c, 'cur', 'number', k + '.cur', { min: '0', step: '1', class: 'fu-num' })) : null,
+        sec.cycles ? field('總 C', input(c, 'total', 'number', k + '.total', { min: '1', step: '1', class: 'fu-num' })) : null,
+        sec.range ? field('起始日', input(c, 'start', 'date', k + '.start')) : null,
+        sec.range ? field('結束日', input(c, 'end', 'date', k + '.end')) : null,
+        sec.last ? field(sec.lastLabel || '最後一次', input(c, 'last', 'date', k + '.last')) : null));
+    }
+    if (sec.type === 'weight') {
+      const w = objFor(sec.key, { base: '', now: '' });
+      return box(el('div', { class: 'fu-row' },
+        field('治療前 kg', input(w, 'base', 'text', sec.key + '.base', { class: 'fu-val', inputmode: 'decimal' })),
+        field('目前 kg', input(w, 'now', 'text', sec.key + '.now', { class: 'fu-val', inputmode: 'decimal' }))));
+    }
+    if (sec.type === 'event') {
+      const e = objFor(sec.key, { kind: '', date: '' });
+      return box(el('div', { class: 'fu-row' },
+        field('種類', el('select', { 'data-k': sec.key + '.kind', onchange: (ev) => { e.kind = ev.target.value; renderOut(); } },
+          el('option', { value: '', text: '—', selected: !e.kind }), ...sec.kinds.map((x) => el('option', { value: x, text: x, selected: e.kind === x })))),
+        field('日期', input(e, 'date', 'date', sec.key + '.date'))));
+    }
+    if (sec.type === 'free') {
+      const f = objFor(sec.key, { text: '' });
+      return box(input(f, 'text', 'text', sec.key + '.text', { class: 'fu-free', placeholder: '例：Foley removed' }));
+    }
+    if (sec.type === 'series') {
+      const list = objFor(sec.key, [{ v: '', d: '' }]);
+      return box(
+        ...list.map((x, i) => el('div', { class: 'fu-row' },
+          field('數值', input(x, 'v', 'text', sec.key + '.' + i + '.v', { placeholder: sec.placeholder || '', class: 'fu-val', inputmode: 'decimal' })),
+          field('日期', input(x, 'd', 'date', sec.key + '.' + i + '.d')),
+          el('button', { type: 'button', class: 'btn btn-sm fu-del', text: '刪除', 'aria-label': '刪除這一筆 ' + sec.label, disabled: list.length === 1 ? true : null,
+            onclick: () => { list.splice(i, 1); render(); } }))),
+        el('div', { class: 'fu-row' },
+          el('button', { type: 'button', class: 'btn btn-sm', text: '＋ 新增一筆', onclick: () => {
+            list.push({ v: '', d: '' });
+            render();
+            const n = pop.querySelector('input[data-k="' + sec.key + '.' + (list.length - 1) + '.v"]');
+            if (n) n.focus();
+          } }),
+          el('small', { class: 'note', text: '依日期由舊到新；沒填日期的照輸入順序' })));
+    }
+    if (sec.type === 'tox') {
+      const t = vals.tox;
+      const rtog = t.scale === 'rtog';
+      const items = rtog ? rtogItems() : toxItems();
+      const sel = rtog ? t.rsel : t.sel;
+      const count = (o, list) => list.filter((x) => Number(o[x.id]) > 0).length;
+      const tab = (k, label, n) => el('button', { type: 'button', class: t.scale === k ? 'active' : '', 'aria-pressed': String(t.scale === k), 'data-scale': k,
+        text: label + (n ? '（' + n + '）' : ''), onclick: () => { t.scale = k; render(); } });
+      return el('fieldset', { class: 'fu-sec' },
+        el('legend', {}, el('span', { text: '副作用' }),
+          el('span', { class: 'ref-seg small fu-scale', role: 'group', 'aria-label': '分級標準' }, tab('ctcae', 'CTCAE', count(t.sel, toxItems())), tab('rtog', 'RTOG', count(t.rsel, rtogItems())))),
+        el('label', { class: 'fu-check' },
+          el('input', { type: 'checkbox', checked: t.none ? true : null, onchange: (e) => { t.none = e.target.checked; render(); } }),
+          el('span', { text: '尚未出現副作用（' + Followup.NO_TOX + '）' })),
+        el('div', { class: 'fu-tox' }, ...items.map((it) => el('label', { class: 'fu-field' }, el('span', { text: it.name }),
+          el('select', { disabled: t.none ? true : null, 'aria-label': it.name, 'data-tox': it.id, onchange: (e) => { sel[it.id] = e.target.value; render(); const n = pop.querySelector('select[data-tox="' + it.id + '"]'); if (n) n.focus(); } },
+            el('option', { value: '', text: '—', selected: !sel[it.id] }),
+            ...it.c.g.map((g, i) => (it.c.s && it.c.s[i] ? el('option', { value: String(i + 1), text: 'Gr. ' + (i + 1) + ' ' + it.c.s[i], selected: String(sel[it.id]) === String(i + 1) }) : null)))))),
+        el('small', { class: 'note', text: 'CTCAE 與 RTOG 選的都會輸出；切換只換顯示的清單' }));
+    }
+    return null;
+  }
+
+  window.FollowupView = { open, reset, close };
+})();

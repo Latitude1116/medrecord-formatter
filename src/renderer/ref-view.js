@@ -98,7 +98,11 @@
       el('div', { class: 'ref-seg', role: 'group', 'aria-label': '常見癌別' },
         ...RefData.COMMON.map(([id, t]) => el('button', { type: 'button', class: id === state.cancer ? 'active' : '', 'aria-pressed': String(id === state.cancer), text: t, onclick: () => pick(id) }))),
       el('span', { class: 'ref-sep' }),
-      el('span', { class: 'ref-label', text: '其他' }), siteSel, cancerSel, hint);
+      el('span', { class: 'ref-label', text: '其他' }), siteSel, cancerSel, hint,
+      kind === 'tox' && window.FollowupView ? el('button', {
+        type: 'button', class: 'btn btn-sm ref-fu', text: '追蹤紀錄', title: '填 RT 次數、ADT、PSA、副作用等，產生可複製的追蹤模板（只存在記憶體）',
+        onclick: () => window.FollowupView.open({ el, toast: ctx.toast, copy: ctx.copy, cancer: state.cancer, cancers: RefData.CANCERS.map((c) => ({ id: c.id, name: c.name })) }),
+      }) : null);
   }
 
   /** 左側清單：items＝[{ id, title, sub, group }]，cur＝目前選的 id；group 改變時插入分組標題 */

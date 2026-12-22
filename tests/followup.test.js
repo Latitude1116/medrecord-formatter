@@ -92,12 +92,23 @@ const OPD = [
   'Tamsulosin 0.2mg cap PO QD 28',
 ].join('\n');
 
-test('門診紀錄：抓出 ADT 施打日期、間隔、商品名，病史裡的藥名不算', () => {
+test('門診紀錄：只抓開立的 ADT（日期、間隔、商品名），病史裡的藥名與數值都不讀', () => {
   const r = F.parseExam(OPD, 'prostate');
-  assert.deepStrictEqual(r.inject.adt, { last: '2026-12-22', q: 'Q3M', drug: 'Eligard', raw: '前列腺癌_ELIGARD* 3M 22.5mg syringe( ST/SC 1A 1 1A' });
-  assert.deepStrictEqual(r.series.psa, [{ v: '0.08', d: '2026-12-16' }]);
-  const v = F.applyExam({}, r);
-  assert.deepStrictEqual(texts('prostate', v), ['ADT (Q3M): Eligard, last: 2026/12/22', 'PSA: 0.08(2026/12/16)->']);
+  assert.ok(r.opd);
+  assert.deepStrictEqual(r.inject.adt, { last: '2026-12-22', first: '2026-12-22', q: 'Q3M', drug: 'Eligard', raw: '前列腺癌_ELIGARD* 3M 22.5mg syringe( ST/SC 1A 1 1A' });
+  assert.deepStrictEqual(r.series, {});
+  // 起始日空白 → 帶入這次施打日期
+  assert.deepStrictEqual(texts('prostate', F.applyExam({}, r)), ['ADT (Q3M): Eligard (2026/12/22~), last: 2026/12/22']);
+  // 起始日晚於這次 → 取代；早於 → 不動
+  assert.strictEqual(F.applyExam({ adt: { start: '2027-01-05' } }, r).adt.start, '2026-12-22');
+  assert.strictEqual(F.applyExam({ adt: { start: '2026-06-01' } }, r).adt.start, '2026-06-01');
+});
+
+test('門診紀錄格式：SOAP 段落也算門診（不讀檢驗數值）', () => {
+  const r = F.parseExam('[S]\nPSA: 13.03(2026/9/17) -> 0.08(2026/12/16)\nTestosterone 15\n[Order]\nZOLADEX 10.8mg implant SC 3M', 'prostate');
+  assert.ok(r.opd);
+  assert.deepStrictEqual(r.series, {});
+  assert.strictEqual(r.inject.adt.q, 'Q3M');
 });
 
 test('門診紀錄：只有病史提到 ADT、沒有醫囑 → 不帶入', () => {
@@ -107,7 +118,7 @@ test('門診紀錄：只有病史提到 ADT、沒有醫囑 → 不帶入', () =>
 
 test('門診紀錄：間隔沒寫明就不猜', () => {
   const r = F.parseExam('【開立日期】 2027/03/20\nLEUPLIN DEPOT 11.25mg inj /SC 1 vial', 'prostate');
-  assert.deepStrictEqual(r.inject.adt, { last: '2027-03-20', q: '', drug: 'Leuplin', raw: 'LEUPLIN DEPOT 11.25mg inj /SC 1 vial' });
+  assert.deepStrictEqual(r.inject.adt, { last: '2027-03-20', first: '2027-03-20', q: '', drug: 'Leuplin', raw: 'LEUPLIN DEPOT 11.25mg inj /SC 1 vial' });
   assert.match(r.found.join(), /間隔沒寫明/);
 });
 
@@ -119,6 +130,8 @@ test('多份門診紀錄取最後一次施打', () => {
   const v = F.applyExam({ adt: { last: '2027-03-22', q: 'Q3M' } }, F.parseExam(t, 'prostate'));
   assert.strictEqual(v.adt.last, '2027-03-22');
   assert.strictEqual(v.adt.q, 'Q3M');
+  // 起始日取這次貼上最早的一次施打
+  assert.strictEqual(F.applyExam({}, F.parseExam(t, 'prostate')).adt.start, '2026-09-22');
 });
 
 test('檢驗報告：RESULT 在下一行、日期在表頭；free PSA 不算', () => {
@@ -130,6 +143,14 @@ test('檢驗報告：RESULT 在下一行、日期在表頭；free PSA 不算', (
     'RESULT: 1.20 ng/mL',
   ].join('\n');
   assert.deepStrictEqual(F.parseExam(lab, 'prostate').series.psa, [{ v: '13.03', d: '2026-09-17' }]);
+});
+
+test('Testosterone：檢驗報告與同一行寫法；free testosterone 不算', () => {
+  const lab = '檢體日期: 2026/12/16\nITEM Testosterone\nRESULT: L 12.5 ng/dL\nITEM Free testosterone\nRESULT: 0.3 pg/mL';
+  assert.deepStrictEqual(F.parseExam(lab, 'prostate').series.testo, [{ v: '12.5', d: '2026-12-16' }]);
+  const r = F.parseExam('2026/12/16 Testosterone <20 ng/dL', 'prostate');
+  assert.deepStrictEqual(r.series.testo, [{ v: '<20', d: '2026-12-16' }]);
+  assert.deepStrictEqual(texts('prostate', F.applyExam({}, r)), ['Testosterone: <20(2026/12/16)->']);
 });
 
 test('追蹤寫法：數值(日期) -> 數值(日期)，日期補零；與畫面已有的不重複', () => {

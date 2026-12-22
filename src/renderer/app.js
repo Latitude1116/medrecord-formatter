@@ -651,14 +651,14 @@
   }
 
   // 輸出字數：超過 1000／2000／3000／4000 字時警告（使用者指定）；字數不含換行
-  const LEN_LEVELS = [1000, 2000, 3000, 4000];
+  const LEN_LEVELS = [2000, 3000, 4000]; // 使用者 2026-12-22：取消 1000 字
   let lenLevel = 0;
   function renderOutLen(out) {
     const n = out.replace(/\r?\n/g, '').length;
     const level = LEN_LEVELS.filter((x) => n > x).pop() || 0;
     const box = $('#outLen');
     if (box) {
-      box.textContent = n ? (level ? '⚠ ' : '') + n.toLocaleString() + ' 字' + (level ? ' >' + level : '') : '';
+      box.textContent = n ? (level ? '⚠ ' : '') + n.toLocaleString() + ' 字' : '';
       box.classList.toggle('warn', !!level);
       box.title = '字數不含換行；超過 ' + LEN_LEVELS.join('／') + ' 字時提醒';
     }

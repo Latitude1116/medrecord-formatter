@@ -414,7 +414,7 @@ app.whenReady().then(async () => {
     await js(`document.querySelector('#refView .ref-fu').click()`);
     await wait(300);
     const fu0 = await js(`({ open: !!document.querySelector('.fu-pop'), lines: document.querySelectorAll('.fu-lines li').length, secs: [...document.querySelectorAll('.fu-sec legend')].map((x) => x.textContent) })`);
-    check('追蹤紀錄：攝護腺有 RT／ADT／PSA／副作用／其他，沒填資料時沒有模板', fu0.open && fu0.lines === 0 && fu0.secs.slice(0, 3).join() === 'RT,ADT,PSA' && /^副作用CTCAE/.test(fu0.secs[3]) && /其他/.test(fu0.secs[4]), fu0);
+    check('追蹤紀錄：攝護腺有 RT／ADT／PSA／Testosterone／副作用／其他，沒填資料時沒有模板', fu0.open && fu0.lines === 0 && fu0.secs.slice(0, 4).join() === 'RT,ADT,PSA,Testosterone' && /^副作用CTCAE/.test(fu0.secs[4]) && /其他/.test(fu0.secs[5]), fu0);
     await js(`__t.setText('.fu-pop input[data-k="rt.total"]', '28'); __t.setText('.fu-pop input[data-k="rt.start"]', '2026-12-01')`);
     await wait(150);
     const fu1 = await js(`({ text: [...document.querySelectorAll('.fu-lines code')].map((c) => c.textContent), warn: document.querySelector('.fu-pop input[data-k="rt.cur"]').classList.contains('warn'), end: document.querySelector('.fu-pop input[data-k="rt.end"]').value })`);
@@ -470,14 +470,19 @@ app.whenReady().then(async () => {
       await wait(100);
     }
     {
-      // Exam 貼上（虛構門診紀錄）：自動帶入 ADT 施打日期、Q3M、商品名與 PSA；原文清掉
+      // Exam 貼上（虛構門診紀錄）：只帶入開立的 ADT（日期、Q3M、商品名），紀錄裡的 PSA 不讀；原文清掉
       const opd = '《門診》【開立日期】 2026/12/22 09:37:09 【醫師】王大同\\nADT: zoladex, since 2025/03\\n*2026/12/16 PSA 0.08 ng/mL\\n【Order】\\n前列腺癌_ELIGARD* 3M 22.5mg syringe( ST/SC 1A 1 1A';
       await js(`{ const t = document.querySelector('.fu-exam-in'); t.focus(); t.value = '${opd}'; t.dispatchEvent(new Event('paste', { bubbles: true })) }`);
       await wait(300);
       const ex = await js(`({ lines: [...document.querySelectorAll('.fu-lines code')].map((c) => c.textContent), ta: document.querySelector('.fu-exam-in').value, msg: [...document.querySelectorAll('.fu-exam-msg li')].map((x) => x.textContent),
         drug: document.querySelector('.fu-pop input[data-k="adt.drug"]').value, q: (document.querySelector('.fu-pop .fu-seg button.active[aria-pressed=true]:not([data-scale])') || {}).textContent,
         over: (() => { const o = document.querySelector('.fu-out'); const p = document.querySelector('.fu-pop').getBoundingClientRect(); return { out: o.scrollHeight - o.clientHeight, bottom: Math.round(p.bottom - innerHeight) }; })() })`);
-      check('Exam 貼上門診紀錄：帶入 ADT 2026/12/22、Q3M、Eligard 與 PSA，原文清掉', ex.lines[1] === 'ADT (Q3M): Eligard (2026/10/15~), last: 2026/12/22' && ex.lines[2] === 'PSA: 12.3(2026/09/20)->0.8(2026/12/15)->0.08(2026/12/16)' && ex.ta === '' && ex.msg.length === 2 && ex.drug === 'Eligard', ex);
+      check('Exam 貼上門診紀錄：只帶入 ADT 2026/12/22、Q3M、Eligard（起始日較早不動），PSA 不讀，原文清掉', ex.lines[1] === 'ADT (Q3M): Eligard (2026/10/15~), last: 2026/12/22' && ex.lines[2] === 'PSA: 12.3(2026/09/20)->0.8(2026/12/15)' && ex.ta === '' && ex.msg.length === 2 && /只抓開立藥物/.test(ex.msg[1]) && ex.drug === 'Eligard', ex);
+      // 檢驗報告：Testosterone
+      await js(`{ const t = document.querySelector('.fu-exam-in'); t.value = '檢體日期: 2026/12/16\\nITEM Testosterone\\nRESULT: L 12.5 ng/dL'; t.dispatchEvent(new Event('paste', { bubbles: true })) }`);
+      await wait(300);
+      const te = await js(`[...document.querySelectorAll('.fu-lines code')].map((c) => c.textContent)`);
+      check('Exam 貼上檢驗報告：Testosterone 帶入', te.includes('Testosterone: 12.5(2026/12/16)->'), te);
       check('Exam 貼上區不用捲動、視窗不超出畫面', ex.over.out <= 0 && ex.over.bottom <= 0, ex.over);
       await shot('08-ref-followup-exam');
     }
@@ -514,7 +519,7 @@ app.whenReady().then(async () => {
     await js(`document.querySelector('#refView .ref-fu').click()`);
     await wait(200);
     const fu3 = await js(`({ cur: document.querySelector('.fu-pop input[data-k="rt.cur"]').value, n: document.querySelectorAll('.fu-lines li').length })`);
-    check('關掉再開資料還在（只在記憶體）', fu3.cur === '15' && fu3.n === 4, fu3);
+    check('關掉再開資料還在（只在記憶體）', fu3.cur === '15' && fu3.n === 5, fu3);
     { // 點視窗外關閉：用真的滑鼠點左側清單（視窗外）
       const r = await js(`(() => { const b = document.querySelector('.ref-nav').getBoundingClientRect(); return { x: Math.round(b.left + 20), y: Math.round(b.top + 20) }; })()`);
       for (const type of ['mouseDown', 'mouseUp']) win.webContents.sendInputEvent({ type, x: r.x, y: r.y, button: 'left', clickCount: 1 });
@@ -533,7 +538,7 @@ app.whenReady().then(async () => {
       await js(`document.querySelector('.fu-pop .fu-clear').click()`);
       await wait(150);
       const c2 = await js(`({ n: document.querySelectorAll('.fu-lines li').length, cur: document.querySelector('.fu-pop input[data-k="rt.cur"]').value, cancer: document.querySelector('.fu-head select').value })`);
-      check('「清空」按兩下才清空所有欄位，癌別保留', c1.t === '確定清空？' && c1.n === 4 && c2.n === 0 && c2.cur === '' && c2.cancer === 'prostate', { c1, c2 });
+      check('「清空」按兩下才清空所有欄位，癌別保留', c1.t === '確定清空？' && c1.n === 5 && c2.n === 0 && c2.cur === '' && c2.cancer === 'prostate', { c1, c2 });
     }
     await js(`document.querySelector('.fu-pop .fu-x').click()`);
     await wait(150);
@@ -746,12 +751,12 @@ PSA 23.5 ng/mL (2026/10/01)
       check('分期視窗帶入後 iPSA／GS 只出現一次（不會重複接在 risk group 後面）', /risk group$/.test(pc5) && pc5.split('PSA').length === 2 && pc5.split('GS ').length === 2, pc5);
     }
 
-    { // 輸出字數警告：超過 1000 字
+    { // 輸出字數警告：超過 2000 字（1000 字不警示）
       const n0 = await js(`({ t: document.querySelector('#outLen').textContent, warn: document.querySelector('#outLen').classList.contains('warn') })`);
-      await js(`__t.setText('textarea[data-id=presentation]', ${JSON.stringify('Long history. '.repeat(90))})`);
+      await js(`__t.setText('textarea[data-id=presentation]', ${JSON.stringify('Long history. '.repeat(100))})`);
       await wait(300);
       const n1 = await js(`({ t: document.querySelector('#outLen').textContent, warn: document.querySelector('#outLen').classList.contains('warn'), toast: document.querySelector('#toast').textContent })`);
-      check('輸出超過 1000 字：標題旁紅字警告並跳出提醒', !n0.warn && /字$/.test(n0.t) && n1.warn && />1000$/.test(n1.t) && /已超過 1000 字/.test(n1.toast), { n0, n1 });
+      check('輸出超過 2000 字：標題旁紅字警告（不寫「>2000」）並跳出提醒', !n0.warn && /字$/.test(n0.t) && n1.warn && /^⚠ [\d,]+ 字$/.test(n1.t) && /已超過 2000 字/.test(n1.toast), { n0, n1 });
       await shot('07-output-length');
       await js(`__t.setText('textarea[data-id=presentation]', '')`);
       await wait(200);

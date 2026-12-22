@@ -41,6 +41,7 @@
       { type: 'course', key: 'adt', label: 'ADT', terms: ['st', 'lt'], intervals: ['QM', 'Q3M', 'Q6M'], range: true, last: true, lastLabel: '最後一次施打',
         drug: ['Eligard', 'Leuplin', 'Zoladex', 'Firmagon', 'Diphereline'], inject: ADT_DRUGS },
       { type: 'series', key: 'psa', label: 'PSA', placeholder: '例 0.8', match: /\bPSA\b/i, not: /\b(?:free|f|i|c)[\s-]?PSA\b|PSA\s*(?:ratio|density|velocity|doubling|DT)\b|\bPSAD\b|%\s*PSA/i },
+      { type: 'series', key: 'testo', label: 'Testosterone', placeholder: '例 15', match: /\btestosterone\b|\btesto\b/i, not: /\b(?:free|bioavailable)\s+testosterone\b/i },
       TOX, FREE,
     ],
     hn: [
@@ -228,7 +229,8 @@
    *   - 數值串（PSA、CEA…）：①追蹤寫法「PSA: 13.03(2026/9/17) -> 0.08(2026/12/16)」②檢驗報告「PSA … 0.08」或下一兩行「RESULT: H 13.03」，
    *     日期取同一行的日期，否則往上找最近的日期（檢體日期／報告日期／行首日期）
    *   - ADT 施打：藥名＋劑型／途徑同一行（醫囑），日期取該份紀錄的開立／就診日期；施打間隔只認明寫的 1M／3M／6M（不由劑量推算）
-   * 回傳 { series: { key: [{ v, d }] }, inject: { key: { last, q, drug, raw } }, found: [文字說明] }
+   *   - 門診紀錄（有《門診》、SOAP 段落或醫囑段）只抓開立藥物與日期，不讀數值：病史裡引用的舊 PSA 等容易抓錯（使用者 2026-12-22 指定）
+   * 回傳 { series: { key: [{ v, d }] }, inject: { key: { last, first, q, drug, raw } }, opd, found: [文字說明] }
    */
   const DATE_RE = /(?:^|[^\d])((?:19|20)\d{2}|1\d{2})\s*[/.\-年]\s*(\d{1,2})\s*[/.\-月]\s*(\d{1,2})(?!\d)/;
   const DATE_G = new RegExp(DATE_RE.source, 'g');
@@ -244,6 +246,7 @@
   // 一份紀錄的「這次」日期：開立／就診／門診／檢體／採檢／報告日期，或行首的日期（「*2026/12/16 …」）
   const HEAD_DATE = /(開立日期|就診日期|門診日期|看診日期|檢體日期|採檢日期|採集日期|簽收日期|報告日期|檢驗日期|Date)|^\W{0,3}(?:(?:19|20)\d{2}|1\d{2})[/.\-]\d{1,2}[/.\-]\d{1,2}/i;
   // 標籤後 40 字內的第一個數字；排除參考範圍（0-4）、長度（cm／mm）、百分比、年齡
+  const OPD_RE = /《門診》|門診紀錄|門診病歷|【\s*(?:S|O|A|P|Order|處方|醫囑)\s*】|^\s*\[(?:S|O|A|P|Order)\]|^\s*(?:Subjective|Objective|Assessment)\s*[:：]/im;
   const VISIT_DATE = /開立日期|就診日期|門診日期|看診日期|門診】|《門診》/;
   const NUM = /^[^\d<>≤≥]{0,40}?([<>≤≥]?\s*\d+(?:\.\d+)?)(?![\d.]|\s*(?:[-~～]\s*\d|cm|mm|%|歲|y\/o|\/))/i;
   const RESULT = /^\s*(?:RESULT|結果|檢驗值|數值)\s*[:：]?\s*(?:\(?[HL]\)?\s*)?([<>≤≥]?\s*\d+(?:\.\d+)?)/i;
@@ -251,7 +254,8 @@
   function parseExam(text, cancer) {
     const lines = String(text || '').replace(/\r/g, '').split('\n');
     const secs = templateFor(cancer);
-    const out = { series: {}, inject: {}, found: [] };
+    const opd = OPD_RE.test(text || '');
+    const out = { series: {}, inject: {}, opd, found: [] };
     // 每一行的「目前日期」：往上最近一次的表頭日期
     const ctxDate = [];
     const visitDate = []; // 門診紀錄本身的日期（施打日期用這個，不被同一份紀錄裡引用的檢驗日期蓋過）
@@ -265,7 +269,7 @@
       visitDate[i] = visit;
     });
 
-    for (const sec of secs.filter((x) => x.type === 'series' && x.match)) {
+    for (const sec of opd ? [] : secs.filter((x) => x.type === 'series' && x.match)) {
       const got = [];
       const add = (v, d) => {
         const val = v.replace(/\s+/g, '');
@@ -302,6 +306,7 @@
     for (const sec of secs.filter((x) => x.type === 'course' && x.inject)) {
       const FORM = /syringe|\binj\b|inject|implant|depot|vial|\bkit\b|\/\s*(?:SC|IM)\b|\b(?:SC|IM|SQ)\b|皮下|肌肉|針/i;
       let best = null;
+      let first = '';
       lines.forEach((line, i) => {
         const drug = sec.inject.find((x) => x.re.test(line));
         if (!drug || !FORM.test(line)) return;
@@ -309,10 +314,12 @@
         const d = visitDate[i] || dateIn(line) || ctxDate[i];
         const qm = /\bQ?\s*([136])\s*-?\s*(?:M|mo|months?)\b|([136])\s*個月/i.exec(line);
         const q = qm ? ({ 1: 'QM', 3: 'Q3M', 6: 'Q6M' })[qm[1] || qm[2]] : '';
+        if (d && (!first || d < first)) first = d;
         const hit = { last: d, q, drug: drug.name, raw: line.trim() };
         if (!best || (d && (!best.last || d >= best.last))) best = hit;
       });
       if (best) {
+        best.first = first;
         out.inject[sec.key] = best;
         out.found.push(sec.label + ' 施打 ' + (best.last ? fmtDate(best.last) : '（無日期）') + '：' + best.drug + (best.q ? '，' + best.q : '，間隔沒寫明'));
       }
@@ -323,7 +330,8 @@
   /**
    * 把 parseExam 的結果併入畫面上的值（vals 會被直接修改）：
    *   數值串：同數值同日期不重複；空白列換掉；同日期不同數值兩筆都留（讓使用者看到）
-   *   ADT：最後一次施打取較晚的日期；間隔、藥名以那一次的紀錄為準（沒寫就不動）
+   *   ADT：最後一次施打取較晚的日期；間隔、藥名以那一次的紀錄為準（沒寫就不動）；
+   *        起始日空白或晚於這次貼上最早的一次施打 → 帶入／取代（使用者 2026-12-22 指定）
    */
   function applyExam(vals, parsed) {
     for (const [key, items] of Object.entries(parsed.series || {})) {
@@ -333,6 +341,8 @@
     }
     for (const [key, it] of Object.entries(parsed.inject || {})) {
       const c = vals[key] || (vals[key] = { drug: '', cur: '', total: '', start: '', end: '', last: '' });
+      const first = it.first || it.last;
+      if (first && (!c.start || first < c.start)) c.start = first;
       if (!it.last || !c.last || it.last >= c.last) {
         if (it.last) c.last = it.last;
         if (it.q) c.q = it.q;

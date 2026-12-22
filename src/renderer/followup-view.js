@@ -197,7 +197,8 @@
       if (!text.trim()) return;
       const r = Followup.parseExam(text, cancer);
       Followup.applyExam(vals, r);
-      examMsg = r.found.length ? { ok: true, items: r.found } : { ok: false, items: ['沒有找到這個癌別模板用得到的數值或施打紀錄'] };
+      examMsg = r.found.length ? { ok: true, items: r.found } : { ok: false, items: [r.opd ? '門診紀錄裡沒有找到開立的 ADT' : '沒有找到這個癌別模板用得到的數值或施打紀錄'] };
+      if (r.opd) examMsg.items.push('門診紀錄只抓開立藥物與日期，檢驗數值請貼檢驗報告');
       if (r.found.some((x) => /間隔沒寫明/.test(x))) examMsg.items.push('施打間隔只認紀錄裡明寫的 1M／3M／6M，請自行勾選');
       ta.value = '';
       render();

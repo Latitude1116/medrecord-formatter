@@ -26,7 +26,7 @@
   const TEMPLATES = {
     prostate: [
       RT,
-      { type: 'course', key: 'adt', label: 'ADT', terms: ['st', 'lt'], range: true, last: true, lastLabel: '最後一次施打' },
+      { type: 'course', key: 'adt', label: 'ADT', terms: ['st', 'lt'], intervals: ['QM', 'Q3M', 'Q6M'], range: true, last: true, lastLabel: '最後一次施打' },
       { type: 'series', key: 'psa', label: 'PSA', placeholder: '例 0.8' },
       TOX, FREE,
     ],
@@ -131,9 +131,12 @@
     // 有藥名時起訖放括號：「letrozole (2027/01/10~)」；沒藥名照「ADT: 2026/10/15~, last: …」
     const parts = [head && range ? head + ' (' + range + ')' : head || range, last ? 'last: ' + last : ''].filter(Boolean);
     // 療程長短（ADT st／lt）接在標題後：「ADT (st): 2026/10/15~」
+    // 施打間隔（ADT QM／Q3M／Q6M）也放括號：「ADT (lt, Q3M): …」
     const term = sec.terms && sec.terms.includes(c.term) ? c.term : '';
-    const label = term ? sec.label + ' (' + term + ')' : sec.label;
-    if (!parts.length) return term ? label : '';
+    const q = sec.intervals && sec.intervals.includes(c.q) ? c.q : '';
+    const tag = [term, q].filter(Boolean).join(', ');
+    const label = tag ? sec.label + ' (' + tag + ')' : sec.label;
+    if (!parts.length) return tag ? label : '';
     return label + ': ' + parts.join(', ');
   }
 

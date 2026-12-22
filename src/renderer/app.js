@@ -343,6 +343,8 @@
       const first = e.inputType === 'insertFromPaste' && $('.preview[data-id="' + key + '"] :is(.keep, .review)');
       if (first) first.parentElement.scrollTop = first.offsetTop - 8;
     });
+    // 打 Dx 時不自動插入 iPSA／GS（會打斷輸入），離開欄位再補
+    if (key === 'dx') ta.addEventListener('blur', () => renderInfer());
     // 清空後離開欄位 → 恢復自動產生
     if (sec.auto) ta.addEventListener('blur', () => {
       if (!ta.value.trim() && manual[key]) { manual[key] = false; processAll(); }
@@ -746,19 +748,27 @@
     return btn;
   }
 
-  /** 開分期視窗（staging-view.js）；選完癌別後也會自動打開 */
-  function openStaging(btn) {
+  /**
+   * 開分期視窗（staging-view.js）；選完癌別後也會自動打開。
+   * from：以這段文字（Exam 推測的 Dx）預先勾選，按「帶入 Dx」才寫進 Dx；onApply：帶入後要做的事
+   */
+  function openStaging(btn, opt) {
+    const o = opt || {};
     StagingView.open(btn || $('.staging-btn'), {
       el, toast,
       staging: config.staging,
-      getDx: () => inputs.dx || '',
+      getDx: () => (o.from != null ? o.from : inputs.dx || ''),
       applyDx: (next) => {
+        const cur = (inputs.dx || '').trim();
+        if (o.from != null && cur && cur !== next.trim() && !confirm('Dx 已有內容，要以確認後的分期取代嗎？\n\n' + next)) return;
+        if (o.onApply) o.onApply();
         inputs.dx = next;
         manual.dx = true;
         const ta = $('textarea[data-id=dx]');
         if (ta) ta.value = next;
         processAll();
         scheduleLLM('dx');
+        if (o.from != null) toast('已帶入 Dx');
       },
     });
   }
@@ -838,6 +848,36 @@
   // 依 Exam 推測 Dx、分期與 Plan（infer.js）：只顯示在畫面上供參考，不寫進輸出
   // ------------------------------------------------------------------
   let inferOpen = false;
+  // 已自動帶入 Dx 的 iPSA／GS 值：使用者刪掉後不再補回（換下一位時清空）
+  let labsDone = new Set();
+
+  /** Dx 是攝護腺（有 iPSA／GS 欄位的癌別）且還沒寫 PSA／Gleason：Exam 有抓到就自動補進 Dx */
+  function autoLabs(reports) {
+    const dx = inputs.dx || '';
+    if (!dx.trim() || !reports.length) return false;
+    const ta = $('textarea[data-id=dx]');
+    if (ta && document.activeElement === ta) return false; // 正在打 Dx，離開欄位再補
+    const site = Staging.guessSite(dx, Staging.sitesOf(config.staging));
+    const ex = (site && site.extras) || [];
+    if (!ex.includes('psa') && !ex.includes('gleason')) return false;
+    const lab = ExamInfer.labs(reports);
+    const v = {
+      psa: ex.includes('psa') && lab.psa && !labsDone.has('psa:' + lab.psa.v) ? lab.psa.v : '',
+      gleason: ex.includes('gleason') && lab.gleason && !labsDone.has('gs:' + lab.gleason.v) ? lab.gleason.v : '',
+    };
+    if (v.psa) labsDone.add('psa:' + v.psa);
+    if (v.gleason) labsDone.add('gs:' + v.gleason);
+    const next = Staging.addLabs(dx, v);
+    if (next === dx) return false;
+    inputs.dx = next;
+    manual.dx = true;
+    if (ta) ta.value = next;
+    const got = [next.includes('iPSA ' + v.psa) && v.psa ? 'iPSA ' + v.psa : '', next.includes('GS ' + v.gleason) && v.gleason ? 'GS ' + v.gleason : ''].filter(Boolean);
+    toast('已從 Exam 帶入 Dx：' + got.join('、') + '（PSA 取最早一次、Gleason 取最高）');
+    processAll();
+    scheduleLLM('dx');
+    return true;
+  }
   /** Exam 各格遮蔽後的文字（推測只看遮蔽後的內容，依據裡不會出現姓名） */
   function examReports() {
     const out = [];
@@ -862,14 +902,21 @@
     const host = $('#inferPanel');
     if (!host) return;
     const reports = examReports();
+    if (autoLabs(reports)) return; // 已重新處理一次，面板也已更新
     const inf = reports.length ? ExamInfer.infer(reports, { sites: Staging.sitesOf(config.staging), codes: config.codes, words: config.clip.words }) : null;
     host.hidden = !inf || (!inf.dx && !inf.findings.length);
     if (host.hidden) { host.replaceChildren(); return; }
     const same = !!inf.dx && (inputs.dx || '').trim() === inf.dx;
     const toggle = el('button', { type: 'button', class: 'btn btn-sm', 'data-infer': 'why', 'aria-expanded': String(inferOpen), text: '依據 ' + inf.findings.length + ' 項' + (inf.warnings.length ? '・注意 ' + inf.warnings.length : '') + (inferOpen ? ' ▴' : ' ▾'),
       onclick: () => { inferOpen = !inferOpen; renderInfer(); } });
-    const apply = el('button', { type: 'button', class: 'btn btn-sm btn-primary', 'data-infer': 'apply', text: same ? '✓ 已帶入' : '帶入 Dx', disabled: same || !inf.dx,
-      onclick: () => {
+    // 有分期表的癌別：打開分期視窗、以推測結果預先勾選，使用者確認（可補勾 T／N）後才帶入
+    const stageable = !!(inf.site && inf.site.t && !inf.site.none);
+    const usePlan = () => { if (inf.plans[0]) { pickedCode = inf.plans[0].code; pickedRegimen = 0; withBoost = true; indOpen = false; } };
+    const apply = el('button', { type: 'button', class: 'btn btn-sm btn-primary', 'data-infer': 'apply', disabled: same || !inf.dx,
+      text: same ? '✓ 已帶入' : stageable ? '確認分期並帶入 Dx…' : '帶入 Dx',
+      title: stageable ? '打開分期視窗，已依 Exam 預先勾選；確認或補勾後按「帶入 Dx」' : '',
+      onclick: (ev) => {
+        if (stageable) { ev.stopPropagation(); openStaging(ev.currentTarget, { from: inf.dx, onApply: usePlan }); return; }
         const cur = (inputs.dx || '').trim();
         if (cur && !confirm('Dx 已有內容，要以 Exam 推測的結果取代嗎？\n\n' + inf.dx)) return;
         inputs.dx = inf.dx;
@@ -893,7 +940,7 @@
         el('tbody', {}, ...inf.findings.map((f) => el('tr', { class: f.how === '明寫' ? '' : 'guess' },
           el('td', { text: f.label }), el('td', { text: f.value }), el('td', { text: f.how }), el('td', { text: f.src }), el('td', { text: f.snippet })))) ),
       inf.warnings.length ? el('ul', { class: 'infer-warn' }, ...inf.warnings.map((w) => el('li', { text: w }))) : '',
-      el('p', { class: 'note', text: '依文字比對推測，可能有誤，請以原始報告為準；推測結果不會出現在輸出，按「帶入 Dx」才會填入。' })) : null;
+      el('p', { class: 'note', text: '依文字比對推測，可能有誤，請以原始報告為準；推測結果不會出現在輸出，按「確認分期並帶入 Dx」在分期視窗確認後才會填入（Dx 已是攝護腺時，Exam 抓到的 iPSA／GS 會自動補上）。' })) : null;
     host.replaceChildren(row, ...(detail ? [detail] : []));
   }
 
@@ -1279,6 +1326,7 @@
     inputsUnsaved = false;
     inputs = {}; autoInputs = {}; boxCount = {}; manual = {}; results = {}; clipped = {}; clipPicks = {}; clipOff = {}; llmTerms = {}; sessionTerms = [];
     person = {}; pickedCode = ''; pickedRegimen = 0; withBoost = true; visitDate = '';
+    labsDone = new Set();
     otherOpen = {};
     for (const k in llmSeq) llmSeq[k]++;
     renderSessionTerms();

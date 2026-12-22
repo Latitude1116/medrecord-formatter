@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function (RtCodes) {
   'use strict';
 
-  const CONFIG_VERSION = 21;
+  const CONFIG_VERSION = 22;
 
   // ---- 共用片段 ----
   const CJK = String.raw`一-鿿`;
@@ -184,6 +184,17 @@
       description: '報告表頭「開單日期」下一行、日期後面的醫師姓名',
       pattern: String.raw`(?<=開單日期[^\n]*\n+[^\n]*[0-9]{4}/[0-9]{1,2}/[0-9]{1,2}[^\n]*[ \t　])(?:[${CJK}]{2,4}|[A-Z][a-z]+(?:-[A-Z][a-z]+)+|[A-Z][a-z]+ [A-Z][a-z]+)(?=\s|$)`,
     },
+    // 0.9.39：病理表頭「收件日：日期」後面接的是檢查者／醫師（中文、英文、縮寫都有）
+    {
+      id: 'report-staff-recv', label: '醫護人員', enabled: true, group: 0, flags: '', propagate: true,
+      description: '病理表頭「收件日：日期」後面的醫師姓名（中文或英文全名）；找到後全文同名一併遮蔽',
+      pattern: String.raw`(?<=收件日[ \t　]*[:：]?[ \t　]*[0-9]{4}/[0-9]{1,2}/[0-9]{1,2}[^\n]*[ \t　])(?:[${CJK}]{2,4}|[A-Z][a-z]+(?:-[A-Z][a-z]*)+(?:[ ]+[A-Z][a-z]*\.?)?|[A-Z][a-z]+[ ]+[A-Z][a-z]+(?:-[A-Z][a-z]+)?)(?=\s|$)`,
+    },
+    {
+      id: 'report-staff-recv-short', label: '醫護人員', enabled: true, group: 0, flags: '',
+      description: '病理表頭「收件日：日期」後面的姓名縮寫或殘字（如 CYH、H）；只遮這一行，以免誤遮內文縮寫',
+      pattern: String.raw`(?<=收件日[ \t　]*[:：]?[ \t　]*[0-9]{4}/[0-9]{1,2}/[0-9]{1,2}[^\n]*[ \t　])(?:[A-Z]{2,4}|[A-Z][a-z]{0,3}\.?)(?=\s|$)`,
+    },
     {
       id: 'report-dr', label: '醫護人員', enabled: true, group: 1, flags: '', propagate: true,
       description: 'Dr.／DR. 後的中文或英文姓名',
@@ -212,6 +223,7 @@
 
   const NAME_RULES_V9 = ['name-full-title', 'name-after-title', 'name-relation', 'name-spaced', 'name-english-label'];
   const RULES_V21 = ['name-signer', 'name-signer-space', 'name-sex-age', 'bed-no', 'order-no'];
+  const RULES_V22 = ['report-staff-recv', 'report-staff-recv-short'];
 
   // ---- 檢查報告裁切規則（依 templates/Pca_case 的取捨方式） ----
   // 規則由上往下，用第一個符合的。比對不分大小寫；title／keep 有括號群組時只留括號內的文字。
@@ -692,6 +704,16 @@
       const op = c && Array.isArray(c.rules) && c.rules.find((r) => r.id === 'pathology-op');
       const oldKeep = [String.raw`\b[yr]{0,2}pT(?:[0-4x]|is)[a-d]?[^a-z]*N[0-3x]`, ...PATH_SYNOPTIC_V20];
       if (op && JSON.stringify(op.keep) === JSON.stringify(oldKeep)) op.keep = clone(base.clip.rules.find((r) => r.id === 'pathology-op').keep);
+    }
+    // 0.9.38 以前：補上病理表頭「收件日」後的醫師姓名規則（只補新規則，放在 report-staff 後面）
+    if ((saved.version || 1) < 22) {
+      rules = rules.slice();
+      for (const id of RULES_V22) {
+        if (rules.some((x) => x.id === id)) continue;
+        const r = clone(base.rules.find((x) => x.id === id));
+        const at = rules.findIndex((x) => x.id === (id === RULES_V22[0] ? 'report-staff' : RULES_V22[0]));
+        if (at >= 0) rules.splice(at + 1, 0, r); else rules.push(r);
+      }
     }
     return {
       version: CONFIG_VERSION,

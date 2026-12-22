@@ -953,6 +953,20 @@
   const firstLineEnd = (text) => { const nl = text.indexOf('\n'); const line = nl < 0 ? text : text.slice(0, nl); return line.replace(/[\s,;]+$/, '').length; };
   const lineEndAt = (text, i) => { const nl = text.indexOf('\n', i); return nl < 0 ? text.length : nl; };
 
+  /**
+   * 只補 iPSA／GS：Dx 已經寫了（任何寫法：PSA、Gleason、GS、grade group）就不動，沒寫的接在第一行行尾
+   * （Exam 讀到 PSA／Gleason 時自動帶入 Dx 用；不改分期）
+   */
+  function addLabs(dx, v) {
+    const text = String(dx || '');
+    const add = [];
+    if (v && v.psa && !/\bPSA\b/i.test(text)) add.push('iPSA ' + v.psa);
+    if (v && v.gleason && !/\bGleason\b|\bGS\s*[:：=]?\s*\d|\bgrade group\b|\bGG\s*[1-5]\b/i.test(text)) add.push('GS ' + v.gleason);
+    if (!add.length) return text;
+    const e = firstLineEnd(text);
+    return text.slice(0, e) + (e ? ', ' : '') + add.join(', ') + text.slice(e);
+  }
+
   /** 把 Dx 裡的分期相關文字都拿掉（換癌別時用） */
   function stripStaging(dx) {
     let text = String(dx || '');
@@ -998,10 +1012,18 @@
       if (old) { text = text.slice(0, old.index) + tnm + text.slice(old.index + old[0].length); cursor = old.index + tnm.length; from = old.index; }
       else {
         const e = firstLineEnd(text);
-        const ins = (e ? ', ' : '') + tnm;
-        text = text.slice(0, e) + ins + text.slice(e);
-        cursor = e + ins.length;
-        from = e;
+        // 第一行已經寫了 iPSA／GS（例如 Exam 自動帶入的）：TNM 插在它們前面，維持「TNM, iPSA, GS, stage」的順序
+        const lab = [PSA_RE, GS_RE].map((re) => re.exec(text)).filter((m) => m && m.index < e).sort((a, b) => a.index - b.index)[0];
+        if (lab && lab.index > 0) {
+          text = text.slice(0, lab.index) + tnm + ', ' + text.slice(lab.index);
+          cursor = lab.index + tnm.length;
+          from = lab.index;
+        } else {
+          const ins = (e ? ', ' : '') + tnm;
+          text = text.slice(0, e) + ins + text.slice(e);
+          cursor = e + ins.length;
+          from = e;
+        }
       }
     } else cursor = firstLineEnd(text);
 
@@ -1058,5 +1080,5 @@
     return text;
   }
 
-  return { DEFAULT_SITES, DEFAULT_JSON, GLEASON, gradeGroup, parseSites, sitesOf, guessSite, colsOf, forPrefix, computeStage, computeRisk, computePrognostic, readDx, stageText, applyToDx, stripStaging };
+  return { DEFAULT_SITES, DEFAULT_JSON, GLEASON, gradeGroup, parseSites, sitesOf, guessSite, colsOf, forPrefix, computeStage, computeRisk, computePrognostic, readDx, stageText, applyToDx, stripStaging, addLabs };
 });

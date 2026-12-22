@@ -141,6 +141,27 @@
   }
 
   /**
+   * 攝護腺用的 PSA（取最早的一次）與 Gleason（取最高的）；整理頁「Exam 有抓到就帶入 Dx」也用這個
+   * @returns { psa: {v, r, l, n} | null, gleason: {v, r, l} | null }
+   */
+  function labs(reports) {
+    const list = (reports || []).filter((r) => r && clean(r.text));
+    const lines = (r) => String(r.text).split('\n').map(clean).filter(Boolean);
+    const psas = [];
+    for (const r of list) {
+      const t = lines(r).join('\n');
+      for (const m of t.matchAll(PSA)) if (!/free\s*$/i.test(t.slice(Math.max(0, m.index - 8), m.index))) psas.push({ r, l: t.slice(m.index, m.index + m[0].length).replace(/\n/g, ' '), v: m[1] });
+    }
+    psas.sort((a, b) => String(a.r.date || '9').localeCompare(String(b.r.date || '9')));
+    let best = null;
+    for (const r of list) for (const l of lines(r)) { const m = GLEASON.exec(l); if (m && (!best || +m[1] + +m[2] > best.s || (+m[1] + +m[2] === best.s && +m[1] > best.a))) best = { r, l, a: +m[1], b: +m[2], s: +m[1] + +m[2] }; }
+    return {
+      psa: psas[0] ? { ...psas[0], n: psas.length } : null,
+      gleason: best ? { v: best.a + '+' + best.b, r: best.r, l: best.l } : null,
+    };
+  }
+
+  /**
    * @param reports [{ text: 遮蔽後全文, name: 裁切規則名, date, kept: 保留的行（可省略） }]
    * @param opts { sites: 分期表, codes: 代碼表 }
    * @returns { dx, base, site, sel, res, findings: [{key,label,value,how,src,snippet}], plans, warnings }
@@ -309,20 +330,9 @@
       }
     }
     // ---- 攝護腺：PSA（取最早的一次）、Gleason（取最高的） ----
-    if (site && (site.extras || []).includes('psa')) {
-      const psas = [];
-      for (const r of list) {
-        const t = lines(r).join('\n');
-        for (const m of t.matchAll(PSA)) if (!/free\s*$/i.test(t.slice(Math.max(0, m.index - 8), m.index))) psas.push({ r, l: t.slice(m.index, m.index + m[0].length).replace(/\n/g, ' '), v: m[1] });
-      }
-      psas.sort((a, b) => String(a.r.date || '9').localeCompare(String(b.r.date || '9')));
-      if (psas[0]) { sel.psa = psas[0].v; add('psa', 'iPSA', psas[0].v, psas.length > 1 ? '取最早的一次（共 ' + psas.length + ' 次）' : '明寫', psas[0].r, psas[0].l); }
-    }
-    if (site && (site.extras || []).includes('gleason')) {
-      let best = null;
-      for (const r of list) for (const l of lines(r)) { const m = GLEASON.exec(l); if (m && (!best || +m[1] + +m[2] > best.s || (+m[1] + +m[2] === best.s && +m[1] > best.a))) best = { r, l, a: +m[1], b: +m[2], s: +m[1] + +m[2] }; }
-      if (best) { sel.gleason = best.a + '+' + best.b; add('gleason', 'Gleason', sel.gleason, '取最高的一個', best.r, best.l); }
-    }
+    const lab = site && (site.extras || []).some((x) => x === 'psa' || x === 'gleason') ? labs(list) : {};
+    if (lab.psa && site.extras.includes('psa')) { sel.psa = lab.psa.v; add('psa', 'iPSA', lab.psa.v, lab.psa.n > 1 ? '取最早的一次（共 ' + lab.psa.n + ' 次）' : '明寫', lab.psa.r, lab.psa.l); }
+    if (lab.gleason && site.extras.includes('gleason')) { sel.gleason = lab.gleason.v; add('gleason', 'Gleason', sel.gleason, '取最高的一個', lab.gleason.r, lab.gleason.l); }
     // ---- 乳癌 grade／ER／PR／HER2：用分期表同一套判讀 ----
     if (site && cols.some((c) => c.marker)) {
       const ptext = path.map((r) => r.text).join('\n');
@@ -350,7 +360,9 @@
         if (g.label && !g.stage && g.need.length) out.warnings.push('預後分期：缺 ' + g.need.join('、'));
         if (k.need.length && sel.n === 'N0' && sel.m === 'M0') out.warnings.push('風險分組：缺 ' + k.need.join('、'));
       } else {
-        out.dx = out.base;
+        // TNM 不完整：至少把 iPSA／GS 帶進 Dx（分期視窗會讀回來，再勾 T／N）
+        const ex = site.extras || [];
+        out.dx = Staging.addLabs(out.base, { psa: ex.includes('psa') ? sel.psa : '', gleason: ex.includes('gleason') ? sel.gleason : '' });
         out.warnings.push('讀不到完整的 TNM（' + ['t', 'n', 'm'].filter((x) => !sel[x]).map((x) => x.toUpperCase()).join('、') + '），請用分期視窗勾選');
       }
     } else {
@@ -369,5 +381,5 @@
     return out;
   }
 
-  return { infer, ORGANS, HISTOLOGY };
+  return { infer, labs, ORGANS, HISTOLOGY };
 });

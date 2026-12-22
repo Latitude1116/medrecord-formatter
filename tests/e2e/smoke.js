@@ -440,6 +440,12 @@ app.whenReady().then(async () => {
       await js(`[...document.querySelectorAll('.fu-pop .fu-seg button')].find((b) => b.textContent === 'lt').click()`);
       await wait(150);
       const off = await js(`[...document.querySelectorAll('.fu-lines code')].map((c) => c.textContent)[1]`);
+      await js(`[...document.querySelectorAll('.fu-pop .fu-seg button')].find((b) => b.textContent === 'Q3M').click()`);
+      await wait(100);
+      const q3 = await js(`[...document.querySelectorAll('.fu-lines code')].map((c) => c.textContent)[1]`);
+      await js(`[...document.querySelectorAll('.fu-pop .fu-seg button')].find((b) => b.textContent === 'Q3M').click()`);
+      await wait(100);
+      check('ADT 可選 QM／Q3M／Q6M', q3 === 'ADT (Q3M): 2026/10/15~, last: 2026/12/10', q3);
       check('ADT 可選 st／lt，再點一次取消', lt === 'ADT (lt): 2026/10/15~, last: 2026/12/10' && off === 'ADT: 2026/10/15~, last: 2026/12/10', { lt, off });
     }
     await js(`document.querySelector('.fu-check input').click()`);
@@ -455,13 +461,23 @@ app.whenReady().then(async () => {
     const fuR = await js(`({ last: [...document.querySelectorAll('.fu-lines code')].map((c) => c.textContent).at(-1), tabs: [...document.querySelectorAll('.fu-scale button')].map((b) => b.textContent) })`);
     check('副作用可切 RTOG，CTCAE 與 RTOG 一起輸出', fuR.last === 'Toxicity:\nGr. 1 cystitis : microscopic hematuria\nGr. 2 RTOG acute GU : dysuria, bladder spasm' && fuR.tabs.join() === 'CTCAE（1）,RTOG（1）', fuR);
     await shot('08-ref-followup-rtog');
+    {
+      await js(`__t.setText('.fu-pop input[data-k="tox.freq"]', '2'); __t.setText('.fu-pop input[data-k="tox.noct"]', '3')`);
+      await wait(150);
+      const fr = await js(`[...document.querySelectorAll('.fu-lines code')].map((c) => c.textContent).at(-1)`);
+      check('頻尿次數 frequency /hr、nocturia /night 列在 Toxicity 裡', fr === 'Toxicity:\nGr. 1 cystitis : microscopic hematuria\nfrequency 2/hr, nocturia 3/night\nGr. 2 RTOG acute GU : dysuria, bladder spasm', fr);
+      await js(`__t.setText('.fu-pop input[data-k="tox.freq"]', ''); __t.setText('.fu-pop input[data-k="tox.noct"]', '')`);
+      await wait(100);
+    }
     await js(`{ const s = document.querySelector('.fu-head select'); s.value = 'hn'; s.dispatchEvent(new Event('change', { bubbles: true })) }`);
     await wait(150);
     const fuH = await js(`({ secs: [...document.querySelectorAll('.fu-sec legend')].map((x) => x.textContent), tabs: [...document.querySelectorAll('.fu-scale button')].map((b) => b.textContent).join(), lines: [...document.querySelectorAll('.fu-lines code')].map((c) => c.textContent) })`);
     check('換頭頸癌：CCRT、BW、鼻胃管／PEG；RT 數據保留', fuH.secs.some((x) => /^CCRT/.test(x)) && fuH.secs.includes('BW') && fuH.secs.some((x) => /PEG/.test(x)) && /^RT: 15\/28/.test(fuH.lines[0]) && fuH.lines.length === 1 && fuH.tabs === 'CTCAE,RTOG', fuH);
     await shot('08-ref-followup-hn');
     {
+      win.focus(); win.webContents.focus(); // 視窗沒有焦點時 focus 事件不會觸發
       await js(`__t.setText('.fu-pop input[data-k="ccrt.drug"]', 'cisplatin')`);
+      await js(`document.activeElement && document.activeElement.blur()`);
       await wait(100);
       const d1 = await js(`(() => { const i = document.querySelector('.fu-pop input[data-k="ccrt.drug"]'); i.focus(); return { v: i.value, ph: i.placeholder }; })()`);
       const d2 = await js(`(() => { const i = document.querySelector('.fu-pop input[data-k="ccrt.drug"]'); i.blur(); return { v: i.value, line: [...document.querySelectorAll('.fu-lines code')].map((c) => c.textContent)[1] }; })()`);
@@ -499,6 +515,13 @@ app.whenReady().then(async () => {
       await wait(200);
       const stay = await js(`!!document.querySelector('.fu-pop') && document.querySelector('.fu-pop input[data-k="rt.cur"]').value`);
       check('點視窗外關閉、點視窗內不關，資料保留', gone && stay === '15', { gone, stay });
+      await js(`document.querySelector('.fu-pop .fu-clear').click()`);
+      await wait(100);
+      const c1 = await js(`({ t: document.querySelector('.fu-pop .fu-clear').textContent, n: document.querySelectorAll('.fu-lines li').length })`);
+      await js(`document.querySelector('.fu-pop .fu-clear').click()`);
+      await wait(150);
+      const c2 = await js(`({ n: document.querySelectorAll('.fu-lines li').length, cur: document.querySelector('.fu-pop input[data-k="rt.cur"]').value, cancer: document.querySelector('.fu-head select').value })`);
+      check('「清空」按兩下才清空所有欄位，癌別保留', c1.t === '確定清空？' && c1.n === 4 && c2.n === 0 && c2.cur === '' && c2.cancer === 'prostate', { c1, c2 });
     }
     await js(`document.querySelector('.fu-pop .fu-x').click()`);
     await wait(150);
@@ -639,10 +662,51 @@ Lymph nodes: Negative for metastasis (0/7)
     await shot('07-infer-why');
     await js(`document.querySelector('[data-infer=why]').click()`);
     await js(`document.querySelector('[data-infer=apply]').click()`);
+    await wait(400);
+    const infS = await js(`({ pop: !!document.querySelector('.staging-pop'), dx: document.querySelector('textarea[data-id=dx]').value, btn: document.querySelector('[data-infer=apply]').textContent })`);
+    check('「確認分期並帶入 Dx…」先開分期視窗、Dx 還沒寫入', infS.pop && infS.dx === '' && /確認分期/.test(infS.btn), infS);
+    await js(`document.querySelector('.staging-pop [data-staging=apply]').click()`);
     await wait(500);
     const inf3 = await js(`({ dx: document.querySelector('textarea[data-id=dx]').value, btn: document.querySelector('[data-infer=apply]').textContent, chip: (document.querySelector('.code-chip.active') || {}).textContent || '', detail: !!document.querySelector('#codeDetail .code-detail') })`);
-    check('「帶入 Dx」填入 Dx，並選好第一個 Plan 代碼', /^Right parotid gland acinic cell carcinoma, pT1N0M0, stage I\b/.test(inf3.dx) && /已帶入/.test(inf3.btn) && /唾液腺/.test(inf3.chip) && inf3.detail, inf3);
+    check('分期視窗按「帶入 Dx」後填入 Dx，並選好第一個 Plan 代碼', /^Right parotid gland acinic cell carcinoma, pT1N0M0, stage I\b/.test(inf3.dx) && /已帶入/.test(inf3.btn) && /唾液腺/.test(inf3.chip) && inf3.detail, inf3);
     await shot('07-infer-applied');
+    { // 攝護腺切片（虛構）：收件日後的檢查者姓名要遮；Dx 已是攝護腺 → 自動補 iPSA／GS；Dx 空白 → 分期視窗預先帶 PSA／GS
+      const EX_PCA = `【9990002 王大同】【檢查日期:115/10/23】(SPNO:12345678901)
+王大同　病理科　　收件日：2026/10/23　林志明　張偉傑　Yi-Ren Huang
+
+病理報告  病理編號：N0000003A   發行日期:2026/10/29
+
+Prostate, right (medial base, lateral base), transrectal biopsy, adenocarcinoma (conventional acinar), Gleason score 5+5=10, involving 3 cores (15%, 25%, 5%, 0%).
+The specimen submitted consists of 4 strips of prostatic tissue.
+
+PSA 23.5 ng/mL (2026/10/01)
+`;
+      await js(`__t.setText('textarea[data-id=dx]', 'prostate adenocarcinoma'); document.activeElement.blur && document.activeElement.blur()`);
+      await js(`[...document.querySelectorAll('#inputTabs button')].find((b) => /Exam/.test(b.textContent)).click()`);
+      await wait(300);
+      await js(`__t.setText('textarea[data-id="exam#1"]', ${JSON.stringify(EX_PCA)})`);
+      await wait(500);
+      const pc1 = await js(`({ dx: document.querySelector('textarea[data-id=dx]').value, out: document.querySelector('#output').textContent, prev: document.querySelector('.preview[data-id="exam#1"]').textContent })`);
+      check('病理表頭收件日後的檢查者姓名已遮蔽', !/林志明|張偉傑|Yi-Ren|Huang|王大同/.test(pc1.out + pc1.prev), pc1.prev.slice(0, 160));
+      check('Dx 已是攝護腺：Exam 抓到的 iPSA／GS 自動帶入 Dx', pc1.dx === 'prostate adenocarcinoma, iPSA 23.5, GS 5+5', pc1.dx);
+      await js(`document.querySelector('#inputTabs button').click()`);
+      await wait(300);
+      await js(`__t.setText('textarea[data-id=dx]', '')`);
+      await wait(300);
+      const pc2 = await js(`({ dx: document.querySelector('textarea[data-id=dx]').value, inf: document.querySelector('.infer-dx').textContent })`);
+      check('Dx 清空後不再自動補；推測 Dx 含 iPSA／GS', pc2.dx === '' && pc2.inf === 'Prostate adenocarcinoma, iPSA 23.5, GS 5+5', pc2);
+      await js(`document.querySelector('[data-infer=apply]').click()`);
+      await wait(400);
+      const pc3 = await js(`({ psa: (document.querySelector('.staging-pop [data-staging=psa]') || {}).value, gs: (document.querySelector('.staging-pop input[data-staging-k=gleason]:checked') || {}).value })`);
+      check('分期視窗已預先填入 Exam 的 iPSA 與 Gleason', pc3.psa === '23.5' && pc3.gs === '5+5', pc3);
+      await shot('07-infer-pca-staging');
+      await js(`for (const [k, v] of [['t', 'T2c'], ['n', 'N0'], ['m', 'M0']]) document.querySelector('.staging-pop input[data-staging-k=' + k + '][value=' + v + ']').click()`);
+      await wait(200);
+      await js(`document.querySelector('.staging-pop [data-staging=apply]').click()`);
+      await wait(400);
+      const pc4 = await js(`document.querySelector('textarea[data-id=dx]').value`);
+      check('勾完 T／N／M 帶入：Dx 含分期、iPSA、GS', /^Prostate adenocarcinoma, cT2cN0M0, iPSA 23\.5, GS 5\+5/.test(pc4), pc4);
+    }
 
     check('沒有 console 錯誤', !consoleErrors.length, consoleErrors);
     await wait(400);

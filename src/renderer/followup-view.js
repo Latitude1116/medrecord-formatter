@@ -59,9 +59,39 @@
     const keys = [...new Set(ids.flatMap((id) => RefData.TOX[id].rtog || []))].filter((k) => RefData.RTOG[k]);
     return keys.map((k) => ({ id: k, name: RefData.RTOG[k].kind + ' ' + RefData.RTOG[k].organ, c: RefData.RTOG[k] }));
   }
+  const hasFreq = () => toxItems().some((t) => t.id === FREQ_ID);
+  const FREQ_ID = 'frequency';
+  /** 頻尿次數：「frequency 2/hr, nocturia 3/night」（使用者指定寫法） */
+  function freqLine() {
+    const t = vals.tox;
+    if (!hasFreq()) return '';
+    const n = (v) => String(v == null ? '' : v).trim();
+    return [n(t.freq) ? 'frequency ' + n(t.freq) + '/hr' : '', n(t.noct) ? 'nocturia ' + n(t.noct) + '/night' : ''].filter(Boolean).join(', ');
+  }
   function toxLines() {
-    const pick = (items, sel) => items.filter((t) => Number(sel[t.id]) > 0).map((t) => RefData.toxLine(t.c, Number(sel[t.id])));
-    return pick(toxItems(), vals.tox.sel).concat(pick(rtogItems(), vals.tox.rsel));
+    const items = toxItems();
+    const picked = items.filter((t) => Number(vals.tox.sel[t.id]) > 0);
+    const out = picked.map((t) => RefData.toxLine(t.c, Number(vals.tox.sel[t.id])));
+    // 頻尿次數接在頻尿那一級的下一行；沒選頻尿分級就放在 CTCAE 各項之後
+    const f = freqLine();
+    if (f) { const at = picked.findIndex((t) => t.id === FREQ_ID); out.splice(at >= 0 ? at + 1 : out.length, 0, f); }
+    return out.concat(rtogItems().filter((t) => Number(vals.tox.rsel[t.id]) > 0).map((t) => RefData.toxLine(t.c, Number(vals.tox.rsel[t.id]))));
+  }
+
+  /** 清空所有欄位（癌別與視窗位置保留）；按兩下才清，避免誤按 */
+  let clearArm = 0;
+  function clearAll(btn) {
+    if (!clearArm) {
+      btn.textContent = '確定清空？';
+      btn.classList.add('danger');
+      clearArm = setTimeout(() => { clearArm = 0; if (btn.isConnected) { btn.textContent = '清空'; btn.classList.remove('danger'); } }, 3000);
+      return;
+    }
+    clearTimeout(clearArm);
+    clearArm = 0;
+    vals = blank();
+    render();
+    ctx.toast('已清空追蹤紀錄');
   }
 
   function lines() {
@@ -114,6 +144,7 @@
       el('select', { 'aria-label': '癌別', onchange: (e) => { cancer = e.target.value; render(); } },
         ...ctx.cancers.map((x) => el('option', { value: x.id, text: x.name, selected: x.id === cancer }))),
       el('span', { class: 'note', text: '只存在記憶體，清除全部或換下一位時清空' }),
+      el('button', { type: 'button', class: 'btn btn-sm fu-clear', text: '清空', title: '清空所有欄位（按兩下確認）', onclick: (e) => clearAll(e.currentTarget) }),
       el('button', { type: 'button', class: 'btn btn-sm fu-x', text: '✕', title: '關閉（Esc）；已填資料保留', 'aria-label': '關閉', onclick: close }));
     const prev = pop.querySelector('.fu-form');
     const keep = prev && prev.dataset.cancer === cancer ? prev.scrollTop : 0; // 重建表單時保留捲動位置
@@ -225,6 +256,7 @@
       const listId = 'fu-dl-' + k;
       return box(el('div', { class: 'fu-row' },
         sec.terms ? seg(c, 'term', sec.terms, '療程長短') : null,
+        sec.intervals ? seg(c, 'q', sec.intervals, '施打間隔') : null,
         sec.drug ? field('藥物', pickInput(c, 'drug', k + '.drug', { list: listId, class: 'fu-drug', placeholder: sec.drug[0] }),
           el('datalist', { id: listId }, ...sec.drug.map((d) => el('option', { value: d })))) : null,
         sec.cycles ? field('C', input(c, 'cur', 'number', k + '.cur', { min: '0', step: '1', class: 'fu-num', 'aria-label': '目前 cycle', placeholder: '目前' }),
@@ -282,7 +314,10 @@
         el('div', { class: 'fu-tox' }, ...items.map((it) => el('label', { class: 'fu-field' }, el('span', { text: it.name }),
           el('select', { disabled: t.none ? true : null, 'aria-label': it.name, 'data-tox': it.id, onchange: (e) => { sel[it.id] = e.target.value; render(); const n = pop.querySelector('select[data-tox="' + it.id + '"]'); if (n) n.focus(); } },
             el('option', { value: '', text: '—', selected: !sel[it.id] }),
-            ...it.c.g.map((g, i) => (it.c.s && it.c.s[i] ? el('option', { value: String(i + 1), text: 'Gr. ' + (i + 1) + ' ' + it.c.s[i], selected: String(sel[it.id]) === String(i + 1) }) : null)))))));
+            ...it.c.g.map((g, i) => (it.c.s && it.c.s[i] ? el('option', { value: String(i + 1), text: 'Gr. ' + (i + 1) + ' ' + it.c.s[i], selected: String(sel[it.id]) === String(i + 1) }) : null)))))),
+        hasFreq() ? el('div', { class: 'fu-row fu-freq' },
+          field('頻尿 frequency', input(t, 'freq', 'text', 'tox.freq', { class: 'fu-num', inputmode: 'decimal', disabled: t.none ? true : null, 'aria-label': '頻尿每小時次數' }), txt('/hr')),
+          field('nocturia', input(t, 'noct', 'text', 'tox.noct', { class: 'fu-num', inputmode: 'decimal', disabled: t.none ? true : null, 'aria-label': '夜尿每晚次數' }), txt('/night'))) : null);
     }
     return null;
   }

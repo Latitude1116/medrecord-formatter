@@ -414,3 +414,19 @@ test('breast markers: read from Dx in any wording, write without duplicates', ()
   // anatomic 的 stage 不會誤抓 prognostic stage
   assert.strictEqual(apply(p, { ...sel, prefix: 'c', t: 'T3' }), 'Left breast IDC, cT3N0M0, grade 2, ER+, PR-, HER2-, stage IIB, clinical prognostic stage IIB, pT2N1aM0, stage IIB, pathological prognostic stage IIB');
 });
+
+test('addLabs：只補 Dx 沒寫的 iPSA／GS，接在第一行行尾；已有任何寫法就不動', () => {
+  assert.strictEqual(Staging.addLabs('prostate adenocarcinoma, cT2cN0M0', { psa: '23.5', gleason: '4+3' }), 'prostate adenocarcinoma, cT2cN0M0, iPSA 23.5, GS 4+3');
+  assert.strictEqual(Staging.addLabs('prostate adenocarcinoma, PSA 12', { psa: '23.5', gleason: '4+3' }), 'prostate adenocarcinoma, PSA 12, GS 4+3');
+  assert.strictEqual(Staging.addLabs('prostate adenocarcinoma, Gleason score 4+4=8', { gleason: '4+3' }), 'prostate adenocarcinoma, Gleason score 4+4=8');
+  assert.strictEqual(Staging.addLabs('prostate adenocarcinoma, grade group 3', { gleason: '4+3' }), 'prostate adenocarcinoma, grade group 3');
+  assert.strictEqual(Staging.addLabs('prostate adenocarcinoma\ns/p TURP', { psa: '8' }), 'prostate adenocarcinoma, iPSA 8\ns/p TURP');
+  assert.strictEqual(Staging.addLabs('prostate adenocarcinoma', {}), 'prostate adenocarcinoma');
+});
+
+test('applyToDx：Dx 已有 iPSA／GS（沒有 TNM）時，TNM 插在前面，期別與風險接在 GS 後', () => {
+  const p = site('prostate');
+  const sel = { prefix: 'c', t: 'T2c', n: 'N0', m: 'M0', psa: '23.5', gleason: '5+5' };
+  const res = { stage: Staging.computeStage(p, sel).stage, risk: Staging.computeRisk(p, sel).risk };
+  assert.strictEqual(Staging.applyToDx('Prostate adenocarcinoma, iPSA 23.5, GS 5+5', p, sel, res), 'Prostate adenocarcinoma, cT2cN0M0, iPSA 23.5, GS 5+5, stage ' + res.stage + ', ' + res.risk + ' risk group');
+});

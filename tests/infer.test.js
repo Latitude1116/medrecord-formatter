@@ -124,3 +124,19 @@ test('沒有報告、讀不到癌別：不亂猜', () => {
   assert.strictEqual(o.dx, '');
   assert.strictEqual(o.findings.length, 0);
 });
+
+test('攝護腺切片沒有 TNM：推測的 Dx 仍帶 iPSA 與 GS（分期視窗會讀回來）；labs() 取最早 PSA、最高 Gleason', () => {
+  const sites = require('../src/shared/staging.js').sitesOf('');
+  const reps = [
+    { name: '切片病理', date: '2026/10/23', text: 'Prostate, right, transrectal biopsy, adenocarcinoma (conventional acinar), Gleason score 4+3=7, involving 2 cores.\nProstate, left, biopsy, adenocarcinoma, Gleason score 4+4=8.' },
+    { name: '檢驗', date: '2026/11/01', text: 'PSA 9.1 ng/mL' },
+    { name: '檢驗', date: '2026/09/01', text: 'PSA 23.5 ng/mL' },
+  ];
+  const r = Infer.infer(reps, { sites, codes: cfg.codes, words: cfg.clip.words });
+  assert.strictEqual(r.dx, 'Prostate adenocarcinoma, iPSA 23.5, GS 4+4');
+  const lab = Infer.labs(reps);
+  assert.strictEqual(lab.psa.v, '23.5');
+  assert.strictEqual(lab.psa.n, 2);
+  assert.strictEqual(lab.gleason.v, '4+4');
+  assert.deepStrictEqual(Infer.labs([{ text: 'no lab' }]), { psa: null, gleason: null });
+});

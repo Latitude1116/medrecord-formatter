@@ -673,7 +673,8 @@ body.presenting .toast { bottom: auto; top: 64px; } /* 不蓋住底部的「上�
 .fu-pop { position: fixed; z-index: 60; width: min(980px, calc(100vw - 16px)); max-height: calc(100vh - 72px); display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 32px rgba(0, 0, 0, .22); }
 .fu-head { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--border); cursor: move; user-select: none; }
 .fu-head .note { color: var(--muted); font-size: 12px; }
-.fu-head .fu-x { margin-left: auto; }
+.fu-head .fu-clear { margin-left: auto; }
+.fu-head .fu-clear.danger { color: #fff; background: var(--danger); border-color: var(--danger); }
 .fu-body { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); flex: 1 1 auto; gap: 12px; padding: 10px 12px 12px; min-height: 0; overflow: hidden; }
 .fu-form { overflow: auto; min-height: 0; padding-right: 4px; }
 .fu-out { overflow: auto; min-height: 0; }

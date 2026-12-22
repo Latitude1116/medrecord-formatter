@@ -341,6 +341,17 @@ test('0.9.24 存過的設定升級：手術病理多留生物標記、大體描�
   assert.ok(!up2.rules.some((r) => r.id === 'mobile'), '使用者刪掉的規則不加回');
 });
 
+test('0.9.38 存過的設定升級：補上收件日醫師姓名規則（接在 report-staff 後面）；已有的不重複', () => {
+  const base = Defaults.defaultConfig();
+  const old = { version: 21, rules: base.rules.filter((r) => !r.id.startsWith('report-staff-recv')).map((r) => ({ ...r })) };
+  const up = Defaults.mergeConfig(old);
+  const ids = up.rules.map((r) => r.id);
+  const at = ids.indexOf('report-staff');
+  assert.deepStrictEqual(ids.slice(at, at + 3), ['report-staff', 'report-staff-recv', 'report-staff-recv-short']);
+  assert.strictEqual(up.rules.length, base.rules.length);
+  assert.strictEqual(Defaults.mergeConfig({ version: 21, rules: base.rules }).rules.length, base.rules.length);
+});
+
 test('手術病理：大體描述只留寫出 margin 距離的那一句（含折行）；摘要表的生物標記保留', () => {
   const t = path(`Breast, left, partial mastectomy ---
 Invasive ductal carcinoma

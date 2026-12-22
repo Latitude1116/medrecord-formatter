@@ -340,3 +340,19 @@ test('0.9.25：簽核欄、職級縮寫、姓名接性別年齡、床號與單�
   // 擴散：簽核欄找到的姓名，內文其他地方也遮
   assert.ok(!run('報告者：林志明\n已由林志明確認').includes('林志明'));
 });
+
+test('0.9.39：病理表頭「收件日：日期」後面的醫師姓名（中文、英文、縮寫；人名皆虛構）', () => {
+  const head = '王小明　病理科　　收件日：2026/10/23　林志明　張偉傑　Yi-Ren Huang';
+  const out = run(head);
+  for (const s of ['林志明', '張偉傑', 'Yi-Ren', 'Huang']) assert.ok(!out.includes(s), s);
+  assert.ok(out.includes('收件日：2026/10/23'), '日期不遮');
+  // 英文縮寫、拆成兩個字、被截斷的英文名
+  for (const line of ['收件日：2026/11/02  CYH  LWC  Mei-Ling C', '收件日：2026/11/02 Wu Hsin', '收件日：2026/11/02 Yi-Ren H']) {
+    assert.ok(!/[A-Za-z]/.test(run(line).replace(/\[[^\]]*\]/g, '')), line);
+  }
+  // 中文全名擴散到內文；縮寫不擴散（以免遮到內文縮寫）
+  assert.ok(!run(head + '\n已由林志明確認').includes('林志明'));
+  assert.ok(run('收件日：2026/11/02 PSA\nPSA 12.3').includes('PSA 12.3'));
+  // 不是收件日那一行的照常
+  assert.strictEqual(run('Prostate, right, transrectal biopsy, adenocarcinoma, Gleason score 5+5=10'), 'Prostate, right, transrectal biopsy, adenocarcinoma, Gleason score 5+5=10');
+});

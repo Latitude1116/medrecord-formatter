@@ -100,7 +100,7 @@ test('網頁版：用瀏覽器內建壓縮也能產生相同內容的 Excel', as
 test('代碼表 2026-12 更新：劑量寫法、新代碼、舊設定升級', () => {
   const C = RtCodes.DEFAULT_CODES;
   const get = (k) => C.find((c) => c.code === k);
-  assert.strictEqual(C.length, 54);
+  assert.strictEqual(C.length, 55);
   for (const c of C) {
     for (const k of ['name', 'plan', 'indication']) {
       assert.doesNotMatch(c[k], /\d\s+Gy|\dGy\s*\/\s*\d+fx|Gy\s*[x*×]\s*\d|\d\s+fx/, c.code + ' ' + k);
@@ -137,10 +137,10 @@ test('代碼表 2026-12 更新：劑量寫法、新代碼、舊設定升級', ()
   assert.strictEqual(u('anal'), undefined);
   assert.deepStrictEqual(u('prodef'), get('prodef'));
   assert.deepStrictEqual(u('pron1'), get('pron1'));
-  assert.strictEqual(up.length, 54 - 1);
+  assert.strictEqual(up.length, 55 - 1);
   const r = RtCodes.upgradeCodes(mine, 9);
   assert.deepStrictEqual(r.kept, ['npc']);
-  assert.strictEqual(r.added.length, 18);
+  assert.strictEqual(r.added.length, 19);
 });
 
 test('適應症引用只寫試驗名；0.8.3 存過的代碼表也會換新', () => {
@@ -154,10 +154,10 @@ test('適應症引用只寫試驗名；0.8.3 存過的代碼表也會換新', ()
   const up = Defaults.mergeConfig(cfg).codes;
   assert.strictEqual(up.find((c) => c.code === 'pron1').indication, RtCodes.DEFAULT_CODES.find((c) => c.code === 'pron1').indication);
   assert.strictEqual(up.find((c) => c.code === 'gbm').plan, '科內自訂');
-  assert.strictEqual(up.length, 54);
+  assert.strictEqual(up.length, 55);
   assert.deepStrictEqual(RtCodes.upgradeCodes(mine, 10).kept, ['gbm']);
   // 0.8.3 的人刪掉的新代碼不會被加回
-  assert.deepStrictEqual(RtCodes.upgradeCodes(mine.filter((c) => c.code !== 'hcc'), 10).added, []);
+  assert.deepStrictEqual(RtCodes.upgradeCodes(mine.filter((c) => c.code !== 'hcc'), 10).added, ['lungsrs']);
 });
 
 test('多種 regimen 每行一種；0.8.4 存過的代碼表也會換新', () => {
@@ -167,7 +167,7 @@ test('多種 regimen 每行一種；0.8.4 存過的代碼表也會換新', () =>
   assert.strictEqual(RtCodes.regimens(get('pron1').plan).length, 1);
   assert.strictEqual(RtCodes.regimens(get('npc').plan).length, 1); // 原本 Excel 儲存格裡的換行已接回
   const multi = RtCodes.DEFAULT_CODES.filter((c) => RtCodes.regimens(c.plan).length > 1).map((c) => c.code);
-  assert.deepStrictEqual(multi, ['anal', 'bla', 'br40', 'brpmrt', 'fl', 'gbm', 'hcc', 'mm', 'mscc', 'nsclcop', 'nsclcsbrt', 'prodef', 'prohr', 'prom1', 'sclc', 'vul']);
+  assert.deepStrictEqual(multi, ['anal', 'bla', 'br40', 'brpmrt', 'fl', 'gbm', 'hcc', 'mm', 'mscc', 'nsclcop', 'nsclcsbrt', 'lungsrs', 'prodef', 'prohr', 'prom1', 'sclc', 'vul']);
   const v11 = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, 'fixtures/codes_v11.json'), 'utf8'));
   const cfg = JSON.parse(JSON.stringify(Defaults.mergeConfig(null)));
   Object.assign(cfg, { version: 11, codes: v11.map((c) => (c.code === 'mscc' ? { ...c, plan: '8Gy in 1fx' } : c)) });
@@ -282,4 +282,31 @@ test('0.9.16 代碼表：錯字、待核對、ESOPEC、54Gy BID、ICD10；沒改
   const all = JSON.stringify(RtCodes.DEFAULT_CODES);
   for (const typo of ['Esohageal', 'esophgeal', 'indiacted', 'postitive', 'definite RT']) assert.ok(!all.includes(typo), typo);
   assert.match(RtCodes.DEFAULT_CODES.find((c) => c.code === 'eso').indication, /FLOT .*\(ESOPEC\)/);
+});
+
+test('0.9.45 新增肺癌腦轉移 SRS（lungsrs）：肺癌＋腦才列；舊設定升級時插在 nsclcsbrt 後', () => {
+  const RtCodes = require('../src/shared/codes.js');
+  const Defaults = require('../src/shared/defaults.js');
+  const codes = RtCodes.DEFAULT_CODES;
+  const has = (dx) => RtCodes.suggest(dx, codes).items.some((x) => x.code.code === 'lungsrs');
+  assert.ok(has('Lung adenocarcinoma, cT2aN2M1c (brain, bone)'));
+  assert.ok(has('NSCLC with brain metastases'));
+  assert.ok(has('Small cell lung cancer, extensive stage, brain mets'));
+  assert.ok(has('Brain metastases from lung adenocarcinoma'));
+  assert.ok(!has('Lung adenocarcinoma, cT2aN0M0'));
+  assert.ok(!has('Breast cancer with brain metastases'));
+  const c = codes.find((x) => x.code === 'lungsrs');
+  assert.strictEqual(RtCodes.doseLint(c.plan).issues.length, 0);
+  assert.strictEqual(RtCodes.regimens(c.plan).length, 5);
+  assert.match(c.indication, /\(N0574\).*\(JLGK0901\).*\(N107C\).*\(NRG CC009\)/);
+  const v23 = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, 'fixtures/codes_v23.json'), 'utf8'));
+  for (const v of [20, 23]) {
+    const up = Defaults.mergeConfig({ version: v, codes: JSON.parse(JSON.stringify(v23)) }).codes;
+    assert.deepStrictEqual(up, codes);
+    assert.strictEqual(up[up.findIndex((x) => x.code === 'nsclcsbrt') + 1].code, 'lungsrs');
+  }
+  // 使用者改過的保留
+  const mine = JSON.parse(JSON.stringify(v23));
+  mine.find((x) => x.code === 'bmsrs').plan = 'my SRS';
+  assert.strictEqual(Defaults.mergeConfig({ version: 23, codes: mine }).codes.find((x) => x.code === 'bmsrs').plan, 'my SRS');
 });

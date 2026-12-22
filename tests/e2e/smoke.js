@@ -751,9 +751,22 @@ PSA 23.5 ng/mL (2026/10/01)
       check('分期視窗帶入後 iPSA／GS 只出現一次（不會重複接在 risk group 後面）', /risk group$/.test(pc5) && pc5.split('PSA').length === 2 && pc5.split('GS ').length === 2, pc5);
     }
 
+    { // 肺癌腦轉移：適應症參考列出 lungsrs（肺癌 腦轉移 SRS），5 種 regimen 單選
+      await js(`window.confirm = () => true; document.querySelector('#btnClear').click()`);
+      await wait(400);
+      await js(`__t.setText('textarea[data-id=dx]', 'Lung adenocarcinoma, cT2aN2M1c (brain, bone)'); document.activeElement.blur && document.activeElement.blur()`);
+      await wait(400);
+      const chip = await js(`(() => { const c = document.querySelector('.code-chip[data-code=lungsrs]'); if (c) c.click(); return c ? c.textContent : ''; })()`);
+      await wait(300);
+      const det = await js(`({ text: (document.querySelector('#codeDetail') || {}).innerText || '', radios: document.querySelectorAll('#codeDetail input[type=radio]').length, scroll: document.scrollingElement.scrollHeight - innerHeight })`);
+      check('肺癌＋腦轉移：適應症參考有「肺癌 腦轉移 SRS」，5 種 regimen、引用 N0574／NRG CC009', /肺癌 腦轉移 SRS/.test(chip) && det.radios === 5 && /20-24Gy in 1fx/.test(det.text) && /NRG CC009/.test(det.text) && det.scroll <= 0, { chip, radios: det.radios, scroll: det.scroll });
+      await shot('07-lung-brain-srs');
+      await js(`document.querySelector('#btnClear').click()`);
+      await wait(300);
+    }
     { // 輸出字數警告：超過 2000 字（1000 字不警示）
       const n0 = await js(`({ t: document.querySelector('#outLen').textContent, warn: document.querySelector('#outLen').classList.contains('warn') })`);
-      await js(`__t.setText('textarea[data-id=presentation]', ${JSON.stringify('Long history. '.repeat(100))})`);
+      await js(`__t.setText('textarea[data-id=presentation]', ${JSON.stringify('Long history. '.repeat(150))})`);
       await wait(300);
       const n1 = await js(`({ t: document.querySelector('#outLen').textContent, warn: document.querySelector('#outLen').classList.contains('warn'), toast: document.querySelector('#toast').textContent })`);
       check('輸出超過 2000 字：標題旁紅字警告（不寫「>2000」）並跳出提醒', !n0.warn && /字$/.test(n0.t) && n1.warn && /^⚠ [\d,]+ 字$/.test(n1.t) && /已超過 2000 字/.test(n1.toast), { n0, n1 });

@@ -363,6 +363,18 @@
     "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1450"
   },
   {
+    "code": "lungsrs",
+    "name": "肺癌 腦轉移 SRS",
+    "site": "(?:(?<!M1\\()\\blung\\b(?!\\s+(?:meta|mets?\\b|nodul))|\\bN?SCLC\\b|(?<!non[- ])(?<!non)small cell)(?=[\\s\\S]*?\\b(?:brain|cerebral|cerebellar|intracranial)\\b)|\\b(?:brain|cerebral|cerebellar|intracranial)\\b(?=[\\s\\S]*?(?:(?<!M1\\()\\blung\\b(?!\\s+(?:meta|mets?\\b|nodul))|\\bN?SCLC\\b|(?<!non[- ])(?<!non)small cell))",
+    "timing": "",
+    "stage": "M1",
+    "icd9": "1629",
+    "icd10": "C3490",
+    "indication": "Lung cancer (NSCLC or SCLC) with limited brain metastases and ECOG 0-2: SRS alone is preferred, as adding WBRT increases cognitive deterioration without OS benefit (N0574); SRS alone for 5-10 metastases is non-inferior to 2-4 metastases in OS (JLGK0901); lesions >2cm: fractionated SRS improves local control and reduces radionecrosis over single fraction (Minniti); after resection, SRS to the cavity reduces local recurrence over observation (Mahajan) with less cognitive decline than WBRT (N107C); SCLC brain metastases: SRS had similar neurocognitive failure and longer OS than HA-WBRT + memantine (NRG CC009); asymptomatic brain metastases eligible for CNS-active systemic therapy (e.g. EGFR/ALK TKI): deferral of SRS may be considered after multidisciplinary discussion (ASTRO guideline)",
+    "plan": "20-24Gy in 1fx to brain metastasis <2cm\n18Gy in 1fx to brain metastasis 2-3cm\n27Gy in 3fx to brain metastasis 2-4cm\n30Gy in 5fx to brain metastasis 2-4cm\n12-20Gy in 1fx to resection cavity (by cavity volume, N107C)",
+    "link": "https://www.nccn.org/guidelines/guidelines-detail?category=1&id=1450"
+  },
+  {
     "code": "oc",
     "name": "頭頸癌 術後",
     "site": "\\boral (?:cavity|tongue)|\\btongue(?! base)|\\bbucca|gingiv|\\bFOM\\b|mouth floor|floor of mouth|hard palate|retromolar|\\blip\\b|oro-?pharyn|oral pharyn|tonsil|tongue base|base of tongue|soft palate|hypopharyn|p[iy]riform|post-?cricoid|(?<!hypo)laryn|glott",
@@ -694,7 +706,9 @@
   const LEGACY_V17 = {"anal":"4mx69n","bla":"t6aqrj","bmsrs":"1uzhwbo","bmwb":"1ksicfk","br40":"1v7fbm7","br50":"15cjdla","brpbi":"3u8udp","brpmrt":"1pfkl3","ccdef":"16lskg2","ccop":"19tt8jh","end":"npcxy3","endsar":"1nnd4re","eso":"1qnr97","esodef":"14xhoq1","fl":"k1fbua","gbm":"1m6plof","hcc":"1y39c6r","hpc":"xhht6d","hpcn0":"kcmhpf","lar":"1t1bot","larn0":"1wav6rd","lgg":"4aodni","mm":"m814q5","mscc":"1gu9tk8","npc":"1w14e6q","npcm1":"1hnds8w","nsclcdef":"xqqwd1","nsclcop":"xcv8fl","nsclcsbrt":"f4xyoy","oc":"lrm09","ocdef":"jjqbb4","oligo":"n2bxkm","opc":"oj0ssu","opcn0":"1rp9rj","pal30":"v3oai8","pal35":"hg6o05","pal8":"1gmwmfp","panc":"1kpczbd","prodef":"1fa5v8i","prohr":"1fvz1yk","prom1":"1553e5h","pron1":"17b755r","proop":"zv09me","rec":"189lo01","recop":"23wfsl","recsh":"1qrt5r7","sal":"4e260y","sar":"gsczdl","sclc":"jzu0av","sclces":"sf5ztn","sclcpci":"18h4cw1","sem":"24dt49","spsbrt":"19hr7jj","vul":"1qz5pod"};
   // 0.9.3–0.9.15（CONFIG_VERSION 18–19）的預設代碼指紋
   const LEGACY_V19 = {"anal":"na1a8f","bla":"1n1pxol","bmsrs":"1uzhwbo","bmwb":"1ksicfk","br40":"bv9xo9","br50":"15cjdla","brpbi":"3u8udp","brpmrt":"1pfkl3","ccdef":"ekcvp2","ccop":"19tt8jh","end":"npcxy3","endsar":"1nnd4re","eso":"1tnrg23","esodef":"e9ie4x","fl":"k1fbua","gbm":"1oxe91z","hcc":"1y39c6r","hpc":"1umzdr1","hpcn0":"rnqbqj","lar":"1cfkfk5","larn0":"1wav6rd","lgg":"4aodni","mm":"m814q5","mscc":"1gu9tk8","npc":"bu0xdu","npcm1":"1uzkrp8","nsclcdef":"xqqwd1","nsclcop":"xcv8fl","nsclcsbrt":"f4xyoy","oc":"ceotql","ocdef":"1mplfyu","oligo":"n2bxkm","opc":"1241o0c","opcn0":"ghshl3","pal30":"v3oai8","pal35":"hg6o05","pal8":"1gmwmfp","panc":"1kpczbd","prodef":"1fa5v8i","prohr":"4xusb2","prom1":"1553e5h","pron1":"uw7q7","proop":"zv09me","rec":"iqzi47","recop":"23wfsl","recsh":"1qrt5r7","sal":"1yxrxvy","sar":"gsczdl","sclc":"jzu0av","sclces":"sf5ztn","sclcpci":"18h4cw1","sem":"24dt49","spsbrt":"19hr7jj","vul":"1qz5pod"};
-  const LEGACY = [LEGACY_V9, LEGACY_V10, LEGACY_V11, LEGACY_V15, LEGACY_V16, LEGACY_V17, LEGACY_V19];
+  // 0.9.16–0.9.44（CONFIG_VERSION 20–23）的預設代碼指紋
+  const LEGACY_V23 = {"anal":"na1a8f","bla":"1n1pxol","bmsrs":"1uzhwbo","bmwb":"beplz7","br40":"bv9xo9","br50":"15cjdla","brpbi":"3u8udp","brpmrt":"1pfkl3","ccdef":"ekcvp2","ccop":"19tt8jh","end":"npcxy3","endsar":"1nnd4re","eso":"jessc5","esodef":"2izrj6","fl":"16ay1xi","gbm":"1oxe91z","hcc":"y5djla","hpc":"1umzdr1","hpcn0":"rnqbqj","lar":"1cfkfk5","larn0":"1wav6rd","lgg":"4aodni","mm":"ivhij9","mscc":"1gu9tk8","npc":"hb4t3","npcm1":"1uzkrp8","nsclcdef":"xqqwd1","nsclcop":"xcv8fl","nsclcsbrt":"f4xyoy","oc":"acgl8z","ocdef":"1mplfyu","oligo":"n2bxkm","opc":"1241o0c","opcn0":"ghshl3","pal30":"v3oai8","pal35":"hg6o05","pal8":"1gmwmfp","panc":"1om51n0","prodef":"1fa5v8i","prohr":"4xusb2","prom1":"1553e5h","pron1":"uw7q7","proop":"mard6t","rec":"iqzi47","recop":"23wfsl","recsh":"1qrt5r7","sal":"1yxrxvy","sar":"gsczdl","sclc":"8mmy3l","sclces":"sf5ztn","sclcpci":"18h4cw1","sem":"1a2r5uv","spsbrt":"19hr7jj","vul":"a90jrz"};
+  const LEGACY = [LEGACY_V9, LEGACY_V10, LEGACY_V11, LEGACY_V15, LEGACY_V16, LEGACY_V17, LEGACY_V19, LEGACY_V23];
   const fingerprint = (c) => {
     let x = 0x811c9dc5;
     for (const ch of JSON.stringify(c)) { x ^= ch.codePointAt(0); x = Math.imul(x, 0x01000193) >>> 0; }
@@ -716,9 +730,18 @@
       return c;
     });
     // 只補真正新增的代碼；使用者刪掉的舊代碼不會被加回來
-    const own = (version || 1) < 10 ? LEGACY_V9 : version < 11 ? LEGACY_V10 : version < 12 ? LEGACY_V11 : version < 16 ? LEGACY_V15 : version < 17 ? LEGACY_V16 : version < 18 ? LEGACY_V17 : LEGACY_V19;
+    const own = (version || 1) < 10 ? LEGACY_V9 : version < 11 ? LEGACY_V10 : version < 12 ? LEGACY_V11 : version < 16 ? LEGACY_V15 : version < 17 ? LEGACY_V16 : version < 18 ? LEGACY_V17 : version < 20 ? LEGACY_V19 : LEGACY_V23;
     const added = DEFAULT_CODES.filter((c) => !have.has(c.code) && !own[c.code]).map((c) => c.code);
-    for (const k of added) codes.push(JSON.parse(JSON.stringify(fresh[k])));
+    // 新代碼插在預設表裡的位置（接在它前一個預設代碼後面，例如 lungsrs 接在 nsclcsbrt 後），找不到才放最後
+    for (const k of added) {
+      const di = DEFAULT_CODES.findIndex((c) => c.code === k);
+      let at = codes.length;
+      for (let j = di - 1; j >= 0; j--) {
+        const idx = codes.findIndex((c) => c.code === DEFAULT_CODES[j].code);
+        if (idx >= 0) { at = idx + 1; break; }
+      }
+      codes.splice(at, 0, JSON.parse(JSON.stringify(fresh[k])));
+    }
     return { codes, kept, added };
   }
 

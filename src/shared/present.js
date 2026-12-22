@@ -295,6 +295,11 @@
         flags.push(o >= 0 ? oldFlags[start[o] + c] : /^\s+$/.test(tok) ? null : true);
       }
     });
+    // 只有刪除（舊字有被刪、沒有新增任何字）：標記看不出改過 → 整個欄位改成紅字（使用者指定）
+    const kept = new Set(from.filter((o) => o >= 0));
+    const deleted = a.some((tok, k) => !/^\s+$/.test(tok) && !kept.has(k));
+    const added = b.some((tok, k) => from[k] < 0 && !/^\s+$/.test(tok));
+    if (deleted && !added) return toMarked(chars, chars.map(() => true));
     // 新增的空白：前後都是紅字才紅（「+ SV」連成一段）
     for (let i = 0; i < flags.length; i++) if (flags[i] === null) { let j = i; while (j < flags.length && flags[j] === null) j++; const v = i > 0 && flags[i - 1] === true && flags[j] === true; for (; i < j; i++) flags[i] = v; i--; }
     return toMarked(chars, flags);

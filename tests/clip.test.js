@@ -65,10 +65,20 @@ function out(text, picks) {
   return items && items.map((i) => Clip.itemText(i, (s, e) => Deid.sliceSegments(r.segments, s, e).map((x) => x.text).join('')));
 }
 
-test('MRI：標題、有影像編號的病灶、IMP（到附錄為止）、分期', () => {
+test('MRI：只留標題與結論（IMP 到附錄為止）；內文結論講過的略過，沒講過的陽性標黃', () => {
   assert.deepStrictEqual(out(MRI), [[
-    '2026/05/06', 'Prostate M.R.I. WITH ＆ WITHOUT CONTRAST', '- Restricted lesion in Rt lobe (Se:5 Im:11-12, 1 x 1.3cm).', '- Invasion of right seminal vesicle.',
-    'IMP : Lesion (PI-RADS 4) in Rt lobe.', 'Suggest clinical correlation.', '-cT2aN0M0'].join('\n')]);
+    '2026/05/06', 'Prostate M.R.I. WITH ＆ WITHOUT CONTRAST', 'IMP : Lesion (PI-RADS 4) in Rt lobe.', 'Suggest clinical correlation.', '-cT2aN0M0'].join('\n')]);
+  const lines = Clip.clip(MRI, cfg.clip)[0].lines;
+  const get = (re) => lines.find((l) => re.test(l.text));
+  assert.ok(get(/Restricted lesion in Rt lobe/).covered, '結論已提到（Rt lobe lesion）');
+  assert.ok(get(/Invasion of right seminal vesicle/).review, '結論沒提到 SV invasion → 標黃');
+  // 位置不同（另一側）不算講過
+  const other = MRI.replace('Restricted lesion in Rt lobe', 'Restricted lesion in Lt lobe');
+  assert.ok(Clip.clip(other, cfg.clip)[0].lines.find((l) => /Restricted lesion in Lt lobe/.test(l.text)).review);
+  // 關掉 conclusionOnly：恢復舊行為（陽性自動保留）
+  const old = JSON.parse(JSON.stringify(cfg.clip));
+  old.rules.find((r) => r.id === 'imaging').conclusionOnly = false;
+  assert.match(Clip.itemText(Clip.clip(MRI, old)[0], (s, e) => MRI.slice(s, e)), /Invasion of right seminal vesicle/);
 });
 
 test('PSA：用檢體日期，只留 ITEM 與 RESULT', () => {
@@ -167,7 +177,7 @@ test('陽性判斷：否定只管該管的範圍，看不清楚就標待確認�
 
 const reviews = (t, picks) => Clip.clip(t, cfg.clip, picks)[0].lines.filter((l) => l.review);
 test('待確認：影像的不確定描述、勾選表有勾的項目、病理的陽性項目', () => {
-  assert.deepStrictEqual(reviews(MRI).map((l) => l.text), ['- Enlarged prostate gland.', '- Prominent left neurovascular bundles.']);
+  assert.deepStrictEqual(reviews(MRI).map((l) => l.text), ['- Enlarged prostate gland.', '- Invasion of right seminal vesicle.', '- Prominent left neurovascular bundles.']); // 結論沒提到的陽性也標黃（0.9.40 只留結論）
   const ticked = MRI.replace('6. Other', ' ■ Seminal vesicle invasion (Rt _■_)\n □ Pelvic organs invasion\n ■ No or Equivocal\n6. Other');
   assert.ok(reviews(ticked).some((l) => l.text.startsWith('■ Seminal')));
   assert.ok(!reviews(ticked).some((l) => /Pelvic organs|Equivocal/.test(l.text)));
@@ -368,4 +378,13 @@ Treatment effect: Not identified`).replace('The specimen submitted consists of 4
   assert.match(o, /superior margin is 1\.5 cm/);
   assert.doesNotMatch(o, /covered by skin|6x5x2/);
   for (const s of ['Ki-67: 20%', 'Tumor location: Upper outer quadrant', 'Treatment effect: Not identified']) assert.ok(o.includes(s), s);
+});
+
+test('0.9.39 存過的設定升級：影像規則開「只留結論」；使用者明確關掉的不動', () => {
+  const old = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, 'fixtures/clip_v20.json'), 'utf8'));
+  const up = Defaults.mergeConfig(JSON.parse(JSON.stringify(old)));
+  assert.strictEqual(up.clip.rules.find((r) => r.id === 'imaging').conclusionOnly, true);
+  const mine = JSON.parse(JSON.stringify(old));
+  mine.clip.rules.find((r) => r.id === 'imaging').conclusionOnly = false;
+  assert.strictEqual(Defaults.mergeConfig(mine).clip.rules.find((r) => r.id === 'imaging').conclusionOnly, false);
 });

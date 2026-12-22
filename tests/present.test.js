@@ -189,6 +189,10 @@ test('修改處標紅：只紅新增或改掉的字詞，原本的紅字保留�
   assert.strictEqual(R(m1), 'Dx: prostate ca\n[66Gy] in [22fx] to prostate [+ SV]');
   assert.strictEqual(R(Present.markDiff(m1, 'Dx: prostate adenocarcinoma\n66Gy in 22fx to prostate + SV')), 'Dx: prostate [adenocarcinoma]\n[66Gy] in [22fx] to prostate [+ SV]');
   assert.strictEqual(Present.markDiff('same text', 'same text'), '');
+  // 只有刪除：整個欄位紅字（每行各自標，不跨行）
+  assert.strictEqual(R(Present.markDiff('Dx: prostate ca, cT2cN0M0\n60Gy in 20fx', 'Dx: prostate ca\n60Gy in 20fx')), '[Dx: prostate ca]\n[60Gy in 20fx]');
+  // 有刪也有加：照常只標新增的字
+  assert.strictEqual(R(Present.markDiff('60Gy in 20fx to prostate', '66Gy in 20fx')), '[66Gy] in 20fx');
   assert.strictEqual(R(Present.markDiff('a', 'a\nnew line\nmore')), 'a\n[new line]\n[more]');
   assert.strictEqual(Present.plainOf(m1), 'Dx: prostate ca\n66Gy in 22fx to prostate + SV');
 });

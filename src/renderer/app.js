@@ -554,7 +554,7 @@
     clipped[key].forEach((item, i) => {
       if (i) nodes.push(el('hr'));
       for (const l of item.lines) {
-        const row = el('div', { class: 'clip-line' + (l.keep ? ' keep' : l.review ? ' review' : ''), title: l.keep ? '點一下：不要這行' : l.review ? '待確認：可能是陽性發現。點一下加入輸出' : '點一下：加回這行' });
+        const row = el('div', { class: 'clip-line' + (l.keep ? ' keep' : l.review ? ' review' : l.covered ? ' covered' : ''), title: l.keep ? '點一下：不要這行' : l.review ? '待確認：可能是陽性發現（結論沒提到）。點一下加入輸出' : l.covered ? '結論已提到，不重複列出。點一下加回這行' : '點一下：加回這行' });
         (l.keep ? l.out : l.ranges).forEach(([s, e], n) => row.append(n ? ' ' : '', ...segNodes(Deid.sliceSegments(r.segments, s, e))));
         row.addEventListener('click', () => {
           if (String(window.getSelection())) return; // 正在選取文字（要遮蔽），不切換
@@ -646,7 +646,24 @@
       const pre = $('#output');
       pre.textContent = out || '（貼上病歷後，這裡會依範本自動整理）';
       pre.classList.toggle('empty', !out);
+      renderOutLen(out || '');
     }, 30);
+  }
+
+  // 輸出字數：超過 1000／2000／3000／4000 字時警告（使用者指定）；字數不含換行
+  const LEN_LEVELS = [1000, 2000, 3000, 4000];
+  let lenLevel = 0;
+  function renderOutLen(out) {
+    const n = out.replace(/\r?\n/g, '').length;
+    const level = LEN_LEVELS.filter((x) => n > x).pop() || 0;
+    const box = $('#outLen');
+    if (box) {
+      box.textContent = n ? (level ? '⚠ ' : '') + n.toLocaleString() + ' 字' + (level ? ' >' + level : '') : '';
+      box.classList.toggle('warn', !!level);
+      box.title = '字數不含換行；超過 ' + LEN_LEVELS.join('／') + ' 字時提醒';
+    }
+    if (level > lenLevel) toast('⚠ 整理後輸出已超過 ' + level + ' 字（目前 ' + n.toLocaleString() + ' 字），請考慮精簡 Exam');
+    lenLevel = level;
   }
 
   /** Plan 劑量寫法提示（只提示；按「修正」才改，改完照一般輸入流程重新處理） */
@@ -1635,6 +1652,9 @@
           }),
           el('label', { text: '另外保留的行' }), area((r.keep || []).join('\n'), 2, (v) => { r.keep = lines(v); }),
           el('label', { text: '前面沒提到才保留' }), inp(r, 'keepIfMissing'),
+          el('label', { text: '' }),
+          el('label', { title: '找到「保留段落」（例如 IMPRESSION）時：其他行的陽性描述，結論已經講過的淡色略過，沒講過的標黃待確認' },
+            el('input', { type: 'checkbox', checked: !!r.conclusionOnly, onchange: (e) => { r.conclusionOnly = e.target.checked; run(); } }), ' 只留結論（內文重複的略過）'),
           el('label', { text: '其餘的行' }),
           (() => {
             const sel = el('select', { onchange: (e) => { r.findings = e.target.value; run(); } },

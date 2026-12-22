@@ -128,6 +128,9 @@ mark.mask.sample { cursor: default; }
 .output-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .output-head h2 { font-size: 15px; margin: 0; }
 .output-head small { color: var(--muted); font-weight: normal; }
+.out-len { font-size: 12px; font-weight: normal; color: var(--muted); margin-left: 6px; white-space: nowrap; }
+.out-len.warn { color: var(--danger); font-weight: 700; }
+.output-head h2:has(.out-len.warn) #templateName { display: none; } /* 警告時讓出空間，按鈕不換行 */
 .output-actions { display: flex; gap: 6px; }
 .output {
   flex: 1; min-height: 0; overflow: auto; margin: 10px 0 6px; padding: 10px; border: 1px solid var(--border);
@@ -237,6 +240,7 @@ dialog.llm-dialog::backdrop { background: rgba(0, 0, 0, .35); }
 .clip-rule .grid-form { margin-top: 8px; max-width: none; }
 .settings-body textarea.mono { width: 100%; }
 .clip-sec { margin-right: 14px; }
+.clip-line.covered { border-left: 3px dashed color-mix(in srgb, var(--ok) 55%, transparent); }
 .clip-line.review { border-left-color: var(--warn); color: var(--text); opacity: 1; background: color-mix(in srgb, var(--warn) 18%, transparent); }
 .clip-bar .btn-review { color: var(--warn); }
 .clip-bar .btn-review + .btn { margin-left: 0; }

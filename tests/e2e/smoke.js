@@ -594,6 +594,15 @@ app.whenReady().then(async () => {
     check('展示名單顯示整理頁改過的 Plan', /42\.56Gy in 16fx/.test(await js(`document.querySelectorAll('.pv-row.top .pv-text')[1].textContent`)));
     const red = await js(`[...document.querySelectorAll('.pv-row.top .pv-text')[1].querySelectorAll('.pv-red')].map((n) => n.textContent).join('|')`);
     check('展示模式改過的字以紅字標示（只紅改掉的字詞）', /42\.56Gy/.test(red) && /16fx/.test(red) && !/whole breast/.test(red), red);
+    { // 只刪字（沒有新增）：整個欄位紅字，否則看不出改過
+      await js(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }))`);
+      await wait(300);
+      await js(`(() => { const t = document.querySelectorAll('.pv-edit-text')[1]; t.value = t.value.replace(/ to left whole breast/, ''); })()`);
+      await js(`[...document.querySelectorAll('.pv-foot .btn')].find((b) => b.textContent === '完成修改').click()`);
+      await wait(400);
+      const rDel = await js(`({ red: [...document.querySelectorAll('.pv-row.top .pv-text')[1].querySelectorAll('.pv-red')].map((n) => n.textContent).join('|'), text: document.querySelectorAll('.pv-row.top .pv-text')[1].textContent.trim() })`);
+      check('展示模式只刪字：整個欄位以紅字呈現', rDel.text === '42.56Gy in 16fx' && rDel.red === '42.56Gy in 16fx', rDel);
+    }
     await shot('03-present-after-edits');
     await js(`document.querySelector('#pvClose').click()`);
     await wait(300);
@@ -708,6 +717,16 @@ PSA 23.5 ng/mL (2026/10/01)
       check('勾完 T／N／M 帶入：Dx 含分期、iPSA、GS', /^Prostate adenocarcinoma, cT2cN0M0, iPSA 23\.5, GS 5\+5/.test(pc4), pc4);
     }
 
+    { // 輸出字數警告：超過 1000 字
+      const n0 = await js(`({ t: document.querySelector('#outLen').textContent, warn: document.querySelector('#outLen').classList.contains('warn') })`);
+      await js(`__t.setText('textarea[data-id=presentation]', ${JSON.stringify('Long history. '.repeat(90))})`);
+      await wait(300);
+      const n1 = await js(`({ t: document.querySelector('#outLen').textContent, warn: document.querySelector('#outLen').classList.contains('warn'), toast: document.querySelector('#toast').textContent })`);
+      check('輸出超過 1000 字：標題旁紅字警告並跳出提醒', !n0.warn && /字$/.test(n0.t) && n1.warn && />1000$/.test(n1.t) && /已超過 1000 字/.test(n1.toast), { n0, n1 });
+      await shot('07-output-length');
+      await js(`__t.setText('textarea[data-id=presentation]', '')`);
+      await wait(200);
+    }
     check('沒有 console 錯誤', !consoleErrors.length, consoleErrors);
     await wait(400);
     await js(`__t.setText('[data-roster=mrn]', '9200'); __t.setText('[data-roster=name]', '孫小美'); __t.setText('textarea[data-id=plan]', '8Gy in 1fx to T8')`);

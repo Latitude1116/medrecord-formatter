@@ -119,8 +119,24 @@
     return { kind: unsure ? 'unsure' : 'negative', strong };
   }
 
+  // ---- 結論已提到的發現（conclusionOnly）：內文的陽性描述若結論都講過就不再列出 ----
+  const STOP = new Set('the and with for from this that there are was were has have had its into onto over under upon than then also seen noted note show shows showed reveal reveals revealed suggest suggests suggestive compatible consistent likely about which may might could would should both side sides level levels region regions area areas part parts some other more less most'.split(' '));
+  const stem = (w) => w.replace(/(?:es|s)$/, '').replace(/(?:ic|al)$/, '');
+  /** 有意義的字：去掉常用字、純數字與尺寸（結論常省略大小） */
+  const tokens = (t) => String(t).toLowerCase().match(/[a-z][a-z0-9-]*|[一-鿿]+/g)?.filter((w) => w.length >= 3 && !STOP.has(w)).map(stem) || [];
+  // 位置與側別：內文寫了、結論沒寫 → 可能是另一處病灶，不能算講過
+  const SPECIFIC = /\b(?:left|right|lt|rt|bilateral|[CTLS]\d{1,2}|segment\s*[1-8IVX]+|S[1-8])\b/gi;
+  const specOf = (t) => (String(t).match(SPECIFIC) || []).map((x) => x.toLowerCase().replace(/\s+/g, '').replace(/^lt$/, 'left').replace(/^rt$/, 'right'));
+  function covered(line, concl) {
+    const t = tokens(line);
+    if (t.length < 2) return false;
+    const spec = specOf(line);
+    if (spec.some((x) => !concl.spec.has(x))) return false;
+    return t.filter((w) => concl.words.has(w)).length / t.length >= 0.6;
+  }
+
   /** 沒被規則選到的行：陽性自動保留或標示待確認（review） */
-  function markFindings(rule, usable, words) {
+  function markFindings(rule, usable, words, concl) {
     const appendix = re(words && words.appendix);
     const boiler = re(words && words.boiler);
     let inAppendix = false;
@@ -134,6 +150,11 @@
       }
       if (boiler && boiler.test(l.text)) continue;
       const c = classify(l.text, words);
+      if (concl) { // 只留結論：內文陽性／不確定的行，結論講過就略過（淡色、可點回），沒講過的標黃待確認
+        if (c.kind === 'negative') continue;
+        if (covered(l.text, concl)) l.covered = true; else l.review = true;
+        continue;
+      }
       if (rule.findings === 'keep' && c.kind === 'positive') l.keep = true;
       else if (rule.findings === 'strong' ? c.strong : c.kind !== 'negative') l.review = true;
     }
@@ -174,7 +195,7 @@
         for (const l of usable) {
           if (from && from.test(l.text)) on = true;
           else if (on && to && to.test(l.text)) on = false;
-          if (on) l.keep = hit = true;
+          if (on) l.keep = l.sec = hit = true;
         }
       }
       const needSection = (rule.sections || []).length > 0;
@@ -199,7 +220,17 @@
         if (kept.has(k) && !l.inline) { l.keep = false; l.dup = true; }
         kept.add(k);
       }
-      if (rule.findings) markFindings(rule, usable, cfg.words);
+      // conclusionOnly：找到結論段時只留結論（＋標題），規則 keep 選到的內文行也改走「結論講過就略過」
+      let concl = null;
+      if (rule.conclusionOnly) { // 走到這裡＝有找到結論段（item.full 為 false）
+        const t = re(rule.title);
+        // 只動結論段之前（內文描述）的行；結論後面的附錄（例如 cTNM）照規則保留
+        const first = usable.findIndex((l) => l.sec);
+        for (const l of usable.slice(0, first)) if (l.keep && !l.inline && !(t && t.test(l.text))) { l.keep = false; delete l.out; }
+        const text = usable.filter((l) => l.sec).map((l) => l.text).join(' ');
+        concl = { words: new Set(tokens(text)), spec: new Set(specOf(text)) };
+      }
+      if (rule.findings) markFindings(rule, usable, cfg.words, concl);
     }
     return item;
   }

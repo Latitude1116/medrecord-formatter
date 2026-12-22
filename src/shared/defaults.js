@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function (RtCodes) {
   'use strict';
 
-  const CONFIG_VERSION = 22;
+  const CONFIG_VERSION = 23;
 
   // ---- 共用片段 ----
   const CJK = String.raw`一-鿿`;
@@ -339,7 +339,7 @@
           { from: String.raw`^\W*(?:IMP|IMPRESSION|CONCLUSION)\b`, to: String.raw`The follow(?:ing)? appendix|Imaging Modality|[□■]` },
           ADDENDUM,
         ],
-        keepIfMissing: '', findings: 'keep',
+        keepIfMissing: '', findings: 'keep', conclusionOnly: true, // 0.9.40：只留結論，內文重複的略過、沒提到的陽性標黃
       },
     ],
   };
@@ -704,6 +704,11 @@
       const op = c && Array.isArray(c.rules) && c.rules.find((r) => r.id === 'pathology-op');
       const oldKeep = [String.raw`\b[yr]{0,2}pT(?:[0-4x]|is)[a-d]?[^a-z]*N[0-3x]`, ...PATH_SYNOPTIC_V20];
       if (op && JSON.stringify(op.keep) === JSON.stringify(oldKeep)) op.keep = clone(base.clip.rules.find((r) => r.id === 'pathology-op').keep);
+    }
+    // 0.9.39 以前：影像規則改成只留結論（使用者沒設定過這個選項才開）
+    if ((saved.version || 1) < 23 && c && Array.isArray(c.rules)) {
+      const img = c.rules.find((r) => r.id === 'imaging');
+      if (img && img.conclusionOnly === undefined) img.conclusionOnly = true;
     }
     // 0.9.38 以前：補上病理表頭「收件日」後的醫師姓名規則（只補新規則，放在 report-staff 後面）
     if ((saved.version || 1) < 22) {

@@ -102,9 +102,9 @@ test('複製一個 OAR 的完整限制（不含來源）', () => {
     { oar: 'Bladder', metric: 'V60', limit: '≤5%', variation: '<15%', note: '' },
     { oar: 'Penile bulb', metric: 'Mean', limit: '≤40 Gy', variation: '', note: '建議值，不可犧牲靶區覆蓋' },
   ]);
-  assert.strictEqual(RefData.oarLine(g2[0]), 'Bladder: V37 <5 cc; V60 ≤5%');
-  assert.strictEqual(RefData.oarLine(g2[1]), 'Penile bulb: Mean ≤40 Gy（建議值，不可犧牲靶區覆蓋）');
-  assert.strictEqual(RefData.oarLine(g[2]), 'Lung: V20 ≤30%');
+  assert.strictEqual(RefData.oarLine(g2[0]), 'Bladder: V37 <5 cc; V60 <5%');
+  assert.strictEqual(RefData.oarLine(g2[1]), 'Penile bulb: Mean <40 Gy（建議值，不可犧牲靶區覆蓋）');
+  assert.strictEqual(RefData.oarLine(g[2]), 'Lung: V20 <30%');
 });
 
 test('每個癌別都有 NCCN 連結，且都通過 nccn:open 的網址檢查', () => {
@@ -181,4 +181,11 @@ test('副作用一鍵複製：Gr. 級數 名稱 : 簡述（三個字以內），
 test('處理與用藥：每點都有類別', () => {
   const cats = new Set(['eval', 'prev', 'care', 'tx', 'no', 'more']);
   for (const t of Object.values(RefData.TOX)) for (const m of t.mgmt) assert.ok(cats.has(m[2]), t.name + ' ' + m[0]);
+});
+
+test('OAR 複製：≤／≥ 改成 <／>，減號、上標換成一般字元（貼到院內系統才不會變問號）', () => {
+  const g = RefData.groupRows([{ oar: 'Cord', metric: 'D0.03cm³', limit: '≤45 Gy' }, { oar: 'Cord', metric: 'D95', limit: '≥95%−100%' }]);
+  assert.strictEqual(RefData.oarLine(g[0]), 'Cord: D0.03cm3 <45 Gy; D95 >95%-100%');
+  // 內建所有 OAR 複製出來都沒有這些符號
+  for (const k of Object.keys(RefData.OAR)) for (const reg of RefData.OAR[k]) for (const gr of RefData.groupRows(reg.rows || [])) assert.doesNotMatch(RefData.oarLine(gr), /[≤≥−–—³²]/);
 });

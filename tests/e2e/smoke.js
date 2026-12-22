@@ -326,7 +326,7 @@ app.whenReady().then(async () => {
     check('regimen 依 hypofx → conventional → SBRT 排列、各組 ASTRO 共識在前，QUANTEC 最後', JSON.stringify(ref1.groups) === JSON.stringify(['Hypofractionation', 'Conventional', 'SBRT', '綜論']) && /60 Gy\/20 fx.*ASTRO/.test(ref1.chips[0]) && /74–81 Gy.*ASTRO/.test(ref1.chips[6]) && /78 Gy/.test(ref1.chips[8]) && /SBRT.*ASTRO/.test(ref1.chips[9]), { groups: ref1.groups, chips: ref1.chips });
     await js(`document.querySelector('.oar-table tbody tr.grp button').click()`);
     await wait(300);
-    check('ASTRO 表複製只取 primary goal', lastCopied === 'Bladder: V60Gy ≤5%; V48Gy ≤25%; V40Gy ≤50%', lastCopied);
+    check('ASTRO 表複製只取 primary goal', lastCopied === 'Bladder: V60Gy <5%; V48Gy <25%; V40Gy <50%', lastCopied);
     await js(`${navItems}.find((c) => /CHHiP/.test(c.textContent)).click()`);
     await wait(300);
     await js(`document.querySelector('.oar-table tbody tr.grp button').click()`);

@@ -2164,7 +2164,15 @@
       const tag = noteTag(r.note);
       return [r.metric, pickLimit(r)].filter(Boolean).join(' ') + (tag ? '（' + tag + '）' : '');
     });
-    return group.oar + ': ' + parts.join('; ');
+    return plainSymbols(group.oar + ': ' + parts.join('; '));
+  }
+
+  /**
+   * 複製出去的符號換成一般鍵盤字元（使用者 2026-12-22：≤／≥ 貼到院內系統會變成「?」）：
+   * ≤→<、≥→>（使用者指定只寫小於／大於）；同理把數學減號、破折號換成 -、上標 ³ 換成 3（cm³→cm3）
+   */
+  function plainSymbols(t) {
+    return String(t).replace(/≤/g, '<').replace(/≥/g, '>').replace(/[−–—]/g, '-').replace(/³/g, '3').replace(/²/g, '2');
   }
 
   return { SRC, CANCERS, COMMON, QUANTEC, OAR, OAR_AB, TUMOR_AB, CTC, RTOG, TOX, TOX_BY_CANCER, MO, NCCN, NO_TW, DEFAULT, cancerFromDx, fxGroup, sortByFx, FX_GROUPS, solveDose, bed, eqd2, load, groupRows, oarLine, toxLine };

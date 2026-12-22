@@ -418,6 +418,10 @@ test('breast markers: read from Dx in any wording, write without duplicates', ()
 test('addLabs：只補 Dx 沒寫的 iPSA／GS，接在第一行行尾；已有任何寫法就不動', () => {
   assert.strictEqual(Staging.addLabs('prostate adenocarcinoma, cT2cN0M0', { psa: '23.5', gleason: '4+3' }), 'prostate adenocarcinoma, cT2cN0M0, iPSA 23.5, GS 4+3');
   assert.strictEqual(Staging.addLabs('prostate adenocarcinoma, PSA 12', { psa: '23.5', gleason: '4+3' }), 'prostate adenocarcinoma, PSA 12, GS 4+3');
+  // 分期視窗已寫了 iPSA（後面還有 risk group）：不可再補一次到行尾
+  const done = 'prostate adenocarcinoma, cT3aN0M0, iPSA 13.03, GS 4+4, stage IIIB, high risk group';
+  assert.strictEqual(Staging.addLabs(done, { psa: '13.03', gleason: '4+4' }), done);
+  assert.strictEqual(Staging.addLabs('prostate adenocarcinoma, initial PSA 8', { psa: '13.03' }), 'prostate adenocarcinoma, initial PSA 8');
   assert.strictEqual(Staging.addLabs('prostate adenocarcinoma, Gleason score 4+4=8', { gleason: '4+3' }), 'prostate adenocarcinoma, Gleason score 4+4=8');
   assert.strictEqual(Staging.addLabs('prostate adenocarcinoma, grade group 3', { gleason: '4+3' }), 'prostate adenocarcinoma, grade group 3');
   assert.strictEqual(Staging.addLabs('prostate adenocarcinoma\ns/p TURP', { psa: '8' }), 'prostate adenocarcinoma, iPSA 8\ns/p TURP');

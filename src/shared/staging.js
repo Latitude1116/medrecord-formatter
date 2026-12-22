@@ -960,7 +960,7 @@
   function addLabs(dx, v) {
     const text = String(dx || '');
     const add = [];
-    if (v && v.psa && !/\bPSA\b/i.test(text)) add.push('iPSA ' + v.psa);
+    if (v && v.psa && !/\b(?:i|initial\s*)?PSA\b/i.test(text)) add.push('iPSA ' + v.psa);
     if (v && v.gleason && !/\bGleason\b|\bGS\s*[:：=]?\s*\d|\bgrade group\b|\bGG\s*[1-5]\b/i.test(text)) add.push('GS ' + v.gleason);
     if (!add.length) return text;
     const e = firstLineEnd(text);

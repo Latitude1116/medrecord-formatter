@@ -726,7 +726,24 @@ PSA 23.5 ng/mL (2026/10/01)
       await js(`document.querySelector('.staging-pop [data-staging=apply]').click()`);
       await wait(400);
       const pc4 = await js(`document.querySelector('textarea[data-id=dx]').value`);
-      check('勾完 T／N／M 帶入：Dx 含分期、iPSA、GS', /^Prostate adenocarcinoma, cT2cN0M0, iPSA 23\.5, GS 5\+5/.test(pc4), pc4);
+      check('勾完 T／N／M 帶入：Dx 含分期、iPSA、GS', /^Prostate adenocarcinoma, cT2cN0M0, iPSA 23\.5, GS 5\+5/.test(pc4) && pc4.split('PSA').length === 2 && pc4.split('GS ').length === 2, pc4);
+      // 新病人（自動補紀錄清空）：Dx 空白貼 Exam → 從推測開分期視窗帶入 → 之後 iPSA／GS 不可再被補到 risk group 後面
+      await js(`window.confirm = () => true; document.querySelector('#btnClear').click()`);
+      await wait(400);
+      await js(`[...document.querySelectorAll('#inputTabs button')].find((b) => /Exam/.test(b.textContent)).click()`);
+      await wait(300);
+      await js(`__t.setText('textarea[data-id="exam#1"]', ${JSON.stringify(EX_PCA.replace('involving 3 cores', 'cT3a, involving 3 cores'))})`);
+      await wait(500);
+      await js(`document.querySelector('#inputTabs button').click()`);
+      await wait(300);
+      await js(`document.querySelector('[data-infer=apply]').click()`);
+      await wait(400);
+      await js(`for (const [k, v] of [['t', 'T3a'], ['n', 'N0'], ['m', 'M0']]) document.querySelector('.staging-pop input[data-staging-k=' + k + '][value=' + v + ']').click()`);
+      await wait(200);
+      await js(`document.querySelector('.staging-pop [data-staging=apply]').click()`);
+      await wait(600);
+      const pc5 = await js(`document.querySelector('textarea[data-id=dx]').value`);
+      check('分期視窗帶入後 iPSA／GS 只出現一次（不會重複接在 risk group 後面）', /risk group$/.test(pc5) && pc5.split('PSA').length === 2 && pc5.split('GS ').length === 2, pc5);
     }
 
     { // 輸出字數警告：超過 1000 字

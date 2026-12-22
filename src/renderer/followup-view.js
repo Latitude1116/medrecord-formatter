@@ -14,6 +14,7 @@
   let ctx = null;
   let lastFocus = null;
   let pos = null; // 使用者拖動後的位置（同一次開程式內記住）
+  let examMsg = null; // 最近一次貼上 Exam 帶入了什麼（只在記憶體；貼上的原文帶入後就清掉）
 
   function blank() {
     return { rt: { cur: '', total: '', start: '', end: '', endAuto: true }, tox: { none: false, scale: 'ctcae', sel: {}, rsel: {} } };
@@ -21,6 +22,7 @@
 
   function reset() {
     vals = blank();
+    examMsg = null;
     close();
   }
 
@@ -90,6 +92,7 @@
     clearTimeout(clearArm);
     clearArm = 0;
     vals = blank();
+    examMsg = null;
     render();
     ctx.toast('已清空追蹤紀錄');
   }
@@ -149,7 +152,7 @@
     const prev = pop.querySelector('.fu-form');
     const keep = prev && prev.dataset.cancer === cancer ? prev.scrollTop : 0; // 重建表單時保留捲動位置
     const form = el('div', { class: 'fu-form', 'data-cancer': cancer }, ...Followup.templateFor(cancer).map(section));
-    const preview = el('div', { class: 'fu-out' });
+    const preview = el('div', { class: 'fu-out' }, el('div', { class: 'fu-out-main' }), examBox());
     pop.replaceChildren(head, el('div', { class: 'fu-body' }, form, preview));
     form.scrollTop = keep;
     renderOut();
@@ -159,7 +162,7 @@
   function renderOut() {
     if (!pop) return;
     const { el } = ctx;
-    const out = pop.querySelector('.fu-out');
+    const out = pop.querySelector('.fu-out-main');
     const ls = lines();
     const all = ls.map((l) => l.text).join('\n');
     const copy = (t) => ctx.copy(t).then(() => ctx.toast('已複製' + (t.includes('\n') ? '追蹤紀錄（' + t.split('\n').length + ' 行）' : '：' + t)));
@@ -179,6 +182,36 @@
       const hint = pop.querySelector('.fu-endhint[data-for="' + sec.key + '"]');
       if (hint) hint.hidden = !(r.endAuto && r.end);
     }
+  }
+
+  /**
+   * 模板下方的 Exam 貼上區：貼上檢驗報告或門診紀錄 → Followup.parseExam 找出日期與數值 → 併入左邊欄位。
+   * 貼上就自動帶入；也可以打字後按「帶入」。帶入後清掉貼上的原文（不留在畫面、不存檔），只留帶入了什麼的摘要。
+   */
+  function examBox() {
+    const { el } = ctx;
+    const ta = el('textarea', { class: 'fu-exam-in', rows: '4', 'data-k': 'exam', spellcheck: 'false', autocomplete: 'off',
+      'aria-label': '貼上檢查結果或門診紀錄', placeholder: '貼上檢驗報告或門診紀錄，自動帶入日期與數值\n例：PSA 報告、施打 ADT 的門診醫囑（Eligard 3M syringe…）' });
+    const run = () => {
+      const text = ta.value;
+      if (!text.trim()) return;
+      const r = Followup.parseExam(text, cancer);
+      Followup.applyExam(vals, r);
+      examMsg = r.found.length ? { ok: true, items: r.found } : { ok: false, items: ['沒有找到這個癌別模板用得到的數值或施打紀錄'] };
+      if (r.found.some((x) => /間隔沒寫明/.test(x))) examMsg.items.push('施打間隔只認紀錄裡明寫的 1M／3M／6M，請自行勾選');
+      ta.value = '';
+      render();
+      ctx.toast(r.found.length ? '已帶入：' + r.found.length + ' 項' : '沒有找到可帶入的數據');
+      const n = pop.querySelector('.fu-exam-in');
+      if (n) n.focus({ preventScroll: true });
+    };
+    ta.addEventListener('paste', () => setTimeout(run, 0));
+    ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); run(); } });
+    return el('fieldset', { class: 'fu-sec fu-exam' },
+      el('legend', {}, el('span', { text: 'Exam' }), el('small', { class: 'note-inline', text: '貼上自動帶入，原文不保留' }),
+        el('button', { type: 'button', class: 'btn btn-sm', text: '帶入', title: '打字或修改後按這裡（⌘/Ctrl+Enter）', onclick: run })),
+      ta,
+      examMsg ? el('ul', { class: 'fu-exam-msg' + (examMsg.ok ? '' : ' none') }, ...examMsg.items.map((t) => el('li', { text: t }))) : null);
   }
 
   const field = (label, ...kids) => ctx.el('label', { class: 'fu-field' }, ctx.el('span', { class: 'fu-lab', text: label }), ...kids);

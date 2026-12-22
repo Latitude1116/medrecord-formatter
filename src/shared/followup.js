@@ -22,12 +22,25 @@
   const RT = { type: 'rt', key: 'rt', label: 'RT', estimate: true };
   const BRACHY = { type: 'rt', key: 'brachy', label: 'Brachy', title: '近接治療' };
   const TOX = { type: 'tox' };
+  /**
+   * 貼上門診紀錄時辨識「這次有施打 ADT」：一行裡同時有藥名（商品名或學名）與劑型／給藥途徑（syringe、inj、/SC…），
+   * 只寫在病史裡的「ADT: zoladex since …」不算。顯示名稱＝輸出時的藥名。
+   */
+  const ADT_DRUGS = [
+    { re: /eligard/i, name: 'Eligard' },
+    { re: /leuplin|lupron|leuprorelin|leuprolide/i, name: 'Leuplin' },
+    { re: /camcevi/i, name: 'Camcevi' },
+    { re: /zoladex|goserelin/i, name: 'Zoladex' },
+    { re: /firmagon|degarelix/i, name: 'Firmagon' },
+    { re: /diphereline|pamorelin|trelstar|triptorelin/i, name: 'Diphereline' },
+  ];
   const FREE = { type: 'free', key: 'free', label: '其他（自由輸入，原樣輸出）' };
   const TEMPLATES = {
     prostate: [
       RT,
-      { type: 'course', key: 'adt', label: 'ADT', terms: ['st', 'lt'], intervals: ['QM', 'Q3M', 'Q6M'], range: true, last: true, lastLabel: '最後一次施打' },
-      { type: 'series', key: 'psa', label: 'PSA', placeholder: '例 0.8' },
+      { type: 'course', key: 'adt', label: 'ADT', terms: ['st', 'lt'], intervals: ['QM', 'Q3M', 'Q6M'], range: true, last: true, lastLabel: '最後一次施打',
+        drug: ['Eligard', 'Leuplin', 'Zoladex', 'Firmagon', 'Diphereline'], inject: ADT_DRUGS },
+      { type: 'series', key: 'psa', label: 'PSA', placeholder: '例 0.8', match: /\bPSA\b/i, not: /\b(?:free|f|i|c)[\s-]?PSA\b|PSA\s*(?:ratio|density|velocity|doubling|DT)\b|\bPSAD\b|%\s*PSA/i },
       TOX, FREE,
     ],
     hn: [
@@ -60,19 +73,19 @@
       RT,
       { type: 'course', key: 'ccrt', label: 'CCRT', drug: ['capecitabine', '5-FU'], range: true },
       { type: 'course', key: 'tnt', label: 'TNT', drug: ['CAPOX', 'FOLFOX', 'FOLFIRINOX'], cycles: true, last: true },
-      { type: 'series', key: 'cea', label: 'CEA', placeholder: '例 3.2' },
+      { type: 'series', key: 'cea', label: 'CEA', placeholder: '例 3.2', match: /\bCEA\b/i },
       TOX, FREE,
     ],
     cervix: [
       RT, BRACHY,
       { type: 'course', key: 'ccrt', label: 'CCRT', drug: ['weekly cisplatin'], cycles: true, last: true },
-      { type: 'series', key: 'scc', label: 'SCC Ag', placeholder: '例 1.5' },
+      { type: 'series', key: 'scc', label: 'SCC Ag', placeholder: '例 1.5', match: /\bSCC(?:[\s-]*(?:Ag|antigen))?\b/i },
       TOX, FREE,
     ],
     endometrium: [
       RT, BRACHY,
       { type: 'course', key: 'chemo', label: 'Chemo', drug: ['carboplatin/paclitaxel', 'weekly cisplatin'], cycles: true, last: true },
-      { type: 'series', key: 'ca125', label: 'CA-125', placeholder: '例 12' },
+      { type: 'series', key: 'ca125', label: 'CA-125', placeholder: '例 12', match: /\bCA[\s-]?125\b/i },
       TOX, FREE,
     ],
     default: [RT, TOX, FREE],
@@ -208,5 +221,126 @@
   /** RT 那一行有出現、但目前次數沒填 → 畫面標黃 */
   const rtNeedsCur = (v, sec) => !!rtLine(sec || RT, v) && !str((v || {}).cur);
 
-  return { TEMPLATES, templateFor, fmtDate, estimateEnd, seriesItems, build, rtNeedsCur, NO_TOX };
+
+  // ------------------------------------------------------------------ 貼上檢查結果／門診紀錄
+  /*
+   * parseExam(text, cancer)：從貼上的文字找出模板用得到的日期與數值（純文字規則，不送出、不存檔）。
+   *   - 數值串（PSA、CEA…）：①追蹤寫法「PSA: 13.03(2026/9/17) -> 0.08(2026/12/16)」②檢驗報告「PSA … 0.08」或下一兩行「RESULT: H 13.03」，
+   *     日期取同一行的日期，否則往上找最近的日期（檢體日期／報告日期／行首日期）
+   *   - ADT 施打：藥名＋劑型／途徑同一行（醫囑），日期取該份紀錄的開立／就診日期；施打間隔只認明寫的 1M／3M／6M（不由劑量推算）
+   * 回傳 { series: { key: [{ v, d }] }, inject: { key: { last, q, drug, raw } }, found: [文字說明] }
+   */
+  const DATE_RE = /(?:^|[^\d])((?:19|20)\d{2}|1\d{2})\s*[/.\-年]\s*(\d{1,2})\s*[/.\-月]\s*(\d{1,2})(?!\d)/;
+  const DATE_G = new RegExp(DATE_RE.source, 'g');
+  function isoOf(y, m, d) {
+    let yy = Number(y);
+    if (yy < 1000) yy += 1911; // 民國年
+    const mm = Number(m);
+    const dd = Number(d);
+    if (!(yy >= 1990 && yy <= 2100 && mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31)) return '';
+    return yy + '-' + String(mm).padStart(2, '0') + '-' + String(dd).padStart(2, '0');
+  }
+  const dateIn = (line) => { const m = DATE_RE.exec(line); return m ? isoOf(m[1], m[2], m[3]) : ''; };
+  // 一份紀錄的「這次」日期：開立／就診／門診／檢體／採檢／報告日期，或行首的日期（「*2026/12/16 …」）
+  const HEAD_DATE = /(開立日期|就診日期|門診日期|看診日期|檢體日期|採檢日期|採集日期|簽收日期|報告日期|檢驗日期|Date)|^\W{0,3}(?:(?:19|20)\d{2}|1\d{2})[/.\-]\d{1,2}[/.\-]\d{1,2}/i;
+  // 標籤後 40 字內的第一個數字；排除參考範圍（0-4）、長度（cm／mm）、百分比、年齡
+  const VISIT_DATE = /開立日期|就診日期|門診日期|看診日期|門診】|《門診》/;
+  const NUM = /^[^\d<>≤≥]{0,40}?([<>≤≥]?\s*\d+(?:\.\d+)?)(?![\d.]|\s*(?:[-~～]\s*\d|cm|mm|%|歲|y\/o|\/))/i;
+  const RESULT = /^\s*(?:RESULT|結果|檢驗值|數值)\s*[:：]?\s*(?:\(?[HL]\)?\s*)?([<>≤≥]?\s*\d+(?:\.\d+)?)/i;
+
+  function parseExam(text, cancer) {
+    const lines = String(text || '').replace(/\r/g, '').split('\n');
+    const secs = templateFor(cancer);
+    const out = { series: {}, inject: {}, found: [] };
+    // 每一行的「目前日期」：往上最近一次的表頭日期
+    const ctxDate = [];
+    const visitDate = []; // 門診紀錄本身的日期（施打日期用這個，不被同一份紀錄裡引用的檢驗日期蓋過）
+    let cur = '';
+    let visit = '';
+    lines.forEach((l, i) => {
+      const d = dateIn(l);
+      if (d && HEAD_DATE.test(l)) cur = d;
+      if (d && VISIT_DATE.test(l)) visit = d;
+      ctxDate[i] = cur;
+      visitDate[i] = visit;
+    });
+
+    for (const sec of secs.filter((x) => x.type === 'series' && x.match)) {
+      const got = [];
+      const add = (v, d) => {
+        const val = v.replace(/\s+/g, '');
+        if (!got.some((x) => x.v === val && x.d === d)) got.push({ v: val, d });
+      };
+      lines.forEach((line, i) => {
+        const m = sec.match.exec(line);
+        if (!m || (sec.not && sec.not.test(line))) return;
+        const rest = line.slice(m.index + m[0].length);
+        // ① 追蹤寫法：數值(日期) -> 數值(日期)
+        const pairs = [...rest.matchAll(/((?:(?<![-=])[<>≤≥])?\s*\d+(?:\.\d+)?)\s*(?:ng\/m[lL]|U\/m[lL])?\s*[(（]\s*([^()（）]{6,12})\s*[)）]/g)]
+          .map((p) => ({ v: p[1], d: dateIn(' ' + p[2]) })).filter((p) => p.d);
+        if (pairs.length) { pairs.forEach((p) => add(p.v, p.d)); return; }
+        // ② 同一行標籤後的數值，或下兩行的 RESULT
+        let v = '';
+        const tail = rest.replace(DATE_G, ' ').replace(/[(（][^)）]*[)）]/g, ' ');
+        const n = NUM.exec(tail);
+        if (n) v = n[1];
+        for (let k = 1; !v && k <= 2 && i + k < lines.length; k++) {
+          const r = RESULT.exec(lines[i + k]);
+          if (r) v = r[1];
+        }
+        if (!v) return;
+        let d = dateIn(line) || ctxDate[i];
+        if (!d) for (let k = 1; k <= 4 && i + k < lines.length && !d; k++) if (HEAD_DATE.test(lines[i + k])) d = dateIn(lines[i + k]);
+        add(v, d);
+      });
+      if (got.length) {
+        out.series[sec.key] = got;
+        out.found.push(sec.label + ' ' + got.map((x) => x.v + (x.d ? '（' + fmtDate(x.d) + '）' : '（無日期）')).join('、'));
+      }
+    }
+
+    for (const sec of secs.filter((x) => x.type === 'course' && x.inject)) {
+      const FORM = /syringe|\binj\b|inject|implant|depot|vial|\bkit\b|\/\s*(?:SC|IM)\b|\b(?:SC|IM|SQ)\b|皮下|肌肉|針/i;
+      let best = null;
+      lines.forEach((line, i) => {
+        const drug = sec.inject.find((x) => x.re.test(line));
+        if (!drug || !FORM.test(line)) return;
+        if (/^\s*(?:ADT|hormone|荷爾蒙)\s*[:：]/i.test(line) || /\bsince\b|\bfrom\b|曾|自從/i.test(line)) return; // 病史敘述
+        const d = visitDate[i] || dateIn(line) || ctxDate[i];
+        const qm = /\bQ?\s*([136])\s*-?\s*(?:M|mo|months?)\b|([136])\s*個月/i.exec(line);
+        const q = qm ? ({ 1: 'QM', 3: 'Q3M', 6: 'Q6M' })[qm[1] || qm[2]] : '';
+        const hit = { last: d, q, drug: drug.name, raw: line.trim() };
+        if (!best || (d && (!best.last || d >= best.last))) best = hit;
+      });
+      if (best) {
+        out.inject[sec.key] = best;
+        out.found.push(sec.label + ' 施打 ' + (best.last ? fmtDate(best.last) : '（無日期）') + '：' + best.drug + (best.q ? '，' + best.q : '，間隔沒寫明'));
+      }
+    }
+    return out;
+  }
+
+  /**
+   * 把 parseExam 的結果併入畫面上的值（vals 會被直接修改）：
+   *   數值串：同數值同日期不重複；空白列換掉；同日期不同數值兩筆都留（讓使用者看到）
+   *   ADT：最後一次施打取較晚的日期；間隔、藥名以那一次的紀錄為準（沒寫就不動）
+   */
+  function applyExam(vals, parsed) {
+    for (const [key, items] of Object.entries(parsed.series || {})) {
+      const list = (vals[key] || []).filter((x) => str(x.v) || str(x.d));
+      for (const it of items) if (!list.some((x) => str(x.v) === it.v && str(x.d) === it.d)) list.push({ v: it.v, d: it.d });
+      vals[key] = list.length ? list : [{ v: '', d: '' }];
+    }
+    for (const [key, it] of Object.entries(parsed.inject || {})) {
+      const c = vals[key] || (vals[key] = { drug: '', cur: '', total: '', start: '', end: '', last: '' });
+      if (!it.last || !c.last || it.last >= c.last) {
+        if (it.last) c.last = it.last;
+        if (it.q) c.q = it.q;
+        if (it.drug) c.drug = it.drug;
+      }
+    }
+    return vals;
+  }
+
+  return { TEMPLATES, templateFor, fmtDate, estimateEnd, seriesItems, build, rtNeedsCur, NO_TOX, parseExam, applyExam };
 });

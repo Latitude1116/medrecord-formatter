@@ -469,6 +469,18 @@ app.whenReady().then(async () => {
       await js(`__t.setText('.fu-pop input[data-k="tox.freq"]', ''); __t.setText('.fu-pop input[data-k="tox.noct"]', '')`);
       await wait(100);
     }
+    {
+      // Exam 貼上（虛構門診紀錄）：自動帶入 ADT 施打日期、Q3M、商品名與 PSA；原文清掉
+      const opd = '《門診》【開立日期】 2026/12/22 09:37:09 【醫師】王大同\\nADT: zoladex, since 2025/03\\n*2026/12/16 PSA 0.08 ng/mL\\n【Order】\\n前列腺癌_ELIGARD* 3M 22.5mg syringe( ST/SC 1A 1 1A';
+      await js(`{ const t = document.querySelector('.fu-exam-in'); t.focus(); t.value = '${opd}'; t.dispatchEvent(new Event('paste', { bubbles: true })) }`);
+      await wait(300);
+      const ex = await js(`({ lines: [...document.querySelectorAll('.fu-lines code')].map((c) => c.textContent), ta: document.querySelector('.fu-exam-in').value, msg: [...document.querySelectorAll('.fu-exam-msg li')].map((x) => x.textContent),
+        drug: document.querySelector('.fu-pop input[data-k="adt.drug"]').value, q: (document.querySelector('.fu-pop .fu-seg button.active[aria-pressed=true]:not([data-scale])') || {}).textContent,
+        over: (() => { const o = document.querySelector('.fu-out'); const p = document.querySelector('.fu-pop').getBoundingClientRect(); return { out: o.scrollHeight - o.clientHeight, bottom: Math.round(p.bottom - innerHeight) }; })() })`);
+      check('Exam 貼上門診紀錄：帶入 ADT 2026/12/22、Q3M、Eligard 與 PSA，原文清掉', ex.lines[1] === 'ADT (Q3M): Eligard (2026/10/15~), last: 2026/12/22' && ex.lines[2] === 'PSA: 12.3(2026/09/20)->0.8(2026/12/15)->0.08(2026/12/16)' && ex.ta === '' && ex.msg.length === 2 && ex.drug === 'Eligard', ex);
+      check('Exam 貼上區不用捲動、視窗不超出畫面', ex.over.out <= 0 && ex.over.bottom <= 0, ex.over);
+      await shot('08-ref-followup-exam');
+    }
     await js(`{ const s = document.querySelector('.fu-head select'); s.value = 'hn'; s.dispatchEvent(new Event('change', { bubbles: true })) }`);
     await wait(150);
     const fuH = await js(`({ secs: [...document.querySelectorAll('.fu-sec legend')].map((x) => x.textContent), tabs: [...document.querySelectorAll('.fu-scale button')].map((b) => b.textContent).join(), lines: [...document.querySelectorAll('.fu-lines code')].map((c) => c.textContent) })`);

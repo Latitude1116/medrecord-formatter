@@ -78,3 +78,74 @@ test('各癌別模板', () => {
   assert.deepStrictEqual(texts('endometrium', { chemo: { total: '6' }, ca125: [{ v: '12', d: '2026-12-01' }] }), ['Chemo: C?/6', 'CA-125: 12(2026/12/01)->']);
   assert.deepStrictEqual(texts('hn', { bw: { now: '60' }, tube: { kind: 'NG' } }), ['BW: 60 kg', 'NG']);
 });
+
+// ---- 貼上檢查結果／門診紀錄（以下皆為虛構內容）
+const OPD = [
+  '《門診》【開立日期】 2026/12/22 09:37:09 【科別】泌尿科 【醫師】王大同',
+  '【S】',
+  'Prostate cancer, cT3aN0M0, iPSA 13.03, GS 4+4',
+  'ADT: zoladex, since 2025/03, shift to eligard injection',
+  '【O】',
+  '*2026/12/16 PSA 0.08 ng/mL',
+  '【Order】',
+  '前列腺癌_ELIGARD* 3M 22.5mg syringe( ST/SC 1A 1 1A',
+  'Tamsulosin 0.2mg cap PO QD 28',
+].join('\n');
+
+test('門診紀錄：抓出 ADT 施打日期、間隔、商品名，病史裡的藥名不算', () => {
+  const r = F.parseExam(OPD, 'prostate');
+  assert.deepStrictEqual(r.inject.adt, { last: '2026-12-22', q: 'Q3M', drug: 'Eligard', raw: '前列腺癌_ELIGARD* 3M 22.5mg syringe( ST/SC 1A 1 1A' });
+  assert.deepStrictEqual(r.series.psa, [{ v: '0.08', d: '2026-12-16' }]);
+  const v = F.applyExam({}, r);
+  assert.deepStrictEqual(texts('prostate', v), ['ADT (Q3M): Eligard, last: 2026/12/22', 'PSA: 0.08(2026/12/16)->']);
+});
+
+test('門診紀錄：只有病史提到 ADT、沒有醫囑 → 不帶入', () => {
+  const r = F.parseExam('《門診》【開立日期】 2026/12/22\nADT: zoladex, since 2025/03\nPrevious Eligard 45mg injection from 2025/9', 'prostate');
+  assert.deepStrictEqual(r.inject, {});
+});
+
+test('門診紀錄：間隔沒寫明就不猜', () => {
+  const r = F.parseExam('【開立日期】 2027/03/20\nLEUPLIN DEPOT 11.25mg inj /SC 1 vial', 'prostate');
+  assert.deepStrictEqual(r.inject.adt, { last: '2027-03-20', q: '', drug: 'Leuplin', raw: 'LEUPLIN DEPOT 11.25mg inj /SC 1 vial' });
+  assert.match(r.found.join(), /間隔沒寫明/);
+});
+
+test('多份門診紀錄取最後一次施打', () => {
+  const t = '【開立日期】 2026/09/22\nELIGARD 3M 22.5mg syringe ST/SC\n\n【開立日期】 2026/12/22\nELIGARD 6M 45mg syringe ST/SC\n';
+  assert.deepStrictEqual(F.parseExam(t, 'prostate').inject.adt.last, '2026-12-22');
+  assert.deepStrictEqual(F.parseExam(t, 'prostate').inject.adt.q, 'Q6M');
+  // 畫面已有較晚的日期 → 不往回改
+  const v = F.applyExam({ adt: { last: '2027-03-22', q: 'Q3M' } }, F.parseExam(t, 'prostate'));
+  assert.strictEqual(v.adt.last, '2027-03-22');
+  assert.strictEqual(v.adt.q, 'Q3M');
+});
+
+test('檢驗報告：RESULT 在下一行、日期在表頭；free PSA 不算', () => {
+  const lab = [
+    '檢體日期: 2026/09/17 08:10  報告日期: 2026/09/17 15:00',
+    'ITEM Radioimmunoassay for PSA',
+    'RESULT: H 13.03 ng/mL   參考值 0-4',
+    'ITEM free PSA',
+    'RESULT: 1.20 ng/mL',
+  ].join('\n');
+  assert.deepStrictEqual(F.parseExam(lab, 'prostate').series.psa, [{ v: '13.03', d: '2026-09-17' }]);
+});
+
+test('追蹤寫法：數值(日期) -> 數值(日期)，日期補零；與畫面已有的不重複', () => {
+  const r = F.parseExam('PSA: 13.03(2026/9/17) -> 0.08(2026/12/16)', 'prostate');
+  assert.deepStrictEqual(r.series.psa, [{ v: '13.03', d: '2026-09-17' }, { v: '0.08', d: '2026-12-16' }]);
+  const v = F.applyExam({ psa: [{ v: '0.08', d: '2026-12-16' }] }, r);
+  assert.deepStrictEqual(texts('prostate', v), ['PSA: 13.03(2026/09/17)->0.08(2026/12/16)']);
+  // 空白的第一列被換掉
+  assert.deepStrictEqual(F.applyExam({ psa: [{ v: '', d: '' }] }, r).psa.length, 2);
+});
+
+test('其他癌別的腫瘤指數；病理的 SCC 不當成數值；民國年', () => {
+  assert.deepStrictEqual(F.parseExam('115/12/01 SCC Ag 1.5 ng/mL', 'cervix').series.scc, [{ v: '1.5', d: '2026-12-01' }]);
+  assert.deepStrictEqual(F.parseExam('Diagnosis: SCC, 3.5 cm, moderately differentiated', 'cervix').series, {});
+  assert.deepStrictEqual(F.parseExam('2026/11/30 CEA 3.2', 'rectal').series.cea, [{ v: '3.2', d: '2026-11-30' }]);
+  assert.deepStrictEqual(F.parseExam('2026/11/30 CA-125 12', 'endometrium').series.ca125, [{ v: '12', d: '2026-11-30' }]);
+  // 攝護腺模板不讀 CEA
+  assert.deepStrictEqual(F.parseExam('2026/11/30 CEA 3.2', 'prostate').series, {});
+});

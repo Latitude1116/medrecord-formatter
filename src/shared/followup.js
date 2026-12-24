@@ -247,7 +247,11 @@
   const HEAD_DATE = /(開立日期|就診日期|門診日期|看診日期|檢體日期|採檢日期|採集日期|簽收日期|報告日期|檢驗日期|Date)|^\W{0,3}(?:(?:19|20)\d{2}|1\d{2})[/.\-]\d{1,2}[/.\-]\d{1,2}/i;
   // 標籤後 40 字內的第一個數字；排除參考範圍（0-4）、長度（cm／mm）、百分比、年齡
   const OPD_RE = /《門診》|門診紀錄|門診病歷|【\s*(?:S|O|A|P|Order|處方|醫囑)\s*】|^\s*\[(?:S|O|A|P|Order)\]|^\s*(?:Subjective|Objective|Assessment)\s*[:：]/im;
-  const VISIT_DATE = /開立日期|就診日期|門診日期|看診日期|門診】|《門診》/;
+  // 這次門診的日期：明寫「開立日期」等，或表頭「(台北)115-12-03 17:41:51 腫瘤科 ○○○ 醫師 健保(0059)」（日期＋時間＋科別／醫師；生命徵象那行沒有科別，不算）
+  const VISIT_DATE = /開立日期|就診日期|門診日期|看診日期|門診】|《門診》|\d[/.\-]\d{1,2}[/.\-]\d{1,2}\s+\d{1,2}:\d{2}(?::\d{2})?.*(?:科|醫師|健保|自費)/;
+  // 醫囑區：【P】醫令名稱 …（這裡列的藥就是這次開立的，不需要另外寫劑型）；遇到其他段落標題就離開
+  const ORDER_HEAD = /【\s*(?:P|Order|處方|醫囑|醫令)\s*】|\[(?:P|Order)\]|醫令名稱/i;
+  const SECTION_HEAD = /^\s*(?:【[^】\d]{1,8}】|\[(?:S|O|A|P|Order)\]|(?:Subjective|Objective|Assessment|Plan)\s*[:：])/i;
   const NUM = /^[^\d<>≤≥]{0,40}?([<>≤≥]?\s*\d+(?:\.\d+)?)(?![\d.]|\s*(?:[-~～]\s*\d|cm|mm|%|歲|y\/o|\/))/i;
   const RESULT = /^\s*(?:RESULT|結果|檢驗值|數值)\s*[:：]?\s*(?:\(?[HL]\)?\s*)?([<>≤≥]?\s*\d+(?:\.\d+)?)/i;
 
@@ -307,9 +311,16 @@
       const FORM = /syringe|\binj\b|inject|implant|depot|vial|\bkit\b|\/\s*(?:SC|IM)\b|\b(?:SC|IM|SQ)\b|皮下|肌肉|針/i;
       let best = null;
       let first = '';
+      let inOrder = false;
+      // 紀錄裡有醫囑區時只看醫囑區（病史／計畫寫的「maybe Zoladex injection」不算）
+      const hasOrder = lines.some((l) => ORDER_HEAD.test(l));
+      // 醫囑區的藥名那行還要像醫令：有劑型／途徑、劑量 mg，或行尾是總量數字
+      const ROW = /\d\s*mg\b|\s\d+\s*$/i;
       lines.forEach((line, i) => {
+        if (ORDER_HEAD.test(line)) inOrder = true;
+        else if (SECTION_HEAD.test(line)) inOrder = false;
         const drug = sec.inject.find((x) => x.re.test(line));
-        if (!drug || !FORM.test(line)) return;
+        if (!drug || (hasOrder && !inOrder) || !(FORM.test(line) || (inOrder && ROW.test(line)))) return;
         if (/^\s*(?:ADT|hormone|荷爾蒙)\s*[:：]/i.test(line) || /\bsince\b|\bfrom\b|曾|自從/i.test(line)) return; // 病史敘述
         const d = visitDate[i] || dateIn(line) || ctxDate[i];
         const qm = /\bQ?\s*([136])\s*-?\s*(?:M|mo|months?)\b|([136])\s*個月/i.exec(line);

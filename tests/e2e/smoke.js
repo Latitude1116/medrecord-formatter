@@ -471,7 +471,7 @@ app.whenReady().then(async () => {
     }
     {
       // Exam 貼上（虛構門診紀錄）：只帶入開立的 ADT（日期、Q3M、商品名），紀錄裡的 PSA 不讀；原文清掉
-      const opd = '《門診》【開立日期】 2026/12/22 09:37:09 【醫師】王大同\\nADT: zoladex, since 2025/03\\n*2026/12/16 PSA 0.08 ng/mL\\n【Order】\\n前列腺癌_ELIGARD* 3M 22.5mg syringe( ST/SC 1A 1 1A';
+      const opd = '(台北)115-12-22 17:41:51 腫瘤科 林志明 醫師  健保(0059)\\n【S】\\nmaybe Zoladex injection on 12/29\\n*2026/12/16 PSA 0.08 ng/mL\\n【O】\\n2023/05/26 15:47 BP:120/76, PR:78\\n【P】-------- 醫令名稱 -------- 劑量 ---服法--- 總量\\n前列腺癌_■ELIGARD* 3M 22.5mg   1      ST      1';
       await js(`{ const t = document.querySelector('.fu-exam-in'); t.focus(); t.value = '${opd}'; t.dispatchEvent(new Event('paste', { bubbles: true })) }`);
       await wait(300);
       const ex = await js(`({ lines: [...document.querySelectorAll('.fu-lines code')].map((c) => c.textContent), ta: document.querySelector('.fu-exam-in').value, msg: [...document.querySelectorAll('.fu-exam-msg li')].map((x) => x.textContent),

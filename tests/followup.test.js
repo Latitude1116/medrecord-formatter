@@ -170,3 +170,43 @@ test('其他癌別的腫瘤指數；病理的 SCC 不當成數值；民國年', 
   // 攝護腺模板不讀 CEA
   assert.deepStrictEqual(F.parseExam('2026/11/30 CEA 3.2', 'prostate').series, {});
 });
+
+test('門診紀錄（院內格式：民國年表頭、【P】醫令表沒寫劑型）：抓出 ADT 與日期', () => {
+  // 虛構內容，依使用者回報的格式
+  const t = [
+    '*══════【9990003-1 王大同】 血型： 型 ══════',
+    '(台北)115-12-03 17:41:51 腫瘤科 林志明 醫師  健保(0059)',
+    '',
+    '【S】<RT Initial Note>',
+    '*2026/11/18',
+    'Prostate M.R.I. WITH & WITHOUT CONTRAST MEDIUM',
+    '*2026/07/03',
+    'ITEM Radioimmunoassay for   PSA',
+    'RESULT:         H 9.96 ng/mL',
+    'plan: 1. RARP 2. RT+ ADT',
+    'maybe Zoladex injection on 12/29',
+    '',
+    '【O】{體重:75Kg}',
+    '2023/05/26 15:47 BP:120/76, PR:78',
+    'PSA level:  4.28 →5.11 →9.96 ng/mL(under avodart)',
+    '',
+    '【A】 C61 Malignant neoplasm of prostate',
+    '【註】ask about RT',
+    '',
+    '【P】-------- 醫令名稱 -------- 劑量 ---服法--- 總量',
+    '■BICALUTAMIDE-ACEPHARM* 50mg(  1      QD      28',
+    'I.M.INFILTRATION DRUG,HYPODERM 1       1',
+    '前列腺癌_■ELIGARD* 3M 22.5mg   1      ST      1',
+  ].join('\n');
+  const r = F.parseExam(t, 'prostate');
+  assert.ok(r.opd);
+  assert.deepStrictEqual(r.series, {});
+  assert.strictEqual(r.inject.adt.last, '2026-12-03');
+  assert.strictEqual(r.inject.adt.q, 'Q3M');
+  assert.strictEqual(r.inject.adt.drug, 'Eligard');
+  assert.deepStrictEqual(texts('prostate', F.applyExam({}, r)), ['ADT (Q3M): Eligard (2026/12/03~), last: 2026/12/03']);
+  // 同一份紀錄沒開 ADT：病史／計畫提到的不算；【P】寫的是文字計畫也不算
+  const none = t.split('\n').filter((l) => !/ELIGARD/.test(l)).join('\n');
+  assert.deepStrictEqual(F.parseExam(none, 'prostate').inject, {});
+  assert.deepStrictEqual(F.parseExam('(台北)115-12-03 17:41:51 腫瘤科 林志明 醫師\n【S】\n【P】\nconsider Eligard next visit', 'prostate').inject, {});
+});
